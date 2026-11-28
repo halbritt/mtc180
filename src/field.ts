@@ -521,7 +521,10 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   const activePuffs: Array<{ mesh: Mesh; age: number }> = []
 
   function projectCursor() {
-    if (!origin) return
+    if (!origin || !ballMesh.visible) {
+      ball.hidden = true
+      return
+    }
     projected.copy(ballPosition).project(camera)
     ball.hidden = Math.abs(projected.z) > 1
     const x = ((projected.x + 1) * viewportWidth) / 2 - 1
@@ -1148,10 +1151,12 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
           }
         }
         if (autoCamera) {
-          const lookTarget = new Vector3(ballPosition.x + 0.35, Math.max(0.06, ballPosition.y), ballPosition.z)
-          controls.target.lerp(lookTarget, 0.14)
-          const camWant = new Vector3(ballPosition.x - 1.15, Math.max(0.55, ballPosition.y + 0.55), ballPosition.z + 1.35)
-          camera.position.lerp(camWant, 0.08)
+          const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
+          const sidePull = aspect < 0.8 ? 1.8 : 1.35
+          const lookTarget = new Vector3(ballPosition.x + 0.15, Math.max(0.06, ballPosition.y), ballPosition.z)
+          controls.target.lerp(lookTarget, 0.3)
+          const camWant = new Vector3(ballPosition.x - 1.1, Math.max(0.55, ballPosition.y + 0.55), ballPosition.z + sidePull)
+          camera.position.lerp(camWant, 0.2)
           controls.update()
         }
         updateSimStateGlobal({
@@ -1231,12 +1236,14 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     latestModelNames = modelNames
     rebuildCepGroup()
     setPractice(currentPractice)
+    syncOverlay()
   }
 
   function setCepVisible(visible: boolean) {
     cepVisible = visible
     rebuildCepGroup()
     setPractice(currentPractice)
+    syncOverlay()
   }
 
   const observer = new ResizeObserver(resize)

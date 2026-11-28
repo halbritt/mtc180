@@ -477,6 +477,7 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
         };
       `)
       expect(restSnap.camVal).toBe('pin')
+      expect(await app.getText('#game-target-pill')).toBe('Pin 4.80 m')
       expect(restSnap.visibleBoth).toBe(true)
       expect(restSnap.labels.some((t) => /^Pin ·/.test(t))).toBe(true)
       expect(restSnap.labels.some((t) => /^Carry ·/.test(t))).toBe(true)

@@ -286,7 +286,11 @@ function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
   }
 }
 
-function showShotBanner(shot: FullSimulationResult, target: Target) {
+function showShotBanner(
+  shot: FullSimulationResult,
+  target: Target,
+  pinDisplayDistM: number
+) {
   const m = measure(shot.trace, target)
   gameShots++
   const radialErr = m.radialError ?? 99
@@ -307,7 +311,7 @@ function showShotBanner(shot: FullSimulationResult, target: Target) {
   }
   shotBannerDetail.textContent = `Carry ${m.carry.toFixed(2)} m · Roll ${m.rollout.toFixed(2)} m`
   shotBanner.hidden = false
-  updateGameHud(target.x)
+  updateGameHud(pinDisplayDistM)
 }
 
 function launchShotWithSpeed(
@@ -348,11 +352,11 @@ function launchShotWithSpeed(
       speedScale,
       onComplete: () => {
         if (launchReq === currentRequest && !reuseLast) {
-          showShotBanner(shot, relTarget)
+          showShotBanner(shot, relTarget, pinDistM)
         }
       },
     })
-    if (!field && !reuseLast) showShotBanner(shot, relTarget)
+    if (!field && !reuseLast) showShotBanner(shot, relTarget, pinDistM)
   } catch (err) {
     errorBox.textContent =
       'Launch failed. ' + (err instanceof Error ? err.message : String(err))
