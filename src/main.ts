@@ -51,17 +51,28 @@ const slowmoBtn = document.querySelector<HTMLButtonElement>('#slowmo-btn')!
 const nextTargetBtn = document.querySelector<HTMLButtonElement>('#next-target-btn')!
 const loadExampleBtn = document.querySelector<HTMLButtonElement>('#load-example-btn')!
 
-function syncTopOffset() {
+function syncLayoutOffsets() {
+  const vh = window.innerHeight || 844
   const bottom = Math.ceil(gameTopbar.getBoundingClientRect().bottom + 8)
-  document.documentElement.style.setProperty('--topbar-bottom', `${Math.max(58, bottom)}px`)
+  const safeTop = Math.max(46, bottom)
+  const dockBar = simControlsHost.querySelector<HTMLElement>('.game-controls-bar') ?? simControlsHost
+  const dockRect = dockBar.getBoundingClientRect()
+  const dockOffset = dockRect.height > 0 ? Math.ceil(Math.max(16, vh - dockRect.top + 8)) : 120
+  const maxHelpH = Math.max(140, vh - safeTop - dockOffset)
+  const root = document.documentElement.style
+  root.setProperty('--topbar-bottom', `${safeTop}px`)
+  root.setProperty('--dock-offset', `${dockOffset}px`)
+  root.setProperty('--help-max-h', `${maxHelpH}px`)
 }
 if (typeof ResizeObserver !== 'undefined') {
-  new ResizeObserver(syncTopOffset).observe(gameTopbar)
+  const layoutObserver = new ResizeObserver(syncLayoutOffsets)
+  layoutObserver.observe(gameTopbar)
+  layoutObserver.observe(simControlsHost)
 }
-window.addEventListener('resize', syncTopOffset)
+window.addEventListener('resize', syncLayoutOffsets)
 
 function setHelpOpen(open: boolean) {
-  syncTopOffset()
+  syncLayoutOffsets()
   helpPanel.hidden = !open
   helpToggle.setAttribute('aria-expanded', String(open))
 }
@@ -293,15 +304,17 @@ function updateGameHud(targetX: number) {
   if (gameMode === 'day1') {
     gameTargetPill.textContent = 'Goal 5.0+ m'
   } else if (gameMode === 'day2') {
-    gameTargetPill.textContent = `Pin ${activePinSlot + 1}/2: ${targetX.toFixed(2)} m · Other: ${roundPins[otherSlot].distM.toFixed(2)} m`
+    gameTargetPill.textContent = `Pin ${activePinSlot + 1}/2: ${targetX.toFixed(2)} m`
+    gameTargetPill.title = `Other pin in round: ${roundPins[otherSlot].distM.toFixed(2)} m`
   } else {
     const oy = roundPins[activePinSlot].offsetY
     const offStr =
       Math.abs(oy) < 0.01 ? '0.00 m' : oy > 0 ? `${oy.toFixed(2)} m L` : `${Math.abs(oy).toFixed(2)} m R`
     gameTargetPill.textContent = `Offset Pin: ${targetX.toFixed(2)} m (${offStr})`
+    gameTargetPill.title = ''
   }
   gameScorePill.textContent = `Score ${gameScore} · Shots ${gameShots}`
-  syncTopOffset()
+  syncLayoutOffsets()
 }
 
 const practice = mountPractice((target) => {
@@ -451,7 +464,11 @@ const initialEnv = createNominalEnv({
   turfScatterSigmaRad: 0.01,
 })
 
-function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
+function previewCurrentRig(
+  model: LauncherModel,
+  adj: AdjustmentValues,
+  reframeIfPreset = false
+) {
   const { pinDistM, pinOffsetY, pinRadiusM, pinLabel, secondaryPinSpec } = getPinConfig(
     simControls.getTargetDistanceM()
   )
@@ -499,6 +516,7 @@ function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
           }
         : undefined,
       practice: practice.active,
+      reframeIfPreset,
     })
     recordShotUi(shot, model, adj, relTarget, `${model.id} ready`, false)
   } catch (err) {
@@ -645,7 +663,7 @@ const simControls = mountModelControls({
         simControls.setTargetDistanceM(roundPins[0].distM)
       }
     }
-    previewCurrentRig(model, adj)
+    previewCurrentRig(model, adj, true)
   },
   onAdjustmentPreview(model, adj) {
     previewCurrentRig(model, adj)
@@ -655,10 +673,10 @@ const simControls = mountModelControls({
   },
   onTargetDistanceChange(distM) {
     roundPins[activePinSlot].distM = distM
-    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments(), true)
   },
   onPinRadiusChange() {
-    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments(), true)
   },
   onAimViewToggle() {
     setHelpOpen(false)
@@ -714,6 +732,7 @@ activePinSlot = 0
 nextRoundPreview = drawRoundPins(simControls.getActiveModel(), gameMode)
 simControls.setTargetDistanceM(roundPins[0].distM)
 previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+syncLayoutOffsets()
 
 mountShootoutPanel({
   host: shootoutHost,
@@ -746,7 +765,7 @@ gameModeBtn.addEventListener('click', () => {
     nextRoundPreview = drawRoundPins(simControls.getActiveModel(), gameMode)
     simControls.setTargetDistanceM(roundPins[0].distM)
   }
-  previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+  previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments(), true)
 })
 
 const cycleTarget = () => {
@@ -765,7 +784,7 @@ const cycleTarget = () => {
     nextRoundPreview = drawRoundPins(simControls.getActiveModel(), gameMode)
     simControls.setTargetDistanceM(roundPins[0].distM)
   }
-  previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+  previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments(), true)
 }
 nextTargetTopBtn.addEventListener('click', cycleTarget)
 nextTargetBtn.addEventListener('click', cycleTarget)

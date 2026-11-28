@@ -683,4 +683,164 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(app.getConsoleErrors()).toEqual([])
     })
   }, 60_000)
+
+  it('T5-08: non-colliding turf labels, behind-target sightline, opaque mobile drawer, scrollable help above controls, and mobile screen budget', async () => {
+    await withBrowserApp(async (app) => {
+      await app.click('#help-close')
+
+      // 1. Turf yardage & scoring label non-collision
+      const turfOverlap = await app.evalExpr<{ count: number; overlaps: string[] }>(`
+        const boxes = window.__turfLabelBounds || [];
+        const overlaps = [];
+        for (let i = 0; i < boxes.length; i++) {
+          for (let j = i + 1; j < boxes.length; j++) {
+            const a = boxes[i], b = boxes[j];
+            const dx = Math.max(0, Math.max(a.xMin, b.xMin) - Math.min(a.xMax, b.xMax));
+            const dy = Math.max(0, Math.max(a.yMin, b.yMin) - Math.min(a.yMax, b.yMax));
+            if (dx < 10 && dy < 8) overlaps.push(a.text + '<->' + b.text);
+          }
+        }
+        return { count: boxes.length, overlaps };
+      `)
+      expect(turfOverlap.count).toBe(13)
+      expect(turfOverlap.overlaps).toEqual([])
+
+      // 2. Behind-target sightline: hides pin sticks in behind, restores in side, frames launcher & full pin ring
+      const checkPinRingInView = async (preset: string) => {
+        await app.selectOption('#camera', preset)
+        await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+        return app.evalExpr<{
+          pinSticksVisible: boolean
+          ok: boolean
+          reason: string
+        }>(`
+          const simCam = window.__simCamera;
+          const topR = document.querySelector('.game-topbar').getBoundingClientRect();
+          const ctrlR = document.querySelector('.game-controls-bar').getBoundingClientRect();
+          const [px, py, pz] = simCam.pinCenterWorld;
+          const r = simCam.pinRadiusM;
+          const pts = [
+            window.__projectWorldPoint(px, 0, pz),
+            window.__projectWorldPoint(px - r, 0, pz),
+            window.__projectWorldPoint(px + r, 0, pz),
+            window.__projectWorldPoint(px, 0, pz - r),
+            window.__projectWorldPoint(px, 0, pz + r),
+          ];
+          const minY = topR.bottom + 2;
+          const maxY = ctrlR.top - 2;
+          const bad = pts.find((p) => p.z > 1 || p.x < 2 || p.x > window.innerWidth - 2 || p.y < minY || p.y > maxY);
+          return {
+            pinSticksVisible: Boolean(simCam.pinSticksVisible),
+            ok: !bad,
+            reason: bad ? JSON.stringify({ preset, bad, minY, maxY, w: window.innerWidth, h: window.innerHeight }) : '',
+          };
+        `)
+      }
+
+      for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+        await app.send('Emulation.setDeviceMetricsOverride', {
+          width: w, height: h, deviceScaleFactor: 1, mobile: w < 640,
+        })
+        await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+        const behindChk = await checkPinRingInView('behind')
+        expect(behindChk.pinSticksVisible).toBe(false)
+        expect(behindChk.ok, behindChk.reason).toBe(true)
+
+        const launcherPtsOk = await app.evalExpr<boolean>(`
+          const topR = document.querySelector('.game-topbar').getBoundingClientRect();
+          const ctrlR = document.querySelector('.game-controls-bar').getBoundingClientRect();
+          const lPt = window.__projectWorldPoint(0, 0.12, 0);
+          return lPt.z <= 1 && lPt.y >= topR.bottom + 2 && lPt.y <= ctrlR.top - 2;
+        `)
+        expect(launcherPtsOk).toBe(true)
+
+        const sideChk = await checkPinRingInView('side')
+        expect(sideChk.pinSticksVisible).toBe(true)
+        expect(sideChk.ok, sideChk.reason).toBe(true)
+
+        for (const preset of ['downrange', 'overhead', 'orbit', 'pin'] as const) {
+          const chk = await checkPinRingInView(preset)
+          expect(chk.ok, chk.reason).toBe(true)
+        }
+      }
+
+      // 3. Phone (390x844): Engineering drawer is fully opaque & occludes underlying UI
+      await app.click('#eng-toggle')
+      await app.waitForFunction(`document.querySelector('#engineering-drawer').getBoundingClientRect().left <= 1`, 3_000)
+      const drawerOpaque = await app.evalExpr<{ bg: string; hitsInside: boolean }>(`
+        const drawer = document.querySelector('#engineering-drawer');
+        const bg = getComputedStyle(drawer).backgroundColor;
+        const ys = [60, 200, 420, 760];
+        const hitsInside = ys.every((y) => {
+          const el = document.elementFromPoint(195, y);
+          return Boolean(el && (el === drawer || drawer.contains(el)));
+        });
+        return { bg, hitsInside };
+      `)
+      expect(drawerOpaque.bg).toBe('rgb(13, 21, 31)')
+      expect(drawerOpaque.hitsInside).toBe(true)
+      await app.click('#eng-close')
+
+      // 4. Phone: Help panel sits strictly above controls and shows Reset without clipping; scrolls on shorter screens
+      await app.click('#help-toggle')
+      const helpFit = await app.evalExpr<{ topGap: number; bottomGap: number; overflowY: string; lastBottomDiff: number }>(`
+        const topR = document.querySelector('.game-topbar').getBoundingClientRect();
+        const ctrlR = document.querySelector('.game-controls-bar').getBoundingClientRect();
+        const panel = document.querySelector('#help-panel');
+        const pR = panel.getBoundingClientRect();
+        const lastLi = panel.querySelector('.help-list li:last-child');
+        const liR = lastLi.getBoundingClientRect();
+        return {
+          topGap: pR.top - topR.bottom,
+          bottomGap: ctrlR.top - pR.bottom,
+          overflowY: getComputedStyle(panel).overflowY,
+          lastBottomDiff: liR.bottom - pR.bottom,
+        };
+      `)
+      expect(helpFit.topGap).toBeGreaterThanOrEqual(4)
+      expect(helpFit.bottomGap).toBeGreaterThanOrEqual(4)
+      expect(helpFit.overflowY).toBe('auto')
+      expect(helpFit.lastBottomDiff).toBeLessThanOrEqual(1)
+      await app.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 667, deviceScaleFactor: 1, mobile: true })
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      const shortHelpOk = await app.evalExpr<boolean>(`
+        const panel = document.querySelector('#help-panel');
+        const ctrlR = document.querySelector('.game-controls-bar').getBoundingClientRect();
+        const pR = panel.getBoundingClientRect();
+        panel.scrollTop = panel.scrollHeight;
+        const lastLi = panel.querySelector('.help-list li:last-child').getBoundingClientRect();
+        return pR.bottom <= ctrlR.top - 4 && lastLi.bottom <= pR.bottom + 2;
+      `)
+      expect(shortHelpOk).toBe(true)
+      await app.click('#help-close')
+
+      // 5. Phone (390x844) screen budget & zero horizontal overflow across all 3 modes
+      await app.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      const budget = await app.evalExpr<{ topBottom: number; groupHeights: number[]; ctrlHeight: number; fieldGap: number }>(`
+        const topR = document.querySelector('.game-topbar').getBoundingClientRect();
+        const ctrlR = document.querySelector('.game-controls-bar').getBoundingClientRect();
+        const groupHeights = Array.from(document.querySelectorAll('.topbar-group')).map((g) => g.getBoundingClientRect().height);
+        return {
+          topBottom: topR.bottom,
+          groupHeights,
+          ctrlHeight: ctrlR.height,
+          fieldGap: ctrlR.top - topR.bottom,
+        };
+      `)
+      expect(budget.topBottom).toBeLessThanOrEqual(100)
+      for (const gh of budget.groupHeights) expect(gh).toBeLessThanOrEqual(42)
+      expect(budget.ctrlHeight).toBeLessThanOrEqual(205)
+      expect(budget.fieldGap).toBeGreaterThanOrEqual(530)
+
+      for (let m = 0; m < 3; m++) {
+        const noOverflow = await app.evalExpr<boolean>(`return document.documentElement.scrollWidth <= window.innerWidth`)
+        expect(noOverflow).toBe(true)
+        await app.click('#game-mode-btn')
+      }
+
+      expect(app.getPageErrors()).toEqual([])
+      expect(app.getConsoleErrors()).toEqual([])
+    })
+  }, 60_000)
 })
