@@ -586,10 +586,10 @@ th {
     width: 100%;
     justify-content: space-between;
     flex-wrap: nowrap;
-    padding: 3px 6px;
+    padding: 3px 5px;
     gap: 3px;
     border-radius: 10px;
-    font-size: 11px;
+    font-size: 10px;
   }
 
   .game-topbar .brand {
@@ -598,24 +598,28 @@ th {
 
   .game-topbar button,
   .game-topbar select {
-    padding: 3px 4px;
-    font-size: 10px;
+    padding: 2px 3px;
+    font-size: 9.5px;
     border-radius: 6px;
   }
 
   .game-topbar .hud-chip {
     font-family: inherit;
     font-variant-numeric: tabular-nums;
-    font-size: 10px;
-    padding: 3px 5px;
+    font-size: 9.5px;
+    padding: 2px 3px;
     border-radius: 6px;
-    min-width: 0;
+    flex-shrink: 0;
+  }
+
+  #game-mode-btn {
+    max-width: 112px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  #game-mode-btn {
-    max-width: 96px;
+  #game-target-pill {
+    max-width: 120px;
     overflow: hidden;
     text-overflow: ellipsis;
   }

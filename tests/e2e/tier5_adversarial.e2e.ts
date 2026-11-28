@@ -833,6 +833,14 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(budget.ctrlHeight).toBeLessThanOrEqual(205)
       expect(budget.fieldGap).toBeGreaterThanOrEqual(530)
 
+      const chipsUnclipped = await app.evalExpr<boolean>(`
+        return ['#game-mode-btn', '#game-target-pill', '#next-target-topbar', '#game-score-pill'].every((sel) => {
+          const el = document.querySelector(sel);
+          return Boolean(el) && el.scrollWidth <= el.clientWidth + 1;
+        });
+      `)
+      expect(chipsUnclipped).toBe(true)
+
       for (let m = 0; m < 3; m++) {
         const noOverflow = await app.evalExpr<boolean>(`return document.documentElement.scrollWidth <= window.innerWidth`)
         expect(noOverflow).toBe(true)
