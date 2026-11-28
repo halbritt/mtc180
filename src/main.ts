@@ -1,7 +1,12 @@
 import { createField } from './field'
 import { renderTelemetryHud } from './hud'
 import { mountModelControls } from './model-controls'
-import { listLauncherModels, type AdjustmentValues, type LauncherModel } from './models'
+import {
+  defaultAdjustments,
+  listLauncherModels,
+  type AdjustmentValues,
+  type LauncherModel,
+} from './models'
 import { autoSight } from './physics/autosight'
 import { evaluatePractice, type PracticeTarget } from './physics/practice'
 import {
@@ -39,6 +44,7 @@ const gameModeBtn = document.querySelector<HTMLButtonElement>('#game-mode-btn')!
 const gameTargetPill = document.querySelector<HTMLElement>('#game-target-pill')!
 const nextTargetTopBtn = document.querySelector<HTMLButtonElement>('#next-target-topbar')!
 const gameScorePill = document.querySelector<HTMLElement>('#game-score-pill')!
+const resetGameBtn = document.querySelector<HTMLButtonElement>('#reset-game-btn')!
 const shotBanner = document.querySelector<HTMLElement>('#shot-banner')!
 const shotBannerTitle = document.querySelector<HTMLElement>('#shot-banner-title')!
 const shotBannerDetail = document.querySelector<HTMLElement>('#shot-banner-detail')!
@@ -233,14 +239,21 @@ function drawRoundPins(
   const [rawMin, rawMax] = getModelReachableRangeM(model)
   const lo = Math.round(Math.max(0.7, rawMin + 0.12) * 20) / 20
   const hi = Math.round(Math.max(lo + 0.4, rawMax - 0.12) * 20) / 20
-  if (initialBoot && model.id === 'v51_cord_horn' && mode === 'day2') {
-    const clampD = (d: number) => Math.round(Math.min(hi, Math.max(lo, d)) * 20) / 20
+  const round5 = (x: number) => Math.round(x * 20) / 20
+  if (initialBoot) {
+    if (model.id === 'v51_cord_horn' && mode === 'day2') {
+      const clampD = (d: number) => round5(Math.min(hi, Math.max(lo, d)))
+      return [
+        { distM: clampD(4.8), offsetY: 0 },
+        { distM: clampD(3.2), offsetY: 0 },
+      ]
+    }
+    const off = mode === 'practice_offset' ? 0.4 : 0
     return [
-      { distM: clampD(4.8), offsetY: 0 },
-      { distM: clampD(3.2), offsetY: 0 },
+      { distM: round5(lo + (hi - lo) * 0.72), offsetY: off },
+      { distM: round5(lo + (hi - lo) * 0.28), offsetY: -off },
     ]
   }
-  const round5 = (x: number) => Math.round(x * 20) / 20
   let d1 = round5(lo + Math.random() * (hi - lo))
   let d2 = round5(lo + Math.random() * (hi - lo))
   const minGap = Math.min(0.8, (hi - lo) * 0.45)
@@ -530,12 +543,66 @@ function showShotBanner(
   updateGameHud(pinDisplayDistM)
 }
 
+let resetConfirmPending = false
+let resetConfirmTimer: ReturnType<typeof setTimeout> | number = 0
+
+function clearResetConfirm() {
+  resetConfirmPending = false
+  clearTimeout(resetConfirmTimer)
+  resetGameBtn.textContent = 'Reset'
+  resetGameBtn.classList.remove('confirm-warn')
+}
+
+function resetGame() {
+  clearResetConfirm()
+  setHelpOpen(false)
+  const model = simControls.getActiveModel()
+  const defs = defaultAdjustments(model)
+  simControls.setAdjustmentValues(defs)
+  simControls.setPinRadiusM(0.5)
+  simControls.setAutoSightStatus('', true)
+  gameScore = 0
+  gameShots = 0
+  lastPlayedShot = undefined
+  pinIndex = 2
+  if (gameMode === 'day1') {
+    simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])
+  } else {
+    const pair = drawRoundPins(model, gameMode, true)
+    roundPins = [
+      { ...pair[0], hit: null },
+      { ...pair[1], hit: null },
+    ]
+    activePinSlot = 0
+    nextRoundPreview = drawRoundPins(model, gameMode)
+    simControls.setTargetDistanceM(roundPins[0].distM)
+  }
+  field?.clearTransientEffects()
+  previewCurrentRig(model, defs)
+  camera.value = 'closeup'
+  field?.view('closeup')
+  syncAimBtnLabel('closeup')
+}
+
+resetGameBtn.addEventListener('click', () => {
+  if (gameScore > 0 && !resetConfirmPending) {
+    resetConfirmPending = true
+    resetGameBtn.textContent = 'Confirm reset?'
+    resetGameBtn.classList.add('confirm-warn')
+    clearTimeout(resetConfirmTimer)
+    resetConfirmTimer = setTimeout(clearResetConfirm, 3500)
+    return
+  }
+  resetGame()
+})
+
 function launchShotWithSpeed(
   model: LauncherModel,
   adj: AdjustmentValues,
   speedScale: number,
   reuseLast = false
 ) {
+  clearResetConfirm()
   setHelpOpen(false)
   shotBanner.hidden = true
   const { pinDistM, pinOffsetY, pinRadiusM, pinLabel, secondaryPinSpec } = getPinConfig(
@@ -618,6 +685,7 @@ const simControls = mountModelControls({
   models,
   initialEnv,
   onModelChange(model, adj) {
+    clearResetConfirm()
     if (gameMode !== 'day1') {
       const [minM, maxM] = getModelReachableRangeM(model)
       const lo = Math.max(0.7, minM + 0.05)
@@ -713,6 +781,7 @@ mountShootoutPanel({
 })
 
 gameModeBtn.addEventListener('click', () => {
+  clearResetConfirm()
   gameMode =
     gameMode === 'day2'
       ? 'day1'
@@ -733,6 +802,7 @@ gameModeBtn.addEventListener('click', () => {
 })
 
 const cycleTarget = () => {
+  clearResetConfirm()
   if (gameMode === 'day1') {
     pinIndex = (pinIndex + 1) % PIN_PRESETS_M.length
     simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])

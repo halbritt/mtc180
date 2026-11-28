@@ -607,4 +607,64 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(freshApp.getConsoleErrors()).toEqual([])
     })
   }, 60_000)
+
+  it('T5-07: Reset button resets controls/camera/pin/score with non-zero-score confirmation while preserving launcher, mode, sound, and Engineering state', async () => {
+    await withBrowserApp(async (app) => {
+      // Help mentions Reset
+      expect(await app.getText('#help-panel')).toContain('Reset:')
+      await app.click('#help-close')
+
+      // Check zero overflow on mobile with Reset button
+      await app.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      expect(await app.evalExpr<boolean>(`return document.documentElement.scrollWidth <= window.innerWidth`)).toBe(true)
+      await app.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
+
+      // When score is 0, single click resets yaw, camera, and pin immediately
+      await app.click('[data-testid="yaw-nudge-left"]')
+      await app.selectOption('#camera', 'overhead')
+      await app.click('#next-target-topbar')
+      expect(await app.getText('#game-target-pill')).toContain('Pin 2/2: 3.20 m')
+      await app.click('#reset-game-btn')
+      expect(await app.getText('#reset-game-btn')).toBe('Reset')
+      expect(await app.evalExpr<string>(`return document.querySelector('#camera').value`)).toBe('closeup')
+      expect(await app.evalExpr<string>(`return document.querySelector('input[data-adj-id="yawDeg"]').value`)).toBe('0')
+      expect(await app.getText('#game-target-pill')).toContain('Pin 1/2: 4.80 m')
+
+      // Change launcher, sound, Engineering env & scorecard, then score > 0 with Aim Assist
+      await app.selectOption('#model-select', 'direct_arm_rail')
+      await app.click('#sound-toggle')
+      expect(await app.getText('#sound-toggle')).toBe('Sound Off')
+      await app.setInput('#env-trap-energy', '0.75')
+      await app.setInput('#grading input[name="late"]', '2')
+      await app.setInput('#autosight-target', '2.50')
+      await app.click('#autosight-btn')
+      await app.click('#launch-btn')
+      await app.waitForFunction(`window.__simState?.phase === 'rest'`, 10_000)
+      expect(await app.getText('#game-score-pill')).toMatch(/Score [5-9]|Score 1\d/)
+      expect(await app.isHidden('#shot-banner')).toBe(false)
+
+      // First Reset click asks confirmation without clearing score; second click resets game state only
+      await app.click('#reset-game-btn')
+      expect(await app.getText('#reset-game-btn')).toBe('Confirm reset?')
+      expect(await app.getText('#game-score-pill')).toMatch(/Score [5-9]|Score 1\d/)
+
+      await app.click('#reset-game-btn')
+      expect(await app.getText('#reset-game-btn')).toBe('Reset')
+      expect(await app.getText('#game-score-pill')).toBe('Score 0 · Shots 0')
+      expect(await app.isHidden('#shot-banner')).toBe(true)
+      expect(await app.evalExpr<string>(`return document.querySelector('#camera').value`)).toBe('closeup')
+      expect(await app.evalExpr<boolean>(`return window.__simState?.phase === 'aiming' && window.__simState?.ballInCup === true`)).toBe(true)
+
+      // Preserved: selected launcher, mode, sound mute, and Engineering inputs
+      expect(await app.evalExpr<string>(`return document.querySelector('#model-select').value`)).toBe('direct_arm_rail')
+      expect(await app.evalExpr<string>(`return document.querySelector('select[data-adj-id="peg"]').value`)).toBe('1')
+      expect(await app.getText('#game-mode-btn')).toBe('Day 2 · Accuracy')
+      expect(await app.getText('#sound-toggle')).toBe('Sound Off')
+      expect(await app.getText('#env-trap-energy')).toBe('0.75')
+      expect(await app.getText('#grading input[name="late"]')).toBe('2')
+      expect(app.getPageErrors()).toEqual([])
+      expect(app.getConsoleErrors()).toEqual([])
+    })
+  }, 60_000)
 })

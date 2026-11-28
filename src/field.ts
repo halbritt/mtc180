@@ -1500,6 +1500,11 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     setReplaySpeed,
     view,
     getActiveView: () => activeView,
+    clearTransientEffects() {
+      stopArmAnimation()
+      disposeContents(puffGroup)
+      activePuffs.length = 0
+    },
     setCursor,
     dispose() {
       stopArmAnimation()

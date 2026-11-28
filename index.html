@@ -18,6 +18,7 @@
           <span id="game-target-pill" class="hud-chip">Pin 1/2: 4.80 m</span>
           <button type="button" id="next-target-topbar">Move pin</button>
           <span id="game-score-pill" class="hud-chip">Score 0 · Shots 0</span>
+          <button type="button" id="reset-game-btn" data-testid="reset-game-btn" title="Reset settings, camera, pin, and score">Reset</button>
         </div>
         <div class="topbar-group">
           <label class="inline-field compact-field">
@@ -49,6 +50,7 @@
           <li><strong>Pin &amp; Size Guess:</strong> Set <em>Pin (m)</em> and <em>Radius (guess)</em> (the handout announces competition target sizes on the day, so the radius is a guess). Tap <em>Aim Assist</em> to solve settings for the pin.</li>
           <li><strong>Camera Controls:</strong> Drag to orbit, right-drag / two-finger drag to pan, scroll / pinch to zoom, or pick a view in <em>Cam</em>. Adjusting launcher controls keeps your camera where you placed it.</li>
           <li><strong>Modes &amp; Move pin:</strong> <em>Day 2 · Accuracy</em> plays rounds of 2 straight-ahead pins drawn from your rig’s reachable range (5 pts/hit). <em>Day 1 · Distance</em> scores 2 pts/whole m (max 10). <em>Practice · Offset</em> adds an optional non-rubric lateral drill. <em>Move pin</em> steps to the next pin and shows its distance.</li>
+          <li><strong>Reset:</strong> Restores default settings for the current launcher, returns the camera to the launcher close-up, resets the pin and score to zero, and clears shot trails (keeps your launcher choice, mode, sound, and Engineering data; asks for a second tap if your score is above zero).</li>
         </ul>
       </aside>
       <div id="shot-banner" class="shot-banner" role="status" hidden>
