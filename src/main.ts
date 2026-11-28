@@ -14,6 +14,7 @@ import { mountPractice } from './practice-controls'
 import { mountReplay } from './replay-controls'
 import { mountScorecard, updateScorecardTrace } from './scorecard'
 import { mountShootoutPanel } from './shootout-panel'
+import { isSoundMuted, playHitChime, setSoundMuted } from './sound'
 
 const fieldHost = document.querySelector<HTMLElement>('#field')!
 const metrics = document.querySelector<HTMLDListElement>('#metrics')!
@@ -24,7 +25,38 @@ const file = document.querySelector<HTMLInputElement>('#file')!
 const camera = document.querySelector<HTMLSelectElement>('#camera')!
 const replaySpeed = document.querySelector<HTMLSelectElement>('#replay-speed')!
 const simControlsHost = document.querySelector<HTMLElement>('#simulator-controls')!
+const envControlsHost = document.querySelector<HTMLElement>('#env-controls')!
 const shootoutHost = document.querySelector<HTMLElement>('#shootout-panel')!
+const engDrawer = document.querySelector<HTMLElement>('#engineering-drawer')!
+const engToggle = document.querySelector<HTMLButtonElement>('#eng-toggle')!
+const engClose = document.querySelector<HTMLButtonElement>('#eng-close')!
+const soundToggle = document.querySelector<HTMLButtonElement>('#sound-toggle')!
+const gameModeBtn = document.querySelector<HTMLButtonElement>('#game-mode-btn')!
+const gameTargetPill = document.querySelector<HTMLElement>('#game-target-pill')!
+const nextTargetTopBtn = document.querySelector<HTMLButtonElement>('#next-target-topbar')!
+const gameScorePill = document.querySelector<HTMLElement>('#game-score-pill')!
+const shotBanner = document.querySelector<HTMLElement>('#shot-banner')!
+const shotBannerTitle = document.querySelector<HTMLElement>('#shot-banner-title')!
+const shotBannerDetail = document.querySelector<HTMLElement>('#shot-banner-detail')!
+const watchAgainBtn = document.querySelector<HTMLButtonElement>('#watch-again-btn')!
+const slowmoBtn = document.querySelector<HTMLButtonElement>('#slowmo-btn')!
+const nextTargetBtn = document.querySelector<HTMLButtonElement>('#next-target-btn')!
+const loadExampleBtn = document.querySelector<HTMLButtonElement>('#load-example-btn')!
+
+function setDrawerOpen(open: boolean) {
+  engDrawer.classList.toggle('is-open', open)
+  engDrawer.setAttribute('aria-hidden', String(!open))
+  engToggle.setAttribute('aria-expanded', String(open))
+}
+engToggle.addEventListener('click', () => setDrawerOpen(!engDrawer.classList.contains('is-open')))
+engClose.addEventListener('click', () => setDrawerOpen(false))
+
+soundToggle.addEventListener('click', () => {
+  const next = !isSoundMuted()
+  setSoundMuted(next)
+  soundToggle.setAttribute('aria-pressed', String(!next))
+  soundToggle.textContent = next ? 'Sound Off' : 'Sound On'
+})
 
 let field: ReturnType<typeof createField> | undefined
 try {
@@ -39,10 +71,16 @@ try {
 }
 
 const loadReplay = field
-  ? mountReplay(field.setCursor, (playing) => {
-      if (playing) field?.playArmAnimation()
-      else field?.stopArmAnimation()
-    })
+  ? mountReplay(
+      field.setCursor,
+      (playing) => {
+        if (playing) field?.playArmAnimation()
+        else field?.stopArmAnimation()
+      },
+      () => {
+        field?.finishPlayback()
+      }
+    )
   : undefined
 replaySpeed.addEventListener('change', () => {
   field?.setReplaySpeed(Number(replaySpeed.value))
@@ -59,6 +97,29 @@ let current: TraceState | undefined
 let shotSeedCounter = 0
 let currentRequest = 0
 
+let gameMode: 'day2' | 'day1' = 'day2'
+let gameScore = 0
+let gameShots = 0
+const PIN_PRESETS_M = [3.2, 4.0, 4.8, 5.5, 6.2]
+let pinIndex = 2
+let lastPlayedShot:
+  | {
+      shot: FullSimulationResult
+      model: LauncherModel
+      adj: AdjustmentValues
+      trapCount: number
+      target: Target
+    }
+  | undefined
+
+function updateGameHud(targetX: number) {
+  gameModeBtn.textContent =
+    gameMode === 'day2' ? 'Day 2 · Accuracy' : 'Day 1 · Distance'
+  gameTargetPill.textContent =
+    gameMode === 'day2' ? `Pin ${targetX.toFixed(2)} m` : 'Goal 5.0+ m'
+  gameScorePill.textContent = `Score ${gameScore} · Shots ${gameShots}`
+}
+
 const practice = mountPractice((target) => {
   if (current) {
     renderTelemetryHud(metrics, hud, {
@@ -66,6 +127,9 @@ const practice = mountPractice((target) => {
       practiceTarget: target,
       sim: current.sim,
       model: current.model,
+      trapCount: simControls.getTrapCount(current.model?.id),
+      energyPerTrapJ: simControls.getEnv().energyPerTrapJ,
+      energyVariancePerTrapJ: simControls.getEnv().energyVariancePerTrapJ,
     })
   }
   field?.setPractice(target)
@@ -76,17 +140,30 @@ const modelNames: Record<string, string> = Object.fromEntries(
   models.map((m) => [m.id, m.name])
 )
 
-function displaySimulatedShot(
+function getDisplayPractice(target: Target): PracticeTarget | undefined {
+  if (practice.active) return practice.active
+  if (gameMode !== 'day2') return undefined
+  return {
+    shape: 'circle',
+    x: target.x,
+    y: 0,
+    radius: 0.5,
+  }
+}
+
+function recordShotUi(
   shot: FullSimulationResult,
   model: LauncherModel,
   adj: AdjustmentValues,
-  animateArm: boolean,
   target: Target,
-  trialName: string
+  trialName: string,
+  scoreRound: boolean
 ) {
   currentRequest++
   const measurements = measure(shot.trace, target)
-  const traceState: TraceState = {
+  const trapCount = simControls.getTrapCount(model.id)
+  const envNow = simControls.getEnv()
+  current = {
     samples: shot.trace,
     measurements,
     sim: shot,
@@ -99,15 +176,11 @@ function displaySimulatedShot(
     practiceTarget: practice.active,
     sim: shot,
     model,
+    trapCount,
+    energyPerTrapJ: envNow.energyPerTrapJ,
+    energyVariancePerTrapJ: envNow.energyVariancePerTrapJ,
   })
-  field?.show(shot.trace, target, practice.active)
-  field?.setLauncher(model, adj, {
-    releasePosM: shot.release.posM,
-    armFrames: shot.armFrames,
-    animate: animateArm,
-  })
-  loadReplay?.(shot.trace)
-  current = traceState
+  loadReplay?.(shot.trace, false)
   const settingLabel = model.adjustments
     .map((d) => `${d.id}=${adj[d.id]}`)
     .join(', ')
@@ -121,49 +194,161 @@ function displaySimulatedShot(
     false
   )
   updateScorecardTrace(measurements.carry, measurements.total)
-  source.textContent = `${model.name} (${settingLabel})`
+  source.textContent = `${model.name} (${trapCount} traps, ${settingLabel})`
   errorBox.hidden = true
+
+  if (scoreRound) {
+    gameShots++
+    const radialErr = measurements.radialError ?? 99
+    if (gameMode === 'day2') {
+      const hit = radialErr <= 0.5
+      if (hit) {
+        gameScore += 5
+        playHitChime()
+        shotBannerTitle.textContent = `BULLSEYE! +5 pts · ${measurements.total.toFixed(2)} m`
+      } else {
+        shotBannerTitle.textContent = `Missed by ${radialErr.toFixed(2)} m · Total ${measurements.total.toFixed(2)} m`
+      }
+    } else {
+      const pts = Math.min(10, Math.floor(Math.max(0, measurements.total)) * 2)
+      gameScore += pts
+      if (pts >= 8) playHitChime()
+      shotBannerTitle.textContent = `${measurements.total.toFixed(2)} m · +${pts} Day-1 pts`
+    }
+    shotBannerDetail.textContent = `Carry ${measurements.carry.toFixed(2)} m · Roll ${measurements.rollout.toFixed(2)} m`
+    shotBanner.hidden = false
+    updateGameHud(target.x)
+  }
 }
 
 const initialEnv = createNominalEnv({
+  energyPerTrapJ: 0.71,
+  energyVariancePerTrapJ: 0.03,
   energyVarianceJ: 0.05,
   turfScatterSigmaRad: 0.01,
 })
 
+function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
+  const target = { x: simControls.getTargetDistanceM(), y: 0 }
+  const envNow = simControls.getEnv()
+  const trapCount = simControls.getTrapCount(model.id)
+  updateGameHud(target.x)
+  shotBanner.hidden = true
+  try {
+    const shot = simulateShot(
+      model,
+      adj,
+      {
+        ...envNow,
+        trapCount: model.topology === 'gravity_trebuchet' ? undefined : trapCount,
+        energyVarianceJ: 0,
+        energyVariancePerTrapJ: 0,
+        turfScatterSigmaRad: 0,
+        deterministic: true,
+      },
+      target,
+      1
+    )
+    field?.previewRig(model, adj, {
+      trapCount,
+      releasePosM: shot.release.posM,
+      cockFrame: shot.armFrames[0],
+      target,
+      practice: getDisplayPractice(target),
+      aimPoint: shot.trace[shot.trace.length - 1],
+      aimDistanceM: shot.totalDistanceM,
+    })
+    recordShotUi(shot, model, adj, target, `${model.id} ready`, false)
+  } catch (err) {
+    errorBox.textContent =
+      'Preview failed. ' + (err instanceof Error ? err.message : String(err))
+    errorBox.hidden = false
+  }
+}
+
+function showShotBanner(shot: FullSimulationResult, target: Target) {
+  const m = measure(shot.trace, target)
+  gameShots++
+  const radialErr = m.radialError ?? 99
+  if (gameMode === 'day2') {
+    const hit = radialErr <= 0.5
+    if (hit) {
+      gameScore += 5
+      playHitChime()
+      shotBannerTitle.textContent = `BULLSEYE! +5 pts · ${m.total.toFixed(2)} m`
+    } else {
+      shotBannerTitle.textContent = `Missed by ${radialErr.toFixed(2)} m · Total ${m.total.toFixed(2)} m`
+    }
+  } else {
+    const pts = Math.min(10, Math.floor(Math.max(0, m.total)) * 2)
+    gameScore += pts
+    if (pts >= 8) playHitChime()
+    shotBannerTitle.textContent = `${m.total.toFixed(2)} m · +${pts} Day-1 pts`
+  }
+  shotBannerDetail.textContent = `Carry ${m.carry.toFixed(2)} m · Roll ${m.rollout.toFixed(2)} m`
+  shotBanner.hidden = false
+  updateGameHud(target.x)
+}
+
+function launchShotWithSpeed(
+  model: LauncherModel,
+  adj: AdjustmentValues,
+  speedScale: number,
+  reuseLast = false
+) {
+  shotBanner.hidden = true
+  const target = { x: simControls.getTargetDistanceM(), y: 0 }
+  const trapCount = simControls.getTrapCount(model.id)
+  const envNow = {
+    ...simControls.getEnv(),
+    trapCount: model.topology === 'gravity_trebuchet' ? undefined : trapCount,
+  }
+  try {
+    let shot: FullSimulationResult
+    if (reuseLast && lastPlayedShot) {
+      shot = lastPlayedShot.shot
+    } else {
+      shotSeedCounter++
+      shot = simulateShot(model, adj, envNow, target, 1000 + shotSeedCounter)
+      lastPlayedShot = { shot, model, adj, trapCount, target }
+    }
+    const trialName = `${model.id} #${shotSeedCounter}`
+    recordShotUi(shot, model, adj, target, trialName, false)
+    const launchReq = currentRequest
+    field?.playShot(shot, {
+      model,
+      adjustments: adj,
+      trapCount,
+      target,
+      practice: getDisplayPractice(target),
+      speedScale,
+      onComplete: () => {
+        if (launchReq === currentRequest && !reuseLast) {
+          showShotBanner(shot, target)
+        }
+      },
+    })
+    if (!field && !reuseLast) showShotBanner(shot, target)
+  } catch (err) {
+    errorBox.textContent =
+      'Launch failed. ' + (err instanceof Error ? err.message : String(err))
+    errorBox.hidden = false
+  }
+}
+
 const simControls = mountModelControls({
   host: simControlsHost,
+  envHost: envControlsHost,
   models,
   initialEnv,
   onModelChange(model, adj) {
-    field?.setLauncher(model, adj)
+    previewCurrentRig(model, adj)
   },
   onAdjustmentPreview(model, adj) {
-    currentRequest++
-    const target = { x: simControls.getTargetDistanceM(), y: 0 }
-    const previewEnv = {
-      ...simControls.getEnv(),
-      energyVarianceJ: 0,
-      turfScatterSigmaRad: 0,
-      deterministic: true,
-    }
-    try {
-      const shot = simulateShot(model, adj, previewEnv, target, 1)
-      displaySimulatedShot(
-        shot,
-        model,
-        adj,
-        false,
-        target,
-        `${model.id} preview`
-      )
-    } catch (err) {
-      errorBox.textContent =
-        'Preview failed. ' + (err instanceof Error ? err.message : String(err))
-      errorBox.hidden = false
-    }
+    previewCurrentRig(model, adj)
   },
   onEnvChange() {
-    // Environment edits take effect on subsequent Launch / Auto-Sight / Shootout runs.
+    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
   },
   onAutoSight(model, targetDistanceM) {
     if (!Number.isFinite(targetDistanceM) || targetDistanceM < 0) {
@@ -174,10 +359,17 @@ const simControls = mountModelControls({
       return
     }
     try {
-      const res = autoSight(model, simControls.getEnv(), targetDistanceM)
+      const envNow = {
+        ...simControls.getEnv(),
+        trapCount:
+          model.topology === 'gravity_trebuchet'
+            ? undefined
+            : simControls.getTrapCount(model.id),
+      }
+      const res = autoSight(model, envNow, targetDistanceM)
       simControls.setAdjustmentValues(res.adjustments)
       simControls.setAutoSightStatus(res.statusMessage, res.reachable)
-      field?.setLauncher(model, res.adjustments)
+      previewCurrentRig(model, res.adjustments)
     } catch (err) {
       simControls.setAutoSightStatus(
         err instanceof Error ? err.message : String(err),
@@ -186,46 +378,46 @@ const simControls = mountModelControls({
     }
   },
   onLaunch(model, adj) {
-    currentRequest++
-    shotSeedCounter++
-    const target = { x: simControls.getTargetDistanceM(), y: 0 }
-    try {
-      const shot = simulateShot(
-        model,
-        adj,
-        simControls.getEnv(),
-        target,
-        1000 + shotSeedCounter
-      )
-      displaySimulatedShot(
-        shot,
-        model,
-        adj,
-        true,
-        target,
-        `${model.id} #${shotSeedCounter}`
-      )
-    } catch (err) {
-      errorBox.textContent =
-        'Launch failed. ' + (err instanceof Error ? err.message : String(err))
-      errorBox.hidden = false
-    }
+    launchShotWithSpeed(model, adj, 1, false)
   },
 })
 
-field?.setLauncher(simControls.getActiveModel(), simControls.getAdjustments())
+previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
 
 mountShootoutPanel({
   host: shootoutHost,
   models,
   getEnv: () => simControls.getEnv(),
   getAdjustmentsByModel: () => simControls.getAllAdjustments(),
+  getTrapCountByModel: () => simControls.getTrapCountByModel(),
   onResults(summaries) {
-    field?.setCepOverlays(summaries, modelNames, true)
+    field?.setCepOverlays(summaries, modelNames)
   },
   onToggleCep(visible) {
     field?.setCepVisible(visible)
   },
+})
+
+gameModeBtn.addEventListener('click', () => {
+  gameMode = gameMode === 'day2' ? 'day1' : 'day2'
+  previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+})
+
+const cycleTarget = () => {
+  pinIndex = (pinIndex + 1) % PIN_PRESETS_M.length
+  simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])
+  previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+}
+nextTargetTopBtn.addEventListener('click', cycleTarget)
+nextTargetBtn.addEventListener('click', cycleTarget)
+
+watchAgainBtn.addEventListener('click', () => {
+  if (!lastPlayedShot) return
+  launchShotWithSpeed(lastPlayedShot.model, lastPlayedShot.adj, 1, true)
+})
+slowmoBtn.addEventListener('click', () => {
+  if (!lastPlayedShot) return
+  launchShotWithSpeed(lastPlayedShot.model, lastPlayedShot.adj, 0.35, true)
 })
 
 function display(input: unknown, name: string, example: boolean) {
@@ -254,6 +446,7 @@ function display(input: unknown, name: string, example: boolean) {
     measurements,
     practiceTarget: practice.active,
   })
+  if (camera.value === 'closeup') camera.value = 'orbit'
   field?.show(samples, target, practice.active)
   loadReplay?.(samples)
   current = trace
@@ -295,12 +488,14 @@ file.addEventListener('change', () => {
   file.value = ''
 })
 
-void load(
-  async () => {
-    const response = await fetch('./example.json')
-    if (!response.ok) throw new Error('Example data could not be retrieved.')
-    return response.text()
-  },
-  'Synthetic example trace',
-  true
-)
+loadExampleBtn.addEventListener('click', () => {
+  void load(
+    async () => {
+      const response = await fetch('./example.json')
+      if (!response.ok) throw new Error('Example data could not be retrieved.')
+      return response.text()
+    },
+    'Synthetic example trace',
+    true
+  )
+})

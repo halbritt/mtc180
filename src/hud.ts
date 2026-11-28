@@ -8,6 +8,9 @@ export interface TelemetryHudInput {
   practiceTarget?: PracticeTarget
   sim?: FullSimulationResult
   model?: LauncherModel
+  trapCount?: number
+  energyPerTrapJ?: number
+  energyVariancePerTrapJ?: number
 }
 
 function fmtMeters(value: number | null): string {
@@ -51,6 +54,28 @@ export function renderTelemetryHud(
   const rubricScoreStr = sim
     ? `${sim.rubricTotalProjectedPts} pts (D:${sim.rubricDistancePts} A:${sim.rubricAccuracyPts})`
     : '—'
+  const effectiveTraps =
+    input.trapCount ?? model?.trapBank.count ?? 0
+  const perTrapJ = input.energyPerTrapJ ?? 0.67
+  const totalBankJ =
+    sim?.release.energyBudget.springInitialJ ?? effectiveTraps * perTrapJ
+  const springBankStr =
+    model?.topology === 'gravity_trebuchet'
+      ? `Gravity (${totalBankJ.toFixed(2)} J)`
+      : effectiveTraps > 0
+        ? `${effectiveTraps} × ${perTrapJ.toFixed(2)} J = ${totalBankJ.toFixed(2)} J`
+        : '—'
+  const wastedStopKeStr = sim
+    ? `${sim.release.wastedStopKeJ.toFixed(2)} J`
+    : '—'
+  let cockedHeightStr = '—'
+  if (model && sim?.armFrames?.length) {
+    const psi0Rad = (sim.armFrames[0].psiDeg * Math.PI) / 180
+    const pivotZM = (model.arm.pivotPosMm?.[1] ?? 25) / 1000
+    const zM = Math.max(0, pivotZM + model.arm.lengthBallM * Math.sin(psi0Rad))
+    const zIn = zM / 0.0254
+    cockedHeightStr = `${zIn.toFixed(2)} in (${zIn <= 3 ? '<= 3"' : '> 3"'})`
+  }
 
   const readings: Array<[string, string]> = [
     ['Total distance', fmtMeters(m.total)],
@@ -67,6 +92,9 @@ export function renderTelemetryHud(
     ['Launch speed', launchSpeedStr],
     ['Launch angle', launchAngleStr],
     ['Energy efficiency', efficiencyStr],
+    ['Spring bank', springBankStr],
+    ['Wasted stop KE', wastedStopKeStr],
+    ['Cocked ball height', cockedHeightStr],
     ['Cycle / reload time', cycleTimeStr],
     ['Rubric score', rubricScoreStr],
   ]

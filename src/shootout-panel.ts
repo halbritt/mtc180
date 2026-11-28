@@ -11,6 +11,7 @@ export interface ShootoutPanelOptions {
   models: readonly LauncherModel[]
   getEnv: () => EnvConfig
   getAdjustmentsByModel: () => Record<string, AdjustmentValues>
+  getTrapCountByModel?: () => Record<string, number>
   onResults: (summaries: readonly MonteCarloDesignSummary[]) => void
   onToggleCep: (visible: boolean) => void
 }
@@ -224,13 +225,15 @@ export function mountShootoutPanel(opts: ShootoutPanelOptions) {
       ? Math.max(0, windowIn.valueAsNumber)
       : 210
     const env = opts.getEnv()
+    const { trapCount: _ignoredGlobalTrapCount, ...envBase } = env
     const envForMc: EnvConfig = {
-      ...env,
+      ...envBase,
       energyVarianceJ:
         Number.isFinite(env.energyVarianceJ) && env.energyVarianceJ >= 0
           ? env.energyVarianceJ
           : 0.1,
     }
+    const trapCountByModel = opts.getTrapCountByModel?.()
 
     jobSeq++
     activeJobId = `shootout-${jobSeq}-${Date.now()}`
@@ -244,6 +247,7 @@ export function mountShootoutPanel(opts: ShootoutPanelOptions) {
       jobId: activeJobId,
       models: selectedModels.map((m) => structuredClone(m)),
       adjustmentsByModel: opts.getAdjustmentsByModel(),
+      trapCountByModel,
       env: envForMc,
       rubricConfig: {
         task,

@@ -379,7 +379,9 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
 
   it('T4-07: Complete Browser End-to-End Interactive Workflow (Chromium CDP)', async () => {
     await withBrowserApp(async (app) => {
-      // 1. Default example trace loaded
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
+      // 1. Synthetic example trace loaded on demand
       expect(await app.getText('#metrics')).toContain('4.72 m')
 
       // 2. Select v5.1 model & run Auto-Sight for 3.50m

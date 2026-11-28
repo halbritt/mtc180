@@ -384,5 +384,47 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(app.getPageErrors()).toEqual([])
       expect(app.getConsoleErrors()).toEqual([])
     })
+  }, 60_000)
+
+  it('T5-05: game UI layout, closed engineering drawer, responsive zero overflow, and continuous launch progression', async () => {
+    await withBrowserApp(async (app) => {
+      const checkViewport = async (width: number, height: number) => {
+        await app.send('Emulation.setDeviceMetricsOverride', {
+          width,
+          height,
+          deviceScaleFactor: 1,
+          mobile: width < 640,
+        })
+        await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+        const layout = await app.evalExpr<{ overflowX: boolean; drawerHidden: string; drawerLeft: number; winW: number }>(`
+          const drawer = document.querySelector('#engineering-drawer');
+          return {
+            overflowX: document.documentElement.scrollWidth > window.innerWidth,
+            drawerHidden: drawer?.getAttribute('aria-hidden') || '',
+            drawerLeft: drawer ? drawer.getBoundingClientRect().left : 9999,
+            winW: window.innerWidth,
+          };
+        `)
+        expect(layout.overflowX).toBe(false)
+        expect(layout.drawerHidden).toBe('true')
+        expect(layout.drawerLeft).toBeGreaterThanOrEqual(layout.winW)
+      }
+
+      await checkViewport(390, 844)
+      await checkViewport(1440, 900)
+
+      const startPhase = await app.evalExpr<string>(`return window.__simState?.phase || ''`)
+      expect(startPhase).toBe('aiming')
+
+      await app.click(M4_SELECTORS.launchBtn)
+      await app.waitForFunction(
+        `['sear', 'release', 'flight', 'rest'].includes(window.__simState?.phase || '')`,
+        5_000
+      )
+      await app.waitForFunction(`window.__simState?.phase === 'rest'`, 10_000)
+      expect(await app.isHidden('#shot-banner')).toBe(false)
+      expect(app.getPageErrors()).toEqual([])
+      expect(app.getConsoleErrors()).toEqual([])
+    })
   })
 })

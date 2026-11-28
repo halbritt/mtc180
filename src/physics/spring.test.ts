@@ -195,4 +195,39 @@ describe('spring mechanics (Test 1: Spring Work Integration)', () => {
     const numericCrossZero = integrateSpringWork(10, -10, 2.12, 0.5, 1000, 0)
     expect(Math.abs(analyticCrossZero - numericCrossZero)).toBeLessThan(1e-6)
   })
+
+  it('computes bank energy from individual trap J rating times trapCount', () => {
+    for (const trapCount of [1, 2, 3, 4]) {
+      const e = sampleSpringBankEnergy(
+        V51_CORD_HORN,
+        {
+          nominalEnergyJ: 0,
+          energyVarianceJ: 0,
+          energyPerTrapJ: 0.68,
+          trapCount,
+          energyVariancePerTrapJ: 0,
+        },
+        makeRng(11)
+      )
+      expect(e).toBeCloseTo(0.68 * trapCount, 10)
+    }
+
+    const samples = Array.from({ length: 120 }, (_, i) =>
+      sampleSpringBankEnergy(
+        V51_CORD_HORN,
+        {
+          nominalEnergyJ: 2.04,
+          energyVarianceJ: 0.09,
+          energyPerTrapJ: 0.68,
+          trapCount: 3,
+          energyVariancePerTrapJ: 0.03,
+          energyDistribution: 'uniform',
+        },
+        makeRng(400 + i)
+      )
+    )
+    expect(Math.min(...samples)).toBeGreaterThanOrEqual(3 * (0.68 - 0.03) - 1e-9)
+    expect(Math.max(...samples)).toBeLessThanOrEqual(3 * (0.68 + 0.03) + 1e-9)
+    expect(new Set(samples.map((x) => x.toFixed(6))).size).toBeGreaterThan(20)
+  })
 })

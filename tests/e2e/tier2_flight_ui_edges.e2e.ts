@@ -482,6 +482,8 @@ describe('Tier 2 — F12 Edges: Three.js Scene & Fallback Boundaries (Chromium C
         expect(text).toContain('The 3D view requires WebGL. Trace measurements are available below.')
         const camDisabled = await app.evalExpr<boolean>(`return document.querySelector('#camera').disabled`)
         expect(camDisabled).toBe(true)
+        await app.click('#load-example-btn')
+        await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
         expect(await app.getText('#metrics')).toContain('4.72 m')
         expect(app.getPageErrors()).toEqual([])
       },
@@ -621,6 +623,8 @@ describe('Tier 2 — F12 Edges: Three.js Scene & Fallback Boundaries (Chromium C
 
   it('F12-T2.6: replay scrubber clamps negative and post-duration timestamps to release and rest', async () => {
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.setInput('#replay-time', '-5')
       expect(await app.getText('#replay-clock')).toBe('0.00 / 1.80 s')
       await app.setInput('#replay-time', '99')

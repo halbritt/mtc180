@@ -3,8 +3,9 @@ import type { Sample } from './physics/telemetry'
 
 /** Attach playback to a field that can display positions from a validated trace. */
 export function mountReplay(
-  setCursor: (point: Pick<Sample, 'x' | 'y' | 'z'>) => void,
-  onPlayToggle?: (playing: boolean) => void
+  setCursor: (point: Pick<Sample, 'x' | 'y' | 'z'>, elapsed?: number) => void,
+  onPlayToggle?: (playing: boolean) => void,
+  onUserInteract?: () => void
 ) {
   const controls = document.querySelector<HTMLElement>('#replay')!
   const toggle = document.querySelector<HTMLButtonElement>('#replay-play')!
@@ -20,7 +21,7 @@ export function mountReplay(
 
   function seek(seconds: number) {
     elapsed = Math.min(duration, Math.max(0, seconds))
-    setCursor(positionAt(trace, elapsed))
+    setCursor(positionAt(trace, elapsed), elapsed)
     time.value = String(elapsed)
     const readout = elapsed.toFixed(2) + ' / ' + duration.toFixed(2) + ' s'
     clock.textContent = readout
@@ -48,6 +49,7 @@ export function mountReplay(
   }
 
   toggle.addEventListener('click', () => {
+    onUserInteract?.()
     if (frame !== undefined) {
       advance(performance.now())
       stop(true)
@@ -60,6 +62,7 @@ export function mountReplay(
     onPlayToggle?.(true)
   })
   time.addEventListener('input', () => {
+    onUserInteract?.()
     seek(time.valueAsNumber)
     stop(true)
   })
@@ -74,14 +77,21 @@ export function mountReplay(
     }
   })
 
-  return (samples: readonly Sample[]) => {
+  return (samples: readonly Sample[], autoPlay = false) => {
     stop(false)
     trace = samples
     duration = samples[samples.length - 1].t - samples[0].t
     controls.hidden = !Number.isFinite(duration) || duration <= 0
     if (controls.hidden) return
     time.max = String(duration)
-    toggle.textContent = 'Play'
     seek(0)
+    if (autoPlay) {
+      lastTick = performance.now()
+      toggle.textContent = 'Pause'
+      frame = requestAnimationFrame(animate)
+      onPlayToggle?.(true)
+    } else {
+      toggle.textContent = 'Play'
+    }
   }
 }

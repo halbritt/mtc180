@@ -633,6 +633,8 @@ describe('Tier 1 — F12: Three.js Parametric Launcher & Field (Chromium CDP)', 
 
   it('F12-T1.3: renders trajectory, carry divot, bounce marker, rest flag, and target labels for example trace', async () => {
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.waitForFunction(`document.querySelectorAll('#field .field-label').length >= 5`, 5_000)
       const labels = await app.evalExpr<string[]>(`
         return Array.from(document.querySelectorAll('#field .field-label')).map((el) => (el.textContent || '').trim());
@@ -648,6 +650,8 @@ describe('Tier 1 — F12: Three.js Parametric Launcher & Field (Chromium CDP)', 
 
   it('F12-T1.4: CSS2DRenderer renders visible .field-label overlays with non-zero rects', async () => {
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.waitForFunction(
         `Array.from(document.querySelectorAll('#field .field-label span')).filter((el) => {
           const r = el.getBoundingClientRect();
@@ -672,6 +676,8 @@ describe('Tier 1 — F12: Three.js Parametric Launcher & Field (Chromium CDP)', 
 
   it('F12-T1.5: switching #camera across all 4 presets updates projection without errors', async () => {
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.waitForFunction(
         `Array.from(document.querySelectorAll('#field .field-label span')).filter((el) => {
           const r = el.getBoundingClientRect();
@@ -830,18 +836,32 @@ describe('Tier 1 — F13: Telemetry Overlay & Auto-Sight', () => {
       const before = await launchAndReadTotal()
       const beforeTotal = parseTotalM(before, 'beforeTotal')
       const changed = await app.evalExpr<boolean>(`
-        const energyInput = document.querySelector('#env-energy, input[name="nominalEnergyJ"], [data-env="nominalEnergyJ"]');
+        const energyInput = document.querySelector('#env-trap-energy, input[name="energyPerTrapJ"]');
         if (!energyInput) return false;
-        energyInput.value = '1.2';
+        energyInput.value = '0.45';
         energyInput.dispatchEvent(new Event('input', { bubbles: true }));
         energyInput.dispatchEvent(new Event('change', { bubbles: true }));
         return true;
       `)
       expect(changed).toBe(true)
-      const after = await launchAndReadTotal()
-      const afterTotal = parseTotalM(after, 'afterTotal')
-      expect(afterTotal).toBeGreaterThan(0)
-      expect(afterTotal).toBeLessThan(beforeTotal)
+      const afterEnergy = await launchAndReadTotal()
+      const afterEnergyTotal = parseTotalM(afterEnergy, 'afterEnergyTotal')
+      expect(afterEnergyTotal).toBeGreaterThan(0)
+      expect(afterEnergyTotal).toBeLessThan(beforeTotal)
+
+      const countChanged = await app.evalExpr<boolean>(`
+        const countInput = document.querySelector('#env-trap-count, input[name="trapCount"]');
+        if (!countInput) return false;
+        countInput.value = '2';
+        countInput.dispatchEvent(new Event('input', { bubbles: true }));
+        countInput.dispatchEvent(new Event('change', { bubbles: true }));
+        return true;
+      `)
+      expect(countChanged).toBe(true)
+      const afterCount = await launchAndReadTotal()
+      const afterCountTotal = parseTotalM(afterCount, 'afterCountTotal')
+      expect(afterCountTotal).toBeGreaterThan(0)
+      expect(afterCountTotal).toBeLessThan(afterEnergyTotal)
     })
   })
 
@@ -1132,6 +1152,8 @@ describe('Tier 1 — F15: Course Scorecard & Practice Replay', () => {
     expect(mid.z).toBeGreaterThan(0.7)
 
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.selectOption('#replay-speed', '0.5')
       await app.setInput('#replay-time', '0.90')
       const clock = await app.getText('#replay-clock')
@@ -1157,6 +1179,8 @@ describe('Tier 1 — F15: Course Scorecard & Practice Replay', () => {
     expect(hitRest.hit).toBe(true)
 
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.evalExpr(`document.querySelector('#practice').open = true`)
       await app.setInput('#practice-form input[name="x"]', '3.50')
       await app.setInput('#practice-form input[name="y"]', '0.33')
@@ -1179,6 +1203,8 @@ describe('Tier 1 — F15: Course Scorecard & Practice Replay', () => {
   it('F15-T1.5: scorecard grading updates competition, base, adjusted, and individual totals live', async () => {
     const rubric = await loadRubricModule()
     await withBrowserApp(async (app) => {
+      await app.click('#load-example-btn')
+      await app.waitForFunction(`(document.querySelector('#source')?.textContent || '').includes('Synthetic example trace')`, 5_000)
       await app.evalExpr(`document.querySelector('.score-full').open = true`)
       await app.click('#score-use-total')
       await app.selectOption('#grading select[name="hit1"]', 'hit')

@@ -790,4 +790,37 @@ describe('launch_solver edge cases, cycle timing, and zero-DOM isolation', () =>
       }
     }
   })
+
+  it('scales launch velocity and cycle time when trapCount varies at fixed energyPerTrapJ', () => {
+    const adj = defaultAdjustments(V51_CORD_HORN)
+    const r1 = solveLaunch(
+      V51_CORD_HORN,
+      adj,
+      makeEnv({ energyPerTrapJ: 0.7, trapCount: 1, energyVariancePerTrapJ: 0 }),
+      makeRng(12),
+      { deterministic: true }
+    )
+    const r2 = solveLaunch(
+      V51_CORD_HORN,
+      adj,
+      makeEnv({ energyPerTrapJ: 0.7, trapCount: 2, energyVariancePerTrapJ: 0 }),
+      makeRng(12),
+      { deterministic: true }
+    )
+    const r3 = solveLaunch(
+      V51_CORD_HORN,
+      adj,
+      makeEnv({ energyPerTrapJ: 0.7, trapCount: 3, energyVariancePerTrapJ: 0 }),
+      makeRng(12),
+      { deterministic: true }
+    )
+
+    expect(r1.springTotalStoredJ!).toBeGreaterThan(0.6)
+    expect(r2.springTotalStoredJ!).toBeCloseTo(2 * r1.springTotalStoredJ!, 6)
+    expect(r3.springTotalStoredJ!).toBeCloseTo(3 * r1.springTotalStoredJ!, 6)
+    expect(r2.launchSpeedMps).toBeGreaterThan(r1.launchSpeedMps)
+    expect(r3.launchSpeedMps).toBeGreaterThan(r2.launchSpeedMps)
+    expect(r2.cycleTimeS - r1.cycleTimeS).toBeCloseTo(V51_CORD_HORN.cycleTiming.cockPerTrapS, 6)
+    expect(r3.cycleTimeS - r2.cycleTimeS).toBeCloseTo(V51_CORD_HORN.cycleTiming.cockPerTrapS, 6)
+  })
 })

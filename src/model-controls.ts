@@ -1,5 +1,7 @@
 import {
   defaultAdjustments,
+  NOMINAL_ENERGY_PER_TRAP_J,
+  type AdjustmentDef,
   type AdjustmentValues,
   type LauncherModel,
 } from './models'
@@ -7,6 +9,7 @@ import type { EnvConfig } from './physics/launch_solver'
 
 export interface ModelControlsOptions {
   host: HTMLElement
+  envHost?: HTMLElement
   models: readonly LauncherModel[]
   initialEnv: EnvConfig
   onModelChange: (model: LauncherModel, adj: AdjustmentValues) => void
@@ -20,78 +23,105 @@ export interface ModelControlsHandle {
   getActiveModel: () => LauncherModel
   getAdjustments: (modelId?: string) => AdjustmentValues
   getAllAdjustments: () => Record<string, AdjustmentValues>
+  getTrapCount: (modelId?: string) => number
+  getTrapCountByModel: () => Record<string, number>
   getEnv: () => EnvConfig
   getTargetDistanceM: () => number
+  setTargetDistanceM: (distM: number) => void
   setAdjustmentValues: (adj: AdjustmentValues) => void
   setAutoSightStatus: (message: string, reachable: boolean) => void
+}
+
+function plainDofLabel(def: AdjustmentDef): string {
+  if (def.id === 'notchPsiDeg') return 'Pullback Notch'
+  if (def.id === 'stopHoleIndex') return 'Release Stop'
+  if (def.id === 'yawDeg') return 'Aim Left/Right'
+  if (def.id === 'pinIndex') return 'Stop Pin'
+  if (def.id === 'backstopFlipped') return 'Backstop Flip'
+  if (def.id === 'rampAngleDeg') return 'Ramp Tilt'
+  if (def.id === 'cockAngleDeg') return 'Spring Wind'
+  return def.label
 }
 
 export function mountModelControls(
   opts: ModelControlsOptions
 ): ModelControlsHandle {
   const { host, models } = opts
+  const envHost = opts.envHost ?? host
   const adjByModel: Record<string, AdjustmentValues> = {}
+  const trapCountByModel: Record<string, number> = {}
   for (const m of models) {
     adjByModel[m.id] = defaultAdjustments(m)
+    trapCountByModel[m.id] = m.trapBank.count
   }
   let activeModel = models[0]
+  const baseEnergyPerTrap =
+    opts.initialEnv.energyPerTrapJ ?? NOMINAL_ENERGY_PER_TRAP_J
+  const baseVarPerTrap = opts.initialEnv.energyVariancePerTrapJ ?? 0.03
   let env: EnvConfig = {
     ...opts.initialEnv,
+    energyPerTrapJ: baseEnergyPerTrap,
+    trapCount: trapCountByModel[activeModel.id],
+    energyVariancePerTrapJ: baseVarPerTrap,
     windVecMps: [...opts.initialEnv.windVecMps] as [number, number, number],
   }
 
   host.innerHTML = `
-    <div class="sim-panel-grid">
-      <section class="sim-card" aria-label="Launcher & adjustments">
-        <div class="sim-card-head">
-          <h2>Launcher rig</h2>
-          <label class="inline-field">
-            Model
-            <select id="model-select" name="model" data-testid="model-select"></select>
-          </label>
-        </div>
-        <p id="model-desc" class="muted-note"></p>
-        <div id="model-controls" class="model-controls" data-testid="model-controls"></div>
-        <div class="autosight-bar">
-          <label class="inline-field">
-            Target (m)
-            <input id="autosight-target" name="targetDistanceM" data-testid="autosight-target" type="number" min="0" step="0.05" value="4.80" />
-          </label>
-          <button type="button" id="autosight-btn" data-testid="autosight-btn" data-action="autosight">Auto-Sight / Calibrate</button>
-          <button type="button" id="launch-btn" class="primary-btn" data-testid="launch" data-action="launch">Launch</button>
-        </div>
-        <p id="autosight-status" class="status-note" role="status" hidden></p>
-      </section>
-      <section class="sim-card" aria-label="Environment & turf">
-        <h2>Environment &amp; turf</h2>
-        <div class="env-grid">
-          <label>Spring energy (J)
-            <input id="env-energy" name="nominalEnergyJ" data-env="nominalEnergyJ" type="number" min="0.1" max="10" step="0.02" value="${env.nominalEnergyJ}" />
-          </label>
-          <label>Energy variance (±J)
-            <input id="env-energy-variance" name="energyVarianceJ" type="number" min="0" max="1" step="0.01" value="${env.energyVarianceJ}" />
-          </label>
-          <label>Turf firmness (e_n)
-            <input id="env-turf-en" name="turfEn" type="number" min="0" max="1" step="0.01" value="${env.turfEn}" />
-          </label>
-          <label>Grass resistance (μ_r)
-            <input id="env-turf-mur" name="turfMuR" type="number" min="0.02" max="0.5" step="0.01" value="${env.turfMuR}" />
-          </label>
-          <label>Head/tail wind (m/s)
-            <input id="env-wind-x" name="windX" type="number" min="-15" max="15" step="0.5" value="${env.windVecMps[0]}" />
-          </label>
-          <label>Crosswind (m/s)
-            <input id="env-wind-y" name="windY" type="number" min="-15" max="15" step="0.5" value="${env.windVecMps[1]}" />
-          </label>
-          <label>Projectile
-            <select id="env-projectile" name="projectile">
-              <option value="golf_ball"${env.projectile === 'golf_ball' ? ' selected' : ''}>Dimpled golf ball</option>
-              <option value="smooth_ball"${env.projectile === 'smooth_ball' ? ' selected' : ''}>Smooth sphere</option>
-            </select>
-          </label>
-        </div>
-      </section>
+    <div class="game-controls-bar">
+      <div class="game-select-row">
+        <label class="inline-field compact-field">
+          <span>Launcher</span>
+          <select id="model-select" name="model" data-testid="model-select"></select>
+        </label>
+        <p id="model-desc" class="muted-note sr-only"></p>
+      </div>
+      <div id="model-controls" class="model-controls" data-testid="model-controls"></div>
+      <div class="autosight-bar">
+        <label class="inline-field compact-field">
+          <span>Pin (m)</span>
+          <input id="autosight-target" name="targetDistanceM" data-testid="autosight-target" type="number" min="0" step="0.05" value="4.80" />
+        </label>
+        <button type="button" id="autosight-btn" data-testid="autosight-btn" data-action="autosight">Aim Assist</button>
+        <button type="button" id="launch-btn" class="primary-btn launch-cta" data-testid="launch" data-action="launch">Launch!</button>
+      </div>
+      <p id="autosight-status" class="status-note" role="status" hidden></p>
     </div>
+  `
+
+  envHost.innerHTML = `
+    <section class="sim-card" aria-label="Spring bank & environment">
+      <h2>Spring bank &amp; turf</h2>
+      <div class="env-grid">
+        <label>Energy / trap (J)
+          <input id="env-trap-energy" name="energyPerTrapJ" data-env="energyPerTrapJ" type="number" min="0.1" max="3" step="0.01" value="${baseEnergyPerTrap.toFixed(2)}" />
+        </label>
+        <label>Trap count
+          <input id="env-trap-count" name="trapCount" data-env="trapCount" type="number" min="1" max="6" step="1" value="${trapCountByModel[activeModel.id]}" />
+        </label>
+        <label>Variance / trap (±J)
+          <input id="env-trap-variance" name="energyVariancePerTrapJ" type="number" min="0" max="0.5" step="0.01" value="${baseVarPerTrap.toFixed(2)}" />
+        </label>
+        <label>Turf firmness (e_n)
+          <input id="env-turf-en" name="turfEn" type="number" min="0" max="1" step="0.01" value="${env.turfEn}" />
+        </label>
+        <label>Grass resistance (μ_r)
+          <input id="env-turf-mur" name="turfMuR" type="number" min="0.02" max="0.5" step="0.01" value="${env.turfMuR}" />
+        </label>
+        <label>Head/tail wind (m/s)
+          <input id="env-wind-x" name="windX" type="number" min="-15" max="15" step="0.5" value="${env.windVecMps[0]}" />
+        </label>
+        <label>Crosswind (m/s)
+          <input id="env-wind-y" name="windY" type="number" min="-15" max="15" step="0.5" value="${env.windVecMps[1]}" />
+        </label>
+        <label>Projectile
+          <select id="env-projectile" name="projectile">
+            <option value="golf_ball"${env.projectile === 'golf_ball' ? ' selected' : ''}>Dimpled golf ball</option>
+            <option value="smooth_ball"${env.projectile === 'smooth_ball' ? ' selected' : ''}>Smooth sphere</option>
+          </select>
+        </label>
+      </div>
+      <p id="env-bank-summary" class="status-note"></p>
+    </section>
   `
 
   const modelSelect = host.querySelector<HTMLSelectElement>('#model-select')!
@@ -123,7 +153,7 @@ export function mountModelControls(
       wrap.className = 'dof-row'
       const title = document.createElement('span')
       title.className = 'dof-label'
-      title.textContent = def.label
+      title.textContent = plainDofLabel(def)
 
       if (def.kind === 'discrete' && def.options && def.options.length > 0) {
         const sel = document.createElement('select')
@@ -194,32 +224,64 @@ export function mountModelControls(
     statusBox.hidden = !message
   }
 
+  const trapEnergyIn = envHost.querySelector<HTMLInputElement>('#env-trap-energy')!
+  const trapCountIn = envHost.querySelector<HTMLInputElement>('#env-trap-count')!
+  const trapVarIn = envHost.querySelector<HTMLInputElement>('#env-trap-variance')!
+  const bankSummaryEl = envHost.querySelector<HTMLElement>('#env-bank-summary')!
+  const enIn = envHost.querySelector<HTMLInputElement>('#env-turf-en')!
+  const murIn = envHost.querySelector<HTMLInputElement>('#env-turf-mur')!
+  const wxIn = envHost.querySelector<HTMLInputElement>('#env-wind-x')!
+  const wyIn = envHost.querySelector<HTMLInputElement>('#env-wind-y')!
+  const projSel = envHost.querySelector<HTMLSelectElement>('#env-projectile')!
+
+  const refreshBankUi = () => {
+    const isGravity = activeModel.topology === 'gravity_trebuchet'
+    trapCountIn.disabled = isGravity
+    const count = isGravity ? 0 : (trapCountByModel[activeModel.id] ?? activeModel.trapBank.count)
+    const perTrap = env.energyPerTrapJ ?? baseEnergyPerTrap
+    const varTrap = env.energyVariancePerTrapJ ?? baseVarPerTrap
+    if (!isGravity) trapCountIn.value = String(count)
+    const gravEnergy =
+      activeModel.trapBank.count * activeModel.trapBank.nominalEnergyPerTrapJ
+    bankSummaryEl.textContent = isGravity
+      ? `Gravity counterweight (${gravEnergy.toFixed(2)} J)`
+      : `${count} traps × ${perTrap.toFixed(2)} J = ${(count * perTrap).toFixed(2)} J nominal (±${varTrap.toFixed(2)} J/trap)`
+  }
+
   modelSelect.addEventListener('change', () => {
     const found = models.find((m) => m.id === modelSelect.value)
     if (!found) return
     activeModel = found
+    if (activeModel.topology !== 'gravity_trebuchet') {
+      env = { ...env, trapCount: trapCountByModel[activeModel.id] ?? activeModel.trapBank.count }
+    }
+    refreshBankUi()
     renderModelDofs()
     setAutoSightStatus('', true)
     opts.onModelChange(activeModel, { ...adjByModel[activeModel.id] })
   })
-
-  const energyIn = host.querySelector<HTMLInputElement>('#env-energy')!
-  const varIn = host.querySelector<HTMLInputElement>('#env-energy-variance')!
-  const enIn = host.querySelector<HTMLInputElement>('#env-turf-en')!
-  const murIn = host.querySelector<HTMLInputElement>('#env-turf-mur')!
-  const wxIn = host.querySelector<HTMLInputElement>('#env-wind-x')!
-  const wyIn = host.querySelector<HTMLInputElement>('#env-wind-y')!
-  const projSel = host.querySelector<HTMLSelectElement>('#env-projectile')!
 
   const syncEnv = () => {
     const numOr = (el: HTMLInputElement, fallback: number, minVal: number) => {
       const v = el.valueAsNumber
       return Number.isFinite(v) && v >= minVal ? v : fallback
     }
+    const perTrap = numOr(trapEnergyIn, env.energyPerTrapJ ?? baseEnergyPerTrap, 0.05)
+    const countRaw = Math.max(1, Math.min(6, Math.round(numOr(trapCountIn, trapCountByModel[activeModel.id] ?? activeModel.trapBank.count, 1))))
+    if (activeModel.topology !== 'gravity_trebuchet') {
+      trapCountByModel[activeModel.id] = countRaw
+    }
+    const count = activeModel.topology === 'gravity_trebuchet' ? 0 : countRaw
+    const varPerTrap = numOr(trapVarIn, env.energyVariancePerTrapJ ?? baseVarPerTrap, 0)
     env = {
       ...env,
-      nominalEnergyJ: numOr(energyIn, env.nominalEnergyJ, 0),
-      energyVarianceJ: numOr(varIn, env.energyVarianceJ, 0),
+      energyPerTrapJ: perTrap,
+      trapCount: activeModel.topology === 'gravity_trebuchet' ? undefined : count,
+      energyVariancePerTrapJ: varPerTrap,
+      nominalEnergyJ:
+        activeModel.topology === 'gravity_trebuchet'
+          ? activeModel.trapBank.count * activeModel.trapBank.nominalEnergyPerTrapJ
+          : count * perTrap,
       turfEn: Math.min(1, Math.max(0, numOr(enIn, env.turfEn, 0))),
       turfMuR: Math.max(1e-3, numOr(murIn, env.turfMuR, 1e-3)),
       windVecMps: [
@@ -229,10 +291,11 @@ export function mountModelControls(
       ],
       projectile: projSel.value === 'smooth_ball' ? 'smooth_ball' : 'golf_ball',
     }
+    refreshBankUi()
     opts.onEnvChange({ ...env, windVecMps: [...env.windVecMps] })
   }
 
-  for (const el of [energyIn, varIn, enIn, murIn, wxIn, wyIn, projSel]) {
+  for (const el of [trapEnergyIn, trapCountIn, trapVarIn, enIn, murIn, wxIn, wyIn, projSel]) {
     el.addEventListener('input', syncEnv)
     el.addEventListener('change', syncEnv)
   }
@@ -246,6 +309,7 @@ export function mountModelControls(
     opts.onLaunch(activeModel, { ...adjByModel[activeModel.id] })
   })
 
+  refreshBankUi()
   renderModelDofs()
 
   return {
@@ -256,9 +320,14 @@ export function mountModelControls(
       for (const m of models) copy[m.id] = { ...adjByModel[m.id] }
       return copy
     },
+    getTrapCount: (id?: string) => trapCountByModel[id ?? activeModel.id] ?? activeModel.trapBank.count,
+    getTrapCountByModel: () => ({ ...trapCountByModel }),
     getEnv: () => ({ ...env, windVecMps: [...env.windVecMps] }),
     getTargetDistanceM: () =>
       Number.isFinite(targetInput.valueAsNumber) ? targetInput.valueAsNumber : 4.8,
+    setTargetDistanceM: (distM: number) => {
+      if (Number.isFinite(distM)) targetInput.value = distM.toFixed(2)
+    },
     setAdjustmentValues,
     setAutoSightStatus,
   }

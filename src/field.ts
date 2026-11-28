@@ -2,18 +2,21 @@ import {
   AmbientLight,
   Box3,
   BufferGeometry,
+  CanvasTexture,
+  CircleGeometry,
   Color,
   CylinderGeometry,
   DirectionalLight,
+  DoubleSide,
   Float32BufferAttribute,
-  GridHelper,
+  Fog,
   Group,
   HemisphereLight,
   Line,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
-  OrthographicCamera,
+  PerspectiveCamera,
   PlaneGeometry,
   Points,
   PointsMaterial,
@@ -31,11 +34,18 @@ import {
 import { Line2 } from 'three/addons/lines/Line2.js'
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
-import { createLauncherRig, type LauncherRig } from './launcher_mesh'
+import {
+  createGolfBallMesh,
+  createLauncherRig,
+  type LauncherRig,
+} from './launcher_mesh'
 import type { AdjustmentValues, LauncherModel } from './models'
 import type { MonteCarloDesignSummary } from './physics/montecarlo'
 import type { PracticeTarget } from './physics/practice'
+import { positionAt } from './physics/replay'
+import type { FullSimulationResult } from './physics/simulate'
 import type { Sample, Target } from './physics/telemetry'
+import { playBounceThump, playReleaseSnap, playSearClick } from './sound'
 
 export interface ArmFrame {
   t: number
@@ -43,22 +53,68 @@ export interface ArmFrame {
   thDeg: number
 }
 
-type View = 'orbit' | 'side' | 'overhead' | 'downrange'
-const directions: Record<View, Vector3> = {
-  orbit: new Vector3(-0.55, 0.64, 1),
-  side: new Vector3(0, 0, 1),
-  overhead: new Vector3(0, 1, 0.00001),
-  downrange: new Vector3(-1, 0.085, 0),
-}
+export type View = 'closeup' | 'orbit' | 'side' | 'overhead' | 'downrange'
 type Position = Pick<Sample, 'x' | 'y' | 'z'>
 
-// Surveyed coordinates use z up. Center the WebGL field on the release in x and y.
 function fieldPosition(point: Position, origin: Target, out = new Vector3()) {
   return out.set(point.x - origin.x, point.z, origin.y - point.y)
 }
 
-const carryColor = 0xbcffd6
-const rollColor = 0xffbc6b
+const carryColor = 0x7effb2
+const rollColor = 0xffbd59
+const CEP_PALETTE = [0x7ce8ff, 0xffd166, 0xff7eb6, 0xa8ff78, 0xc3a6ff] as const
+const CEP_CSS_PALETTE = ['#8ceeff', '#ffe082', '#ff9ec7', '#bfff99', '#d4bfff'] as const
+
+function createTurfTexture(): CanvasTexture | undefined {
+  if (typeof document === 'undefined') return undefined
+  const canvas = document.createElement('canvas')
+  canvas.width = 2048
+  canvas.height = 512
+  const ctx = canvas.getContext('2d')
+  if (!ctx) return undefined
+  // Field spans x = -2..30 m (32 m total), z = -4..4 m (8 m wide)
+  const pxPerM = canvas.width / 32
+  for (let m = 0; m < 32; m++) {
+    ctx.fillStyle = m % 2 === 0 ? '#2f6d3f' : '#367a47'
+    ctx.fillRect(m * pxPerM, 0, pxPerM + 1, canvas.height)
+  }
+  // Darker rough outside +/- 3 m sidelines
+  const roughPx = (1 / 8) * canvas.height
+  ctx.fillStyle = 'rgba(20, 48, 28, 0.52)'
+  ctx.fillRect(0, 0, canvas.width, roughPx)
+  ctx.fillRect(0, canvas.height - roughPx, canvas.width, roughPx)
+
+  // Sidelines at +/- 3 m
+  ctx.strokeStyle = 'rgba(255,255,255,0.65)'
+  ctx.lineWidth = 3
+  ctx.beginPath()
+  ctx.moveTo(0, roughPx)
+  ctx.lineTo(canvas.width, roughPx)
+  ctx.moveTo(0, canvas.height - roughPx)
+  ctx.lineTo(canvas.width, canvas.height - roughPx)
+  ctx.stroke()
+
+  // Painted 1m yardage lines (x = 0..25 m)
+  ctx.font = 'bold 24px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  for (let xm = 0; xm <= 25; xm++) {
+    const px = (xm + 2) * pxPerM
+    const is5 = xm === 5
+    ctx.strokeStyle = is5 ? 'rgba(255, 224, 102, 0.92)' : 'rgba(255,255,255,0.35)'
+    ctx.lineWidth = is5 ? 5 : 2
+    ctx.beginPath()
+    ctx.moveTo(px, roughPx)
+    ctx.lineTo(px, canvas.height - roughPx)
+    ctx.stroke()
+    if (xm >= 1 && xm <= 12) {
+      ctx.fillStyle = is5 ? '#ffe066' : 'rgba(255,255,255,0.85)'
+      ctx.fillText(is5 ? '5m · 10pt' : `${xm}m`, px, canvas.height - roughPx - 14)
+    }
+  }
+  const tex = new CanvasTexture(canvas)
+  tex.anisotropy = 4
+  return tex
+}
 
 function ribbon(group: Group, points: Vector3[], color: number, width: number) {
   if (points.length < 2) return
@@ -67,7 +123,7 @@ function ribbon(group: Group, points: Vector3[], color: number, width: number) {
   const material = new LineMaterial({ color, depthTest: false })
   material.linewidth = width
   const line = new Line2(geometry, material)
-  line.renderOrder = 1
+  line.renderOrder = 2
   group.add(line)
 }
 
@@ -80,7 +136,7 @@ function dot(group: Group, point: Vector3, color: number, size: number) {
     depthTest: false,
   })
   const marker = new Points(geometry, material)
-  marker.renderOrder = 2
+  marker.renderOrder = 3
   group.add(marker)
 }
 
@@ -91,9 +147,10 @@ function label(group: Group, point: Vector3, text: string, color: string) {
   caption.textContent = text
   Object.assign(caption.style, {
     display: 'block',
-    padding: '3px 6px',
-    borderRadius: '3px',
-    background: '#102e29',
+    padding: '3px 7px',
+    borderRadius: '4px',
+    background: 'rgba(13, 32, 26, 0.88)',
+    border: '1px solid rgba(255,255,255,0.18)',
     color,
     whiteSpace: 'nowrap',
     font: '600 11px/1.35 system-ui, sans-serif',
@@ -106,20 +163,19 @@ function label(group: Group, point: Vector3, text: string, color: string) {
   return { anchor, caption }
 }
 
-// Place close-together contact and rest labels on opposite sides of their marks.
 function arrangeLabels(
   labels: ReturnType<typeof label>[],
-  camera: OrthographicCamera,
+  camera: PerspectiveCamera,
   w: number,
   h: number
 ) {
   const placed: { x: number; y: number; width: number; height: number }[] = []
   for (const { anchor, caption } of labels) {
     const p = anchor.getWorldPosition(new Vector3()).project(camera)
-    const px = ((1 + p.x) * w) / 2,
-      py = ((1 - p.y) * h) / 2
-    const width = caption.offsetWidth,
-      height = caption.offsetHeight
+    const px = ((1 + p.x) * w) / 2
+    const py = ((1 - p.y) * h) / 2
+    const width = caption.offsetWidth
+    const height = caption.offsetHeight
     caption.style.visibility = 'hidden'
     if (px < 0 || px > w || py < 0 || py > h || p.z < -1 || p.z > 1) continue
     const gap = height + 6
@@ -128,8 +184,8 @@ function arrangeLabels(
       offsets.push(-height - 8 - level * gap, 8 + level * gap)
     }
     for (const dy of offsets) {
-      const x = Math.max(4, Math.min(px - width / 2, w - width - 4)),
-        y = py + dy
+      const x = Math.max(4, Math.min(px - width / 2, w - width - 4))
+      const y = py + dy
       if (y < 2 || y + height > h - 2) continue
       if (
         placed.some(
@@ -139,11 +195,10 @@ function arrangeLabels(
             y < r.y + r.height + 3 &&
             y + height + 3 > r.y
         )
-      )
+      ) {
         continue
-      caption.style.transform = `translate(${x - px + width / 2}px,${
-        dy + height / 2
-      }px)`
+      }
+      caption.style.transform = `translate(${x - px + width / 2}px,${dy + height / 2}px)`
       caption.style.visibility = 'visible'
       placed.push({ x, y, width, height })
       break
@@ -154,16 +209,9 @@ function arrangeLabels(
 function disposeContents(group: Group) {
   group.traverse((obj) => {
     if (obj instanceof CSS2DObject) obj.element.remove()
-    if (
-      obj instanceof Mesh ||
-      obj instanceof Points ||
-      obj instanceof GridHelper ||
-      obj instanceof Line
-    ) {
+    if (obj instanceof Mesh || obj instanceof Points || obj instanceof Line) {
       obj.geometry.dispose()
-      const materials = Array.isArray(obj.material)
-        ? obj.material
-        : [obj.material]
+      const materials = Array.isArray(obj.material) ? obj.material : [obj.material]
       for (const material of materials) material.dispose()
     }
   })
@@ -171,52 +219,62 @@ function disposeContents(group: Group) {
 }
 
 function drawDivotMarker(group: Group, pos: Vector3) {
-  const ringGeo = new RingGeometry(0.035, 0.065, 24)
-  const ringMat = new MeshBasicMaterial({
-    color: carryColor,
-    transparent: true,
-    opacity: 0.75,
-    depthWrite: false,
-  })
-  const ring = new Mesh(ringGeo, ringMat)
+  const ring = new Mesh(
+    new RingGeometry(0.032, 0.068, 24),
+    new MeshBasicMaterial({ color: carryColor, transparent: true, opacity: 0.85, depthWrite: false })
+  )
   ring.rotation.x = -Math.PI / 2
-  ring.position.set(pos.x, 0.002, pos.z)
+  ring.position.set(pos.x, 0.003, pos.z)
   group.add(ring)
 }
 
 function drawRestFlag(group: Group, pos: Vector3) {
   const pole = new Mesh(
-    new CylinderGeometry(0.005, 0.005, 0.24, 8),
-    new MeshStandardMaterial({ color: 0xf4e3b2, roughness: 0.4 })
+    new CylinderGeometry(0.005, 0.005, 0.28, 10),
+    new MeshStandardMaterial({ color: 0xf4e3b2, roughness: 0.35 })
   )
-  pole.position.set(pos.x, 0.12, pos.z)
-  group.add(pole)
-
+  pole.castShadow = true
+  pole.position.set(pos.x, 0.14, pos.z)
   const flag = new Mesh(
-    new PlaneGeometry(0.09, 0.055),
-    new MeshBasicMaterial({ color: 0xffbc6b, side: 2 })
+    new PlaneGeometry(0.11, 0.065),
+    new MeshBasicMaterial({ color: 0xffbd59, side: DoubleSide })
   )
-  flag.position.set(pos.x + 0.045, 0.21, pos.z)
-  group.add(flag)
+  flag.position.set(pos.x + 0.055, 0.245, pos.z)
+  group.add(pole, flag)
 }
 
-function drawTargetZoneRing(group: Group, center: Vector3, radiusM = 0.5) {
-  const ring = new Mesh(
-    new RingGeometry(Math.max(0.02, radiusM - 0.025), radiusM, 48),
-    new MeshBasicMaterial({
-      color: 0xa6c7ff,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-    })
+function drawTargetPin(group: Group, center: Vector3, radiusM = 0.5) {
+  const outer = new Mesh(
+    new RingGeometry(Math.max(0.03, radiusM - 0.045), radiusM, 48),
+    new MeshBasicMaterial({ color: 0xff5a5f, transparent: true, opacity: 0.72, depthWrite: false })
   )
-  ring.rotation.x = -Math.PI / 2
-  ring.position.set(center.x, 0.002, center.z)
-  group.add(ring)
+  outer.rotation.x = -Math.PI / 2
+  outer.position.set(center.x, 0.003, center.z)
+  const inner = new Mesh(
+    new RingGeometry(0.04, Math.max(0.08, radiusM * 0.45), 36),
+    new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false })
+  )
+  inner.rotation.x = -Math.PI / 2
+  inner.position.set(center.x, 0.0035, center.z)
+  const bull = new Mesh(
+    new CircleGeometry(0.055, 24),
+    new MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9, depthWrite: false })
+  )
+  bull.rotation.x = -Math.PI / 2
+  bull.position.set(center.x, 0.004, center.z)
+  const pinPole = new Mesh(
+    new CylinderGeometry(0.007, 0.007, 0.52, 10),
+    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
+  )
+  pinPole.castShadow = true
+  pinPole.position.set(center.x, 0.26, center.z)
+  const pennant = new Mesh(
+    new PlaneGeometry(0.16, 0.095),
+    new MeshBasicMaterial({ color: 0xff5a5f, side: DoubleSide })
+  )
+  pennant.position.set(center.x + 0.08, 0.47, center.z)
+  group.add(outer, inner, bull, pinPole, pennant)
 }
-
-const CEP_PALETTE = [0x7ce8ff, 0xffd166, 0xff7eb6, 0xa8ff78, 0xc3a6ff] as const
-const CEP_CSS_PALETTE = ['#8ceeff', '#ffe082', '#ff9ec7', '#bfff99', '#d4bfff'] as const
 
 function drawCepEllipse(
   group: Group,
@@ -230,7 +288,6 @@ function drawCepEllipse(
   if (!Number.isFinite(centerX) || !Number.isFinite(centerY)) return
   const color = CEP_PALETTE[colorIdx % CEP_PALETTE.length]
   const cssColor = CEP_CSS_PALETTE[colorIdx % CEP_CSS_PALETTE.length]
-
   const a = Math.max(0.03, semiMajorM)
   const b = Math.max(0.03, semiMinorM)
   const cosA = Math.cos(angleRad)
@@ -242,106 +299,33 @@ function drawCepEllipse(
     const t = (2 * Math.PI * i) / 64
     const u = a * Math.cos(t)
     const v = b * Math.sin(t)
-    const dx = u * cosA - v * sinA
-    const dy = u * sinA + v * cosA
-    const pt = new Vector3(cx + dx, 0.004, cz - dy)
+    const pt = new Vector3(cx + u * cosA - v * sinA, 0.005, cz - (u * sinA + v * cosA))
     bounds.expandByPoint(pt)
     return pt
   })
-
   const fillGeo = new BufferGeometry().setFromPoints(outline)
   const tris: number[] = []
   for (let i = 1; i < outline.length - 1; i++) tris.push(0, i, i + 1)
   fillGeo.setIndex(tris)
-  const fillMat = new MeshBasicMaterial({
-    color,
-    transparent: true,
-    opacity: 0.16,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  })
-  group.add(new Mesh(fillGeo, fillMat))
+  group.add(new Mesh(fillGeo, new MeshBasicMaterial({ color, transparent: true, opacity: 0.22, depthWrite: false })))
   ribbon(group, [...outline, outline[0]], color, 2.5)
-
-  const centerPt = new Vector3(cx, 0.005, cz)
+  const centerPt = new Vector3(cx, 0.006, cz)
   bounds.expandByPoint(centerPt)
   dot(group, centerPt, color, 6)
-
   if (summary.landings.length > 0) {
-    const pts = summary.landings.map(
-      (l) => new Vector3(l.restX - origin.x, 0.003, origin.y - l.restY)
-    )
-    const scatterGeo = new BufferGeometry().setFromPoints(pts)
-    const scatterMat = new PointsMaterial({
-      color,
-      size: 3,
-      sizeAttenuation: false,
-      transparent: true,
-      opacity: 0.55,
-      depthTest: false,
-    })
-    group.add(new Points(scatterGeo, scatterMat))
+    const pts = summary.landings.map((l) => new Vector3(l.restX - origin.x, 0.004, origin.y - l.restY))
+    group.add(new Points(new BufferGeometry().setFromPoints(pts), new PointsMaterial({ color, size: 3.5, sizeAttenuation: false, transparent: true, opacity: 0.6, depthTest: false })))
   }
-
-  return label(
-    group,
-    centerPt,
-    `95% CEP · ${displayName} (${semiMajorM.toFixed(2)}×${semiMinorM.toFixed(2)} m)`,
-    cssColor
-  )
-}
-
-function drawGround(group: Group, bounds: Box3) {
-  const size = bounds.getSize(new Vector3())
-  const span = Math.max(1, size.x, size.z, size.y)
-  const center = bounds.getCenter(new Vector3())
-  const stepBase = 10 ** Math.floor(Math.log10(span / 8))
-  const stepFactor = span / (8 * stepBase)
-  const step =
-    stepBase *
-    (stepFactor > 5 ? 10 : stepFactor > 2 ? 5 : stepFactor > 1 ? 2 : 1)
-  const grid = new GridHelper(32 * step, 32, 0x638e76, 0x446f59)
-  grid.position.set(
-    Math.round(center.x / step) * step,
-    0,
-    Math.round(center.z / step) * step
-  )
-  group.add(grid)
-  // Alternating strips are field markings. Their width matches one grid interval.
-  const groundGeometry = new PlaneGeometry(
-    step * 32,
-    step * 32,
-    32,
-    1
-  ).toNonIndexed()
-  const grass: number[] = []
-  const turfColors = [new Color(0x285442), new Color(0x2b5846)]
-  for (let i = 0; i < groundGeometry.getAttribute('position').count; i++) {
-    grass.push(...turfColors[Math.floor(i / 6) % 2].toArray())
-  }
-  groundGeometry.setAttribute('color', new Float32BufferAttribute(grass, 3))
-  const ground = new Mesh(
-    groundGeometry,
-    new MeshBasicMaterial({ vertexColors: true })
-  )
-  ground.rotation.x = -Math.PI / 2
-  ground.position.copy(grid.position)
-  ground.position.y -= step * 0.005
-  group.add(ground)
+  return label(group, centerPt, `95% CEP · ${displayName} (${semiMajorM.toFixed(2)}×${semiMinorM.toFixed(2)} m)`, cssColor)
 }
 
 function drawFootprint(group: Group, practice: PracticeTarget, bounds: Box3) {
-  const point = (dx: number, dy: number) =>
-    new Vector3(practice.x + dx, 0, -(practice.y + dy))
-  // Vertices wind upwards on the x/z ground plane. Both target shapes are convex.
+  const point = (dx: number, dy: number) => new Vector3(practice.x + dx, 0, -(practice.y + dy))
   let outline: Vector3[]
   if (practice.shape === 'circle') {
-    const radius = practice.radius
     outline = Array.from({ length: 64 }, (_, i) => {
       const angle = (2 * Math.PI * i) / 64
-      return point(radius * Math.cos(angle), radius * Math.sin(angle))
+      return point(practice.radius * Math.cos(angle), practice.radius * Math.sin(angle))
     })
   } else {
     const x = practice.length / 2
@@ -353,17 +337,95 @@ function drawFootprint(group: Group, practice: PracticeTarget, bounds: Box3) {
   const triangles: number[] = []
   for (let i = 1; i < outline.length - 1; i++) triangles.push(0, i, i + 1)
   geometry.setIndex(triangles)
-  const fill = new MeshBasicMaterial({
-    color: 0xa6c7ff,
-    transparent: true,
-    opacity: 0.2,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -1,
-    polygonOffsetUnits: -1,
-  })
-  group.add(new Mesh(geometry, fill))
-  ribbon(group, [...outline, outline[0]], 0xa6c7ff, 2)
+  group.add(
+    new Mesh(
+      geometry,
+      new MeshBasicMaterial({ color: 0x7ce8ff, transparent: true, opacity: 0.22, depthWrite: false })
+    )
+  )
+  ribbon(group, [...outline, outline[0]], 0x7ce8ff, 2.5)
+}
+
+function buildStaticWorld(scene: Scene): void {
+  scene.background = new Color(0x8bc7f0)
+  scene.fog = new Fog(0xc8e7f8, 16, 62)
+
+  scene.add(new AmbientLight(0xffffff, 0.62))
+  scene.add(new HemisphereLight(0xdff4ff, 0x264c2e, 0.72))
+
+  const sun = new DirectionalLight(0xfff7e2, 1.35)
+  sun.position.set(4.5, 9.5, 5.5)
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.camera.near = 0.5
+  sun.shadow.camera.far = 35
+  sun.shadow.camera.left = -4
+  sun.shadow.camera.right = 14
+  sun.shadow.camera.top = 6
+  sun.shadow.camera.bottom = -6
+  sun.shadow.bias = -0.0004
+  scene.add(sun)
+
+  // Surrounding meadow & distant treeline silhouettes
+  const meadow = new Mesh(
+    new PlaneGeometry(160, 160),
+    new MeshStandardMaterial({ color: 0x265232, roughness: 0.96 })
+  )
+  meadow.rotation.x = -Math.PI / 2
+  meadow.position.set(14, -0.01, 0)
+  meadow.receiveShadow = true
+  scene.add(meadow)
+
+  const turfTex = createTurfTexture()
+  const fairway = new Mesh(
+    new PlaneGeometry(32, 8),
+    new MeshStandardMaterial({
+      map: turfTex,
+      color: turfTex ? 0xffffff : 0x327344,
+      roughness: 0.9,
+      metalness: 0.02,
+    })
+  )
+  fairway.rotation.x = -Math.PI / 2
+  fairway.position.set(14, 0, 0)
+  fairway.receiveShadow = true
+  scene.add(fairway)
+
+  // Competition 2 ft x 2 ft floor launch box outline flush with ground
+  const boxPad = new Mesh(
+    new PlaneGeometry(0.6096, 0.6096),
+    new MeshStandardMaterial({ color: 0x4b554e, roughness: 0.9, transparent: true, opacity: 0.55 })
+  )
+  boxPad.rotation.x = -Math.PI / 2
+  boxPad.position.set(-0.08, 0.001, 0)
+  boxPad.receiveShadow = true
+  scene.add(boxPad)
+
+  // Distant low hills & trees for depth
+  const treeMat = new MeshStandardMaterial({ color: 0x1d472b, roughness: 0.95 })
+  for (let i = 0; i < 18; i++) {
+    const x = -6 + i * 2.4
+    for (const zSide of [-8.5, 8.5]) {
+      const h = 1.2 + ((i * 37) % 10) * 0.14
+      const crown = new Mesh(new SphereGeometry(h * 0.55, 8, 6), treeMat)
+      crown.position.set(x, h * 0.65, zSide + (i % 2) * 0.9 * Math.sign(zSide))
+      scene.add(crown)
+    }
+  }
+}
+
+function updateSimStateGlobal(state: {
+  phase: 'aiming' | 'sear' | 'release' | 'flight' | 'rest'
+  elapsedS: number
+  durationS: number
+  progress01: number
+  psiDeg: number
+  thDeg: number
+  cameraPreset: View
+}) {
+  if (typeof window !== 'undefined') {
+    ;(window as unknown as { __simState?: unknown }).__simState = state
+  }
 }
 
 export function createField(host: HTMLElement) {
@@ -372,16 +434,15 @@ export function createField(host: HTMLElement) {
     preserveDrawingBuffer: true,
   })
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.shadowMap.enabled = true
   const overlay = new CSS2DRenderer()
   for (const el of [renderer.domElement, overlay.domElement]) {
     Object.assign(el.style, { position: 'absolute', inset: '0' })
   }
   overlay.domElement.style.pointerEvents = 'none'
-  renderer.domElement.setAttribute(
-    'aria-label',
-    'Recorded flight and ground track'
-  )
+  renderer.domElement.setAttribute('aria-label', 'MTC-180 3D Launch Field')
   renderer.domElement.setAttribute('role', 'img')
+
   const ball = document.createElement('div')
   ball.className = 'field-ball'
   ball.setAttribute('aria-hidden', 'true')
@@ -389,30 +450,31 @@ export function createField(host: HTMLElement) {
   host.append(renderer.domElement, ball, overlay.domElement)
 
   const scene = new Scene()
-  scene.background = new Color(0x183b34)
-  scene.add(new AmbientLight(0xffffff, 0.85))
-  scene.add(new HemisphereLight(0xdff5ea, 0x264b3b, 0.45))
-  const sun = new DirectionalLight(0xfff8e8, 0.95)
-  sun.position.set(2.5, 5, 3)
-  scene.add(sun)
+  buildStaticWorld(scene)
 
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.001, 100)
+  const camera = new PerspectiveCamera(42, 1, 0.015, 160)
   const controls = new OrbitControls(camera, renderer.domElement)
-  controls.maxPolarAngle = Math.PI / 2
-  controls.minZoom = 0.25
-  controls.maxZoom = 32
+  controls.enableDamping = false
+  controls.maxPolarAngle = Math.PI / 2 - 0.02
+  controls.minDistance = 0.22
+  controls.maxDistance = 50
 
   const content = new Group()
   const groundAndTarget = new Group()
   const launcherGroup = new Group()
   const cepGroup = new Group()
-  const ballMesh = new Mesh(
-    new SphereGeometry(0.032, 16, 12),
-    new MeshStandardMaterial({ color: 0xffffff, roughness: 0.3, metalness: 0.05 })
-  )
+  const puffGroup = new Group()
+  const ballMesh = createGolfBallMesh(0.021335)
   ballMesh.visible = false
-  ballMesh.renderOrder = 3
-  scene.add(content, groundAndTarget, launcherGroup, cepGroup, ballMesh)
+  ballMesh.renderOrder = 4
+  const ballShadow = new Mesh(
+    new CircleGeometry(0.028, 16),
+    new MeshBasicMaterial({ color: 0x0b1f12, transparent: true, opacity: 0.45, depthWrite: false })
+  )
+  ballShadow.rotation.x = -Math.PI / 2
+  ballShadow.position.y = 0.0025
+  ballShadow.visible = false
+  scene.add(content, groundAndTarget, launcherGroup, cepGroup, puffGroup, ballMesh, ballShadow)
 
   const traceBounds = new Box3()
   const cepBounds = new Box3()
@@ -421,141 +483,141 @@ export function createField(host: HTMLElement) {
   let latestCepSummaries: readonly MonteCarloDesignSummary[] = []
   let latestModelNames: Record<string, string> = {}
   let currentPractice: PracticeTarget | undefined
-
   let traceTarget: Vector3 | undefined
   let targetLabel: ReturnType<typeof label> | undefined
   let targetLabelIndex = 0
   let origin: Target | undefined
   const ballPosition = new Vector3()
   const projected = new Vector3()
-  let viewportWidth = 1,
-    viewportHeight = 1
+  let viewportWidth = 1
+  let viewportHeight = 1
   const labels: ReturnType<typeof label>[] = []
   const cepLabels: ReturnType<typeof label>[] = []
-  const bounds = new Box3().setFromPoints([
-    new Vector3(-1, 0, -1),
-    new Vector3(1, 1, 1),
-  ])
-  let activeView: View = 'orbit'
+  const bounds = new Box3().setFromPoints([new Vector3(-0.6, 0, -0.5), new Vector3(4.5, 1.0, 0.5)])
+  let activeView: View = 'closeup'
   let pending = 0
-  let framedWidth = 2,
-    framedHeight = 2
-
   let launcherRig: LauncherRig | undefined
   let activeArmFrames: readonly ArmFrame[] = []
+  let activeTrace: readonly Sample[] = []
+  let activeBounces: readonly { t: number; x: number; y: number; z: number }[] = []
   let armAnimRaf = 0
   let replaySpeed = 1
+  let simPhase: 'aiming' | 'sear' | 'release' | 'flight' | 'rest' = 'aiming'
+  let lastPoseState: [number, number, number] = [0, 0, 0]
+
+  const activePuffs: Array<{ mesh: Mesh; age: number }> = []
 
   function projectCursor() {
     if (!origin) return
     projected.copy(ballPosition).project(camera)
     ball.hidden = Math.abs(projected.z) > 1
-    const x = ((projected.x + 1) * viewportWidth) / 2 - 7
-    const y = ((1 - projected.y) * viewportHeight) / 2 - 7
+    const x = ((projected.x + 1) * viewportWidth) / 2 - 1
+    const y = ((1 - projected.y) * viewportHeight) / 2 - 1
     ball.style.transform = `translate3d(${x}px, ${y}px, 0)`
+  }
+
+  function syncOverlay() {
+    overlay.render(scene, camera)
+    arrangeLabels([...labels, ...cepLabels], camera, viewportWidth, viewportHeight)
   }
 
   function render() {
     pending = 0
     renderer.render(scene, camera)
-    overlay.render(scene, camera)
-    arrangeLabels(
-      [...labels, ...cepLabels],
-      camera,
-      viewportWidth,
-      viewportHeight
-    )
+    syncOverlay()
     projectCursor()
   }
+
   function invalidate() {
     if (!pending) pending = requestAnimationFrame(render)
   }
   controls.addEventListener('change', invalidate)
 
-  function stopArmAnimation() {
-    if (armAnimRaf) {
-      cancelAnimationFrame(armAnimRaf)
-      armAnimRaf = 0
-    }
+  function spawnPuff(pos: Vector3) {
+    const puff = new Mesh(
+      new RingGeometry(0.02, 0.09, 20),
+      new MeshBasicMaterial({ color: 0xe6f5dc, transparent: true, opacity: 0.85, depthWrite: false })
+    )
+    puff.rotation.x = -Math.PI / 2
+    puff.position.set(pos.x, 0.005, pos.z)
+    puffGroup.add(puff)
+    activePuffs.push({ mesh: puff, age: 0 })
   }
 
-  function applyArmFrameAt(progress01: number) {
-    if (!launcherRig || activeArmFrames.length === 0) return
-    const p = Math.max(0, Math.min(1, progress01))
-    const idxFloat = p * (activeArmFrames.length - 1)
-    const i0 = Math.floor(idxFloat)
-    const i1 = Math.min(activeArmFrames.length - 1, i0 + 1)
-    const frac = idxFloat - i0
-    const f0 = activeArmFrames[i0]
-    const f1 = activeArmFrames[i1]
-    const psiDeg = f0.psiDeg + (f1.psiDeg - f0.psiDeg) * frac
-    const thDeg = f0.thDeg + (f1.thDeg - f0.thDeg) * frac
-    launcherRig.setPose(psiDeg, thDeg, p)
-    invalidate()
-  }
-
-  function playArmAnimation() {
-    stopArmAnimation()
-    if (!launcherRig || activeArmFrames.length < 2) return
-    const rawDurS =
-      activeArmFrames[activeArmFrames.length - 1].t - activeArmFrames[0].t
-    const animDurMs = Math.max(320, rawDurS * 1000) / Math.max(0.1, replaySpeed)
-    const t0 = performance.now()
-    applyArmFrameAt(0)
-    const tick = (now: number) => {
-      const p = Math.min(1, (now - t0) / animDurMs)
-      applyArmFrameAt(p)
-      if (p < 1) {
-        armAnimRaf = requestAnimationFrame(tick)
-      } else {
-        armAnimRaf = 0
+  function stepPuffs(dtS: number) {
+    for (let i = activePuffs.length - 1; i >= 0; i--) {
+      const p = activePuffs[i]
+      p.age += dtS
+      const s = 1 + p.age * 4.5
+      p.mesh.scale.set(s, s, 1)
+      ;(p.mesh.material as MeshBasicMaterial).opacity = Math.max(0, 0.85 * (1 - p.age / 0.45))
+      if (p.age >= 0.45) {
+        puffGroup.remove(p.mesh)
+        p.mesh.geometry.dispose()
+        ;(p.mesh.material as MeshBasicMaterial).dispose()
+        activePuffs.splice(i, 1)
       }
     }
-    armAnimRaf = requestAnimationFrame(tick)
+  }
+
+  function frameCloseupCamera() {
+    const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
+    const rigLocal = launcherRig ? launcherRig.getRigCenterLocal() : new Vector3(-0.05, 0.09, 0)
+    const rigWorld = launcherRig ? rigLocal.clone().applyMatrix4(launcherRig.group.matrixWorld) : new Vector3(-0.18, 0.09, 0)
+    const pull = aspect < 0.8 ? 1.38 : 1.0
+    controls.target.set(rigWorld.x + 0.12, rigWorld.y + 0.01, rigWorld.z)
+    camera.position.set(
+      rigWorld.x - 0.31 * pull,
+      rigWorld.y + 0.21 * pull,
+      rigWorld.z + 0.48 * pull
+    )
+    camera.zoom = 1
+    camera.updateProjectionMatrix()
+    controls.update()
   }
 
   function resize() {
-    const width = Math.max(1, host.clientWidth),
-      height = Math.max(1, host.clientHeight)
+    const width = Math.max(1, host.clientWidth)
+    const height = Math.max(1, host.clientHeight)
     viewportWidth = width
     viewportHeight = height
     renderer.setSize(width, height)
     overlay.setSize(width, height)
-    // Keep the full preset framing when a wide plot becomes a tall, narrow one.
-    const aspect = width / height
-    camera.top = Math.max(framedHeight, framedWidth / aspect)
-    camera.bottom = -camera.top
-    camera.right = camera.top * aspect
-    camera.left = -camera.right
+    camera.aspect = width / height
     camera.updateProjectionMatrix()
+    if (activeView === 'closeup' && simPhase === 'aiming') {
+      frameCloseupCamera()
+    }
     invalidate()
   }
 
   function view(mode: View) {
     activeView = mode
+    if (mode === 'closeup') {
+      frameCloseupCamera()
+      invalidate()
+      return
+    }
+    const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
     const center = bounds.getCenter(new Vector3())
     const extent = bounds.getSize(new Vector3())
-    const radius = Math.max(extent.length() / 2, 0.5)
+    const radius = Math.max(extent.length() * 0.55, 0.85)
+    const dist = (radius / Math.tan(21 * (Math.PI / 180))) * (aspect < 1 ? 1 / Math.max(0.62, aspect) : 1.05)
     controls.target.copy(center)
-    camera.position
-      .copy(center)
-      .addScaledVector(directions[mode].clone().normalize(), 6 * radius)
-    camera.near = radius / 1000
-    camera.far = radius * 100
+    if (mode === 'orbit') {
+      camera.position.copy(center).addScaledVector(new Vector3(-0.42, 0.38, 0.82).normalize(), dist)
+    } else if (mode === 'side') {
+      camera.position.copy(center).addScaledVector(new Vector3(0, 0.08, 1).normalize(), dist)
+    } else if (mode === 'overhead') {
+      camera.position.copy(center).addScaledVector(new Vector3(0, 1, 0.001).normalize(), dist * 1.08)
+    } else {
+      camera.position.set(-0.95, 0.46, 0)
+      controls.target.set(Math.max(2.2, center.x), 0.12, 0)
+    }
     camera.zoom = 1
+    camera.updateProjectionMatrix()
     controls.update()
-    camera.updateMatrixWorld()
-    // Fit the projected bounds for this view; a side profile is usually much wider than tall.
-    const right = new Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
-    const up = new Vector3().setFromMatrixColumn(camera.matrixWorld, 1)
-    const halfExtentAlong = (v: Vector3) =>
-      (Math.abs(v.x) * extent.x +
-        Math.abs(v.y) * extent.y +
-        Math.abs(v.z) * extent.z) /
-      2
-    framedWidth = Math.max(halfExtentAlong(right), radius * 0.15) * 1.35
-    framedHeight = Math.max(halfExtentAlong(up), radius * 0.15) * 1.35
-    resize()
+    invalidate()
   }
 
   function clear() {
@@ -567,6 +629,7 @@ export function createField(host: HTMLElement) {
     origin = undefined
     ball.hidden = true
     ballMesh.visible = false
+    ballShadow.visible = false
   }
 
   function rebuildCepGroup() {
@@ -574,7 +637,6 @@ export function createField(host: HTMLElement) {
     cepLabels.length = 0
     cepBounds.makeEmpty()
     hasCepBounds = false
-
     if (!cepVisible || latestCepSummaries.length === 0) return
     const refOrigin = origin ?? { x: 0, y: 0 }
     for (let i = 0; i < latestCepSummaries.length; i++) {
@@ -588,51 +650,37 @@ export function createField(host: HTMLElement) {
     }
   }
 
-  function setCursor(point: Position) {
-    if (!origin) return
-    fieldPosition(point, origin, ballPosition)
-    ballMesh.position.copy(ballPosition)
-    ballMesh.visible = true
-    projectCursor()
-    invalidate()
-  }
-
-  function setPractice(practice?: PracticeTarget) {
+  function setPractice(practice?: PracticeTarget, skipView = false) {
     currentPractice = practice
-    if (!origin) return
     disposeContents(groundAndTarget)
-    if (targetLabel) labels.splice(targetLabelIndex, 1)
-    targetLabel = undefined
-    bounds.copy(traceBounds)
+    if (targetLabel) {
+      labels.splice(targetLabelIndex, 1)
+      targetLabel = undefined
+    }
+    if (origin) bounds.copy(traceBounds)
+    else bounds.setFromPoints([new Vector3(-0.35, 0, -0.35), new Vector3(4.5, 0.8, 0.35)])
     bounds.expandByPoint(new Vector3(-0.35, 0, -0.25))
     bounds.expandByPoint(new Vector3(0.35, 0.35, 0.25))
-    const center = practice
-      ? new Vector3(practice.x, 0, -practice.y)
-      : traceTarget
+    const center = practice ? new Vector3(practice.x, 0, -practice.y) : traceTarget
     if (practice) drawFootprint(groundAndTarget, practice, bounds)
     if (center) {
       bounds.expandByPoint(center)
-      dot(groundAndTarget, center, 0xa6c7ff, 7)
-      if (!practice) drawTargetZoneRing(groundAndTarget, center, 0.5)
-      targetLabel = label(
-        groundAndTarget,
-        center,
-        practice ? 'Practice target' : 'Target',
-        '#c3d7ff'
-      )
-      labels.splice(targetLabelIndex, 0, targetLabel)
+      drawTargetPin(groundAndTarget, center, practice?.shape === 'circle' ? practice.radius : 0.5)
+      targetLabel = label(groundAndTarget, center, practice ? 'Practice target' : 'Target', '#ffdf9e')
+      labels.splice(Math.min(targetLabelIndex, labels.length), 0, targetLabel)
     }
-    if (hasCepBounds && cepVisible) {
-      bounds.union(cepBounds)
-    }
-    drawGround(groundAndTarget, bounds)
-    view(activeView)
+    if (hasCepBounds && cepVisible) bounds.union(cepBounds)
+    if (!skipView) view(activeView)
+    else invalidate()
   }
 
-  function show(
+  function renderTraceUpTo(
     samples: readonly Sample[],
-    target?: Target,
-    practice?: PracticeTarget
+    target: Target | undefined,
+    practice: PracticeTarget | undefined,
+    elapsedS: number | undefined,
+    showBallInFlight: boolean,
+    skipView = false
   ) {
     clear()
     if (!samples.length) {
@@ -641,78 +689,175 @@ export function createField(host: HTMLElement) {
     }
     const start = samples[0]
     origin = { x: start.x, y: start.y }
-    const path = samples.map((point) => fieldPosition(point, start))
-    ballPosition.copy(path[0])
-    ballMesh.position.copy(path[0])
-    ballMesh.visible = true
+    const t0 = start.t
+    const dur = samples[samples.length - 1].t - t0
+    const cutT = elapsedS === undefined ? dur : Math.min(dur, Math.max(0, elapsedS))
+    const contactIdx = samples.findIndex((p) => p.event === 'contact')
+    const fullPath = samples.map((point) => fieldPosition(point, start))
     traceTarget = target && fieldPosition({ ...target, z: 0 }, start)
-    traceBounds.setFromPoints(path)
+    traceBounds.setFromPoints(fullPath)
     traceBounds.expandByPoint(new Vector3(0, 0, 0))
-    const contact = samples.findIndex((p) => p.event === 'contact')
-    const afterFlight = contact < 0 ? path.length - 1 : contact
-    ribbon(content, path.slice(0, afterFlight + 1), carryColor, 3.5)
-    ribbon(content, path.slice(afterFlight), rollColor, 3.5)
-    const last = path[path.length - 1]
+
+    const visiblePts: Vector3[] = []
+    let visibleContactIdx = -1
+    for (let i = 0; i < samples.length; i++) {
+      if (samples[i].t - t0 <= cutT + 1e-6) {
+        visiblePts.push(fullPath[i])
+        if (i === contactIdx) visibleContactIdx = i
+      } else {
+        break
+      }
+    }
+    const curSample = elapsedS === undefined ? samples[samples.length - 1] : positionAt(samples, cutT)
+    const curPt = fieldPosition(curSample, start)
+    if (visiblePts.length === 0 || visiblePts[visiblePts.length - 1].distanceToSquared(curPt) > 1e-8) {
+      visiblePts.push(curPt)
+    }
+
+    const splitIdx = visibleContactIdx >= 0 ? visibleContactIdx : visiblePts.length - 1
+    if (visibleContactIdx < 0) {
+      ribbon(content, visiblePts, carryColor, 3.5)
+    } else {
+      ribbon(content, visiblePts.slice(0, splitIdx + 1), carryColor, 3.5)
+      ribbon(content, visiblePts.slice(splitIdx), rollColor, 3.5)
+    }
+
     const distance = (p: Vector3) => Math.hypot(p.x, p.z).toFixed(2) + ' m'
-    dot(content, last, 0xffdd9e, 8)
-    drawRestFlag(content, last)
-    labels.push(label(content, last, 'Rest · ' + distance(last), '#ffe0a5'))
-    if (contact >= 0) {
-      dot(content, path[contact], carryColor, 7)
-      drawDivotMarker(content, path[contact])
-      labels.push(
-        label(
-          content,
-          path[contact],
-          'Carry · ' + distance(path[contact]),
-          '#ccffdf'
-        )
-      )
+    if (visibleContactIdx >= 0) {
+      dot(content, visiblePts[visibleContactIdx], carryColor, 7)
+      drawDivotMarker(content, visiblePts[visibleContactIdx])
+      labels.push(label(content, visiblePts[visibleContactIdx], 'Carry · ' + distance(visiblePts[visibleContactIdx]), '#ccffdf'))
+    }
+    if (elapsedS === undefined || cutT >= dur - 1e-4) {
+      const last = fullPath[fullPath.length - 1]
+      dot(content, last, 0xffdd9e, 8)
+      drawRestFlag(content, last)
+      labels.push(label(content, last, 'Rest · ' + distance(last), '#ffe0a5'))
     }
     targetLabelIndex = labels.length
     let bounces = 0
     samples.forEach((s, i) => {
-      if (i > contact && s.event === 'contact') {
-        dot(content, path[i], rollColor, 6)
-        labels.push(label(content, path[i], 'Bounce ' + ++bounces, '#ffe0a5'))
+      if (i > contactIdx && s.event === 'contact' && s.t - t0 <= cutT + 1e-6) {
+        dot(content, fullPath[i], rollColor, 6)
+        labels.push(label(content, fullPath[i], 'Bounce ' + ++bounces, '#ffe0a5'))
       }
     })
-    dot(content, path[0], carryColor, 5)
-    labels.push(label(content, path[0], 'Release', '#ccffdf'))
+    dot(content, fullPath[0], carryColor, 5)
+    labels.push(label(content, fullPath[0], 'Release', '#ccffdf'))
+
+    if (showBallInFlight) {
+      ballPosition.copy(curPt)
+      ballMesh.position.copy(curPt)
+      ballMesh.visible = true
+      ballShadow.position.set(curPt.x, 0.0025, curPt.z)
+      ballShadow.visible = true
+    } else {
+      ballPosition.copy(fullPath[0])
+      ballMesh.visible = false
+      ballShadow.visible = false
+    }
     rebuildCepGroup()
-    setPractice(practice)
+    setPractice(practice, skipView)
+    syncOverlay()
+  }
+
+  function show(samples: readonly Sample[], target?: Target, practice?: PracticeTarget) {
+    stopArmAnimation()
+    if (activeView === 'closeup') activeView = 'orbit'
+    activeTrace = samples
+    activeBounces = []
+    simPhase = 'rest'
+    renderTraceUpTo(samples, target, practice, undefined, true, false)
+    updateSimStateGlobal({
+      phase: 'rest',
+      elapsedS: samples.length ? samples[samples.length - 1].t - samples[0].t : 0,
+      durationS: samples.length ? samples[samples.length - 1].t - samples[0].t : 0,
+      progress01: 1,
+      psiDeg: lastPoseState[0],
+      thDeg: lastPoseState[1],
+      cameraPreset: activeView,
+    })
+  }
+
+  function stopArmAnimation() {
+    if (armAnimRaf) {
+      cancelAnimationFrame(armAnimRaf)
+      armAnimRaf = 0
+    }
+  }
+
+  function applyArmFrameAt(progress01: number, searProgress01 = 1) {
+    if (!launcherRig || activeArmFrames.length === 0) return
+    const p = Math.max(0, Math.min(1, progress01))
+    const idxFloat = p * (activeArmFrames.length - 1)
+    const i0 = Math.floor(idxFloat)
+    const i1 = Math.min(activeArmFrames.length - 1, i0 + 1)
+    const frac = idxFloat - i0
+    const f0 = activeArmFrames[i0]
+    const f1 = activeArmFrames[i1]
+    const psiDeg = f0.psiDeg + (f1.psiDeg - f0.psiDeg) * frac
+    const thDeg = f0.thDeg + (f1.thDeg - f0.thDeg) * frac
+    lastPoseState = [psiDeg, thDeg, p]
+    launcherRig.setPose(psiDeg, thDeg, p, searProgress01)
+    invalidate()
+  }
+
+  function playArmAnimation() {
+    stopArmAnimation()
+    if (!launcherRig || activeArmFrames.length < 2) return
+    const animDurMs = 1100 / Math.max(0.1, replaySpeed)
+    const t0 = performance.now()
+    applyArmFrameAt(0, 1)
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - t0) / animDurMs)
+      applyArmFrameAt(p, 1)
+      if (p < 1) {
+        armAnimRaf = requestAnimationFrame(tick)
+      } else {
+        armAnimRaf = 0
+      }
+    }
+    armAnimRaf = requestAnimationFrame(tick)
+  }
+
+  function mountLauncherMesh(
+    model: LauncherModel,
+    adjustments: AdjustmentValues,
+    trapCount?: number,
+    releasePosM: readonly [number, number, number] = [0.15, 0, 0.2]
+  ) {
+    if (launcherRig) {
+      launcherGroup.remove(launcherRig.group)
+      launcherRig.dispose()
+      launcherRig = undefined
+    }
+    launcherRig = createLauncherRig(model, adjustments, {
+      trapCount,
+      onAssetReady: () => invalidate(),
+    })
+    launcherGroup.add(launcherRig.group)
+    launcherRig.setYaw(adjustments.yawDeg ?? 0)
+    launcherRig.setPositionFromRelease(releasePosM)
+    launcherRig.group.updateMatrixWorld(true)
   }
 
   function setLauncher(
     model: LauncherModel,
     adjustments: AdjustmentValues,
     options?: {
+      trapCount?: number
       releasePosM?: readonly [number, number, number]
       armFrames?: readonly ArmFrame[]
       animate?: boolean
     }
   ) {
     stopArmAnimation()
-    if (launcherRig) {
-      launcherGroup.remove(launcherRig.group)
-      launcherRig.dispose()
-      launcherRig = undefined
-    }
-    launcherRig = createLauncherRig(model, adjustments)
-    launcherGroup.add(launcherRig.group)
-    launcherRig.setYaw(adjustments.yawDeg ?? 0)
-
-    const relPos = options?.releasePosM ?? [0.15, 0, 0.2]
-    launcherRig.setPositionFromRelease(relPos)
-
+    mountLauncherMesh(model, adjustments, options?.trapCount, options?.releasePosM)
     activeArmFrames = options?.armFrames ?? []
     if (activeArmFrames.length > 0) {
-      if (options?.animate) {
-        playArmAnimation()
-      } else {
-        applyArmFrameAt(1)
-      }
-    } else {
+      if (options?.animate) playArmAnimation()
+      else applyArmFrameAt(1, 1)
+    } else if (launcherRig) {
       const cockPsi =
         model.topology === 'gravity_trebuchet'
           ? 150
@@ -723,72 +868,293 @@ export function createField(host: HTMLElement) {
         model.topology === 'gravity_trebuchet'
           ? -35
           : (adjustments.cockAngleDeg ?? model.trapBank.thCockMaxDeg)
-      launcherRig.setPose(cockPsi, cockTh, 0)
+      lastPoseState = [cockPsi, cockTh, 0]
+      launcherRig.setPose(cockPsi, cockTh, 0, 0)
       invalidate()
     }
   }
 
-  function setReplaySpeed(rate: number) {
-    if (Number.isFinite(rate) && rate > 0) replaySpeed = rate
+  function previewRig(
+    model: LauncherModel,
+    adjustments: AdjustmentValues,
+    options: {
+      trapCount?: number
+      releasePosM?: readonly [number, number, number]
+      cockFrame?: ArmFrame
+      target?: Target
+      practice?: PracticeTarget
+      aimPoint?: Position
+      aimDistanceM?: number
+    } = {}
+  ) {
+    stopArmAnimation()
+    clear()
+    activeTrace = []
+    activeBounces = []
+    simPhase = 'aiming'
+    mountLauncherMesh(model, adjustments, options.trapCount, options.releasePosM)
+    const cockFrame = options.cockFrame
+    if (cockFrame && launcherRig) {
+      activeArmFrames = [cockFrame]
+      lastPoseState = [cockFrame.psiDeg, cockFrame.thDeg, 0]
+      launcherRig.setPose(cockFrame.psiDeg, cockFrame.thDeg, 0, 0)
+    }
+    origin = { x: 0, y: 0 }
+    if (options.target) {
+      traceTarget = fieldPosition({ ...options.target, z: 0 }, origin)
+    }
+    if (options.aimPoint && options.aimDistanceM !== undefined) {
+      const aimVec = fieldPosition({ ...options.aimPoint, z: 0 }, origin)
+      dot(content, aimVec, 0x9ee6ff, 6)
+      labels.push(label(content, aimVec, `Aim · ${options.aimDistanceM.toFixed(2)} m`, '#9ee6ff'))
+    }
+    setPractice(options.practice, true)
+    if (activeView === 'closeup') frameCloseupCamera()
+    else view(activeView)
+    updateSimStateGlobal({
+      phase: 'aiming',
+      elapsedS: 0,
+      durationS: 0,
+      progress01: 0,
+      psiDeg: lastPoseState[0],
+      thDeg: lastPoseState[1],
+      cameraPreset: activeView,
+    })
+    syncOverlay()
+    invalidate()
+  }
+  function playShot(
+    shot: FullSimulationResult,
+    options: {
+      model: LauncherModel
+      adjustments: AdjustmentValues
+      trapCount?: number
+      target?: Target
+      practice?: PracticeTarget
+      speedScale?: number
+      onComplete?: () => void
+    }
+  ) {
+    stopArmAnimation()
+    disposeContents(puffGroup)
+    activePuffs.length = 0
+    clear()
+    activeArmFrames = shot.armFrames
+    activeTrace = shot.trace
+    activeBounces = shot.bouncePoints
+    traceTarget =
+      options.target && shot.trace.length
+        ? fieldPosition({ ...options.target, z: 0 }, shot.trace[0])
+        : undefined
+    origin = shot.trace.length
+      ? { x: shot.trace[0].x, y: shot.trace[0].y }
+      : { x: 0, y: 0 }
+    mountLauncherMesh(
+      options.model,
+      options.adjustments,
+      options.trapCount,
+      shot.release.posM
+    )
+    setPractice(options.practice, true)
+    if (shot.trace.length > 0) {
+      const relPt = fieldPosition(shot.trace[0], shot.trace[0])
+      dot(content, relPt, carryColor, 5)
+      labels.push(label(content, relPt, 'Release', '#ccffdf'))
+    }
+
+    const speed = Math.max(0.1, options.speedScale ?? replaySpeed)
+    const searDurS = 0.24 / speed
+    const relDurS = 1.1 / speed
+    const traceDurS =
+      shot.trace.length > 1
+        ? shot.trace[shot.trace.length - 1].t - shot.trace[0].t
+        : 0.1
+    const totalFlightRealS = traceDurS / speed
+    const firedBounces = new Set<number>()
+    let searClicked = false
+    let releaseSnapped = false
+    let prevNow = performance.now()
+    const tStart = prevNow
+    if (activeView === 'closeup') frameCloseupCamera()
+    else view(activeView)
+    applyArmFrameAt(0, 0)
+    syncOverlay()
+
+    const tick = (now: number) => {
+      const realS = (now - tStart) / 1000
+      const dtReal = Math.min(0.05, Math.max(0.001, (now - prevNow) / 1000))
+      prevNow = now
+      stepPuffs(dtReal)
+      if (realS < searDurS) {
+        simPhase = 'sear'
+        const p = realS / Math.max(0.001, searDurS)
+        applyArmFrameAt(0, p)
+        updateSimStateGlobal({
+          phase: 'sear',
+          elapsedS: 0,
+          durationS: traceDurS,
+          progress01: 0,
+          psiDeg: lastPoseState[0],
+          thDeg: lastPoseState[1],
+          cameraPreset: activeView,
+        })
+      } else if (realS < searDurS + relDurS) {
+        if (!searClicked) {
+          searClicked = true
+          playSearClick()
+        }
+        simPhase = 'release'
+        const p = Math.min(1, (realS - searDurS) / Math.max(0.001, relDurS))
+        if (p >= 0.85 && !releaseSnapped) {
+          releaseSnapped = true
+          playReleaseSnap()
+        }
+        applyArmFrameAt(p, 1)
+        updateSimStateGlobal({
+          phase: 'release',
+          elapsedS: 0,
+          durationS: traceDurS,
+          progress01: 0,
+          psiDeg: lastPoseState[0],
+          thDeg: lastPoseState[1],
+          cameraPreset: activeView,
+        })
+      } else if (realS < searDurS + relDurS + totalFlightRealS) {
+        simPhase = 'flight'
+        const flightElapsed = Math.min(traceDurS, (realS - searDurS - relDurS) * speed)
+        applyArmFrameAt(1, 1)
+        renderTraceUpTo(shot.trace, options.target, options.practice, flightElapsed, true, true)
+        for (let i = 0; i < activeBounces.length; i++) {
+          if (!firedBounces.has(i) && activeBounces[i].t <= flightElapsed + 1e-4) {
+            firedBounces.add(i)
+            const bp = activeBounces[i]
+            spawnPuff(fieldPosition(bp, shot.trace[0]))
+            playBounceThump(Math.max(0.25, 1 - i * 0.25))
+          }
+        }
+        if (activeView === 'closeup') {
+          const lookTarget = new Vector3(ballPosition.x + 0.35, Math.max(0.06, ballPosition.y), ballPosition.z)
+          controls.target.lerp(lookTarget, 0.14)
+          const camWant = new Vector3(ballPosition.x - 1.15, Math.max(0.55, ballPosition.y + 0.55), ballPosition.z + 1.35)
+          camera.position.lerp(camWant, 0.08)
+          controls.update()
+        }
+        updateSimStateGlobal({
+          phase: 'flight',
+          elapsedS: flightElapsed,
+          durationS: traceDurS,
+          progress01: traceDurS > 0 ? flightElapsed / traceDurS : 1,
+          psiDeg: lastPoseState[0],
+          thDeg: lastPoseState[1],
+          cameraPreset: activeView,
+        })
+      } else {
+        simPhase = 'rest'
+        armAnimRaf = 0
+        applyArmFrameAt(1, 1)
+        renderTraceUpTo(shot.trace, options.target, options.practice, undefined, true, activeView === 'closeup')
+        if (activeView === 'closeup') {
+          const lookTarget = new Vector3(ballPosition.x, 0.06, ballPosition.z)
+          controls.target.copy(lookTarget)
+          camera.position.set(ballPosition.x - 1.1, 0.65, ballPosition.z + 1.3)
+          controls.update()
+        }
+        updateSimStateGlobal({
+          phase: 'rest',
+          elapsedS: traceDurS,
+          durationS: traceDurS,
+          progress01: 1,
+          psiDeg: lastPoseState[0],
+          thDeg: lastPoseState[1],
+          cameraPreset: activeView,
+        })
+        options.onComplete?.()
+        return
+      }
+      armAnimRaf = requestAnimationFrame(tick)
+    }
+    armAnimRaf = requestAnimationFrame(tick)
+  }
+  function finishPlayback() {
+    if (armAnimRaf) {
+      stopArmAnimation()
+      if (activeTrace.length > 0) {
+        const tgt = traceTarget
+          ? { x: traceTarget.x + (origin?.x ?? 0), y: (origin?.y ?? 0) - traceTarget.z }
+          : undefined
+        simPhase = 'rest'
+        applyArmFrameAt(1, 1)
+        renderTraceUpTo(activeTrace, tgt, currentPractice, undefined, true, true)
+      }
+      syncOverlay()
+      invalidate()
+    }
+  }
+
+  function setCursor(point: Position, _elapsedS?: number) {
+    if (!origin) return
+    fieldPosition(point, origin, ballPosition)
+    ballMesh.position.copy(ballPosition)
+    ballMesh.visible = true
+    ballShadow.position.set(ballPosition.x, 0.0025, ballPosition.z)
+    ballShadow.visible = true
+    invalidate()
+  }
+
+  function setReplaySpeed(speed: number) {
+    replaySpeed = Math.max(0.1, Number.isFinite(speed) ? speed : 1)
   }
 
   function setCepOverlays(
     summaries: readonly MonteCarloDesignSummary[],
-    modelNames: Record<string, string> = {},
-    visible = true
+    modelNames: Record<string, string>
   ) {
     latestCepSummaries = summaries
     latestModelNames = modelNames
-    cepVisible = visible
     rebuildCepGroup()
-    if (origin) {
-      setPractice(currentPractice)
-    } else {
-      disposeContents(groundAndTarget)
-      bounds.setFromPoints([new Vector3(-1, 0, -1), new Vector3(1, 1, 1)])
-      if (hasCepBounds && cepVisible) bounds.union(cepBounds)
-      drawGround(groundAndTarget, bounds)
-      view(activeView)
-    }
+    setPractice(currentPractice)
   }
 
   function setCepVisible(visible: boolean) {
     cepVisible = visible
     rebuildCepGroup()
-    if (origin) setPractice(currentPractice)
-    else invalidate()
+    setPractice(currentPractice)
   }
 
   const observer = new ResizeObserver(resize)
   observer.observe(host)
-  view(activeView)
+  resize()
+
   return {
     show,
-    view,
-    setCursor,
-    setPractice,
-    setLauncher,
-    setReplaySpeed,
+    playShot,
+    finishPlayback,
     playArmAnimation,
     stopArmAnimation,
+    previewRig,
+    setPractice,
+    setLauncher,
     setCepOverlays,
     setCepVisible,
+    setReplaySpeed,
+    view,
+    setCursor,
     dispose() {
       stopArmAnimation()
       observer.disconnect()
-      controls.dispose()
       cancelAnimationFrame(pending)
       clear()
       disposeContents(cepGroup)
+      disposeContents(puffGroup)
       if (launcherRig) {
+        launcherGroup.remove(launcherRig.group)
         launcherRig.dispose()
         launcherRig = undefined
       }
-      ballMesh.geometry.dispose()
-      ;(ballMesh.material as MeshStandardMaterial).dispose()
-      ball.remove()
+      controls.dispose()
       renderer.dispose()
       renderer.domElement.remove()
+      ball.remove()
       overlay.domElement.remove()
     },
   }

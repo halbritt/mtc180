@@ -31,6 +31,9 @@ export interface EnvConfig {
   nominalEnergyJ: number
   energyVarianceJ: number
   energyDistribution?: 'uniform' | 'gaussian'
+  energyPerTrapJ?: number
+  trapCount?: number
+  energyVariancePerTrapJ?: number
   turfEn: number
   turfMuR: number
   turfScatterSigmaRad?: number
@@ -2296,6 +2299,45 @@ function solveTrebuchetLaunch(
   }
 }
 
+export function resolveEffectiveTrapCount(
+  model: LauncherModel,
+  env?: Partial<EnvConfig>
+): number {
+  if (model.topology === 'gravity_trebuchet' || model.trapBank.count <= 0) {
+    return 0
+  }
+  if (env?.trapCount !== undefined) {
+    assertFinite(env.trapCount, 'env.trapCount')
+    if (env.trapCount < 0) throw new RangeError('env.trapCount >= 0 required.')
+    return Math.max(0, Math.round(env.trapCount))
+  }
+  return model.trapBank.count
+}
+
+function scaleModelTrapBank(
+  model: LauncherModel,
+  effCount: number
+): LauncherModel {
+  if (
+    effCount === model.trapBank.count ||
+    model.topology === 'gravity_trebuchet' ||
+    model.trapBank.count <= 0
+  ) {
+    return model
+  }
+  const ratio = effCount / model.trapBank.count
+  return {
+    ...model,
+    trapBank: {
+      ...model.trapBank,
+      count: effCount,
+      bailInertiaKgM2: model.trapBank.bailInertiaKgM2 * ratio,
+      bailMassXKgM: model.trapBank.bailMassXKgM * ratio,
+      bearingFrictionNm: model.trapBank.bearingFrictionNm * (0.4 + 0.6 * ratio),
+    },
+  }
+}
+
 export function solveLaunch(
   model: LauncherModel,
   adjustments: AdjustmentValues,
@@ -2308,7 +2350,9 @@ export function solveLaunch(
   const deterministic = options.deterministic ?? env.deterministic ?? false
   const includeBallRot = options.includeBallRotInertiaInCup ?? true
 
-  const cycleTimeS = computeCycleTimeS(model, rng, deterministic)
+  const effCount = resolveEffectiveTrapCount(model, env)
+  const effModel = scaleModelTrapBank(model, effCount)
+  const cycleTimeS = computeCycleTimeS(effModel, rng, deterministic)
   const cockJitterDeg = deterministic
     ? 0
     : sampleNormal(rng, model.tolerances.cockAngleSigmaDeg)
@@ -2338,18 +2382,22 @@ export function solveLaunch(
   }
 
   const bankEnergyJ =
-    model.trapBank.count <= 0
+    effModel.trapBank.count <= 0
       ? 0
       : deterministic
-        ? sampleSpringBankEnergy(model, { ...env, energyVarianceJ: 0 }, rng)
-        : sampleSpringBankEnergy(model, env, rng)
-  const spring = createTorsionSpringSpec(model, bankEnergyJ)
+        ? sampleSpringBankEnergy(
+            effModel,
+            { ...env, energyVarianceJ: 0, energyVariancePerTrapJ: 0 },
+            rng
+          )
+        : sampleSpringBankEnergy(effModel, env, rng)
+  const spring = createTorsionSpringSpec(effModel, bankEnergyJ)
 
   switch (model.topology) {
     case 'cord_horn':
     case 'circular_cam':
       return solveCordLinkageLaunch(
-        model,
+        effModel,
         adj,
         spring,
         env,
@@ -2363,7 +2411,7 @@ export function solveLaunch(
       )
     case 'direct_rail':
       return solveDirectRailLaunch(
-        model,
+        effModel,
         adj,
         spring,
         env,
@@ -2377,7 +2425,7 @@ export function solveLaunch(
     case 'direct_cup':
     case 'tilted_cradle':
       return solveCoaxialCupOrTiltedLaunch(
-        model,
+        effModel,
         adj,
         spring,
         env,
@@ -2391,7 +2439,7 @@ export function solveLaunch(
       )
     case 'inclined_ramp':
       return solveInclinedRampLaunch(
-        model,
+        effModel,
         adj,
         spring,
         env,

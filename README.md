@@ -1,6 +1,6 @@
 # MTC-180 (`v5.1` Floor-Flush) — Rubric-Compliant 3-Mousetrap Cord-Driven Golf-Ball Catapult
 
-**Live Simulator & Rubric Evaluator:** [https://halbritt.github.io/mtc180/](https://halbritt.github.io/mtc180/)
+**Live Simulator & Rubric Evaluator:** [https://mtc180.harm.org/](https://mtc180.harm.org/)
 
 ![Complete Floor-Flush Launch Sequence: Rear Pull-String -> Gravity Sear -> Bail Stroke -> 42° CoP Stop & Golf Ball Trajectory](docs/images/mtc180_floorflush_launch.gif)
 
@@ -109,7 +109,7 @@ mise run sim        # Direct-drive 2-DOF rolling/sliding rail launch model acros
 
 ## Browser shot telemetry
 
-Open [https://halbritt.github.io/mtc180/](https://halbritt.github.io/mtc180/), or run `npm ci` and `npm run dev` from the repository root. The field view opens
+Open [https://mtc180.harm.org/](https://mtc180.harm.org/), or run `npm ci` and `npm run dev` from the repository root. The field view opens
 with a synthetic example. Use **Import trace** to view your own completed
 trajectory. Select **Play** to follow the ball from release to rest. The slider
 pauses playback at the chosen time. Use **Speed** for half- or quarter-speed

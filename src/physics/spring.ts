@@ -18,6 +18,9 @@ export interface SpringEnvParams {
   readonly nominalEnergyJ: number
   readonly energyVarianceJ: number
   readonly energyDistribution?: 'uniform' | 'gaussian'
+  readonly energyPerTrapJ?: number
+  readonly trapCount?: number
+  readonly energyVariancePerTrapJ?: number
 }
 
 function assertFiniteNumber(value: number, label: string): number {
@@ -220,8 +223,53 @@ export function sampleSpringBankEnergy(
     throw new RangeError(`env.energyVarianceJ must be >= 0, got ${env.energyVarianceJ}.`)
   }
 
-  const count = model.trapBank.count
-  if (count <= 0 || env.nominalEnergyJ === 0) return 0
+  const baseCount = model.trapBank.count
+  if (baseCount <= 0 || model.topology === 'gravity_trebuchet') return 0
+
+  const usePerTrapRating = env.energyPerTrapJ !== undefined
+  if (usePerTrapRating) {
+    const count =
+      env.trapCount !== undefined
+        ? Math.max(0, Math.round(assertFiniteNumber(env.trapCount, 'env.trapCount')))
+        : baseCount
+    if (count === 0) return 0
+    const perTrapJ = assertFiniteNumber(env.energyPerTrapJ!, 'env.energyPerTrapJ')
+    if (perTrapJ < 0) {
+      throw new RangeError(`env.energyPerTrapJ must be >= 0, got ${perTrapJ}.`)
+    }
+    if (perTrapJ === 0) return 0
+    const varPerTrapJ =
+      env.energyVariancePerTrapJ !== undefined
+        ? assertFiniteNumber(env.energyVariancePerTrapJ, 'env.energyVariancePerTrapJ')
+        : env.energyVarianceJ / count
+    if (varPerTrapJ < 0) {
+      throw new RangeError(
+        `env.energyVariancePerTrapJ must be >= 0, got ${varPerTrapJ}.`
+      )
+    }
+    if (varPerTrapJ === 0) {
+      return Math.max(0, count * perTrapJ)
+    }
+    const dist = env.energyDistribution ?? 'uniform'
+    let total = 0
+    if (dist === 'gaussian') {
+      const sigmaPerTrap = varPerTrapJ * 0.5
+      for (let i = 0; i < count; i++) {
+        total += Math.max(0, perTrapJ + sigmaPerTrap * sampleStandardNormal(rng))
+      }
+    } else {
+      for (let i = 0; i < count; i++) {
+        total += Math.max(0, perTrapJ + (2 * rng() - 1) * varPerTrapJ)
+      }
+    }
+    return Math.max(0, total)
+  }
+
+  const count =
+    env.trapCount !== undefined
+      ? Math.max(0, Math.round(assertFiniteNumber(env.trapCount, 'env.trapCount')))
+      : baseCount
+  if (count === 0 || env.nominalEnergyJ === 0) return 0
 
   const modelBankNominalJ = count * model.trapBank.nominalEnergyPerTrapJ
   const scale = modelBankNominalJ / BASELINE_3TRAP_ENERGY_J

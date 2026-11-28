@@ -45,6 +45,7 @@ export interface MonteCarloRequest {
   jobId: string
   models: readonly LauncherModel[]
   adjustmentsByModel: Record<string, AdjustmentValues>
+  trapCountByModel?: Record<string, number>
   env: EnvConfig
   rubricConfig: {
     task: 'day1_distance' | 'day2_accuracy'
@@ -725,12 +726,20 @@ export function runMonteCarlo(
 
   for (let mIdx = 0; mIdx < models.length; mIdx++) {
     const model = models[mIdx]
+    const modelTrapOverride =
+      request.trapCountByModel && Object.hasOwn(request.trapCountByModel, model.id)
+        ? request.trapCountByModel[model.id]
+        : undefined
+    const modelEnv: EnvConfig =
+      modelTrapOverride !== undefined
+        ? { ...mcEnv, trapCount: modelTrapOverride }
+        : { ...mcEnv, trapCount: undefined }
     const rawAdj = Object.hasOwn(adjustmentsByModel, model.id)
       ? adjustmentsByModel[model.id]
       : {}
     const adjustments = validateAndClampAdjustments(model, rawAdj)
     const projectile = model.projectile ?? REGULATION_GOLF_BALL
-    const aeroParams = buildAeroParams(mcEnv, projectile)
+    const aeroParams = buildAeroParams(modelEnv, projectile)
 
     const landings: MonteCarloLanding[] = new Array(trialsPerModel)
     const scores: number[] = new Array(trialsPerModel)
@@ -745,7 +754,7 @@ export function runMonteCarlo(
     for (let tIdx = 0; tIdx < trialsPerModel; tIdx++) {
       const trialSeed = deriveTrialSeed(baseSeed, mIdx, tIdx)
       const rng = createSeededRng(trialSeed)
-      const release = solveLaunch(model, adjustments, mcEnv, rng)
+      const release = solveLaunch(model, adjustments, modelEnv, rng)
       const cycleTimeS = Math.max(1e-3, release.cycleTimeS)
       sumCycleS += cycleTimeS
 

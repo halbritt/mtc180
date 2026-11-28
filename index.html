@@ -3,76 +3,81 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#f6f5ed" />
-    <title>Shot telemetry · MTC-180</title>
+    <meta name="theme-color" content="#0c141c" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f3b53f'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%2312171d'/%3E%3C/svg%3E" />
+    <title>MTC-180 Launcher Game</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
   <body>
-    <header>
-      <strong>MTC–180</strong><span>Field notebook</span>
-      <a class="score-jump" href="#scorecard">Scorecard</a>
-    </header>
-    <main>
-      <div class="title">
-        <div>
-          <h1>Shot telemetry</h1>
-          <p id="source">Synthetic example trace</p>
+    <main id="game-viewport">
+      <div id="field"></div>
+      <header class="game-topbar">
+        <div class="topbar-group">
+          <strong class="brand">MTC–180</strong>
+          <button type="button" id="game-mode-btn" data-testid="game-mode-btn">Day 2 · Accuracy</button>
+          <span id="game-target-pill" class="hud-chip">Pin 4.80 m</span>
+          <button type="button" id="next-target-topbar">Next Pin</button>
+          <span id="game-score-pill" class="hud-chip">Score 0 · Shots 0</span>
         </div>
-        <label class="import"
-          >Import trace<input
-            id="file"
-            type="file"
-            accept=".json,application/json"
-        /></label>
+        <div class="topbar-group">
+          <label class="inline-field compact-field">
+            <span>Cam</span>
+            <select id="camera">
+              <option value="closeup" selected>Launcher close-up</option>
+              <option value="orbit">Free orbit</option>
+              <option value="side">Side elevation</option>
+              <option value="overhead">Overhead map</option>
+              <option value="downrange">Down the line</option>
+            </select>
+          </label>
+          <button type="button" id="sound-toggle" aria-pressed="true">Sound On</button>
+          <button type="button" id="eng-toggle" data-testid="eng-toggle" aria-expanded="false">Engineering</button>
+        </div>
+      </header>
+      <div id="shot-banner" class="shot-banner" role="status" hidden>
+        <div class="shot-banner-text">
+          <strong id="shot-banner-title"></strong>
+          <span id="shot-banner-detail"></span>
+        </div>
+        <div class="shot-banner-actions">
+          <button type="button" id="watch-again-btn">Watch Again</button>
+          <button type="button" id="slowmo-btn">Slow-Mo</button>
+          <button type="button" id="next-target-btn" class="primary-btn">Next Target</button>
+        </div>
       </div>
-      <section id="simulator-controls" aria-label="Launcher simulator controls"></section>
+      <section id="simulator-controls" class="game-dock" aria-label="Launcher simulator controls"></section>
+    </main>
+    <aside id="engineering-drawer" class="eng-drawer" aria-hidden="true" aria-label="Engineering panel">
+      <div class="eng-drawer-head">
+        <h2>Engineering &amp; Telemetry</h2>
+        <button type="button" id="eng-close">Close</button>
+      </div>
+      <p id="source" class="muted-note">Ready</p>
       <p id="error" role="alert" hidden></p>
-      <div class="columns">
-        <section class="visual" aria-label="Trajectory view">
-          <div class="toolbar">
-            <h2>Field view</h2>
-            <label
-              >Camera
-              <select id="camera">
-                <option value="orbit">Free orbit</option>
-                <option value="side">Side elevation</option>
-                <option value="overhead">Overhead map</option>
-                <option value="downrange">Down the line</option>
-              </select></label
-            >
-          </div>
-          <div id="field"></div>
-          <div id="hud" aria-label="Telemetry summary"></div>
-          <div id="replay" role="group" aria-label="Trace replay" hidden>
-            <button type="button" id="replay-play">Play</button>
-            <input
-              id="replay-time"
-              type="range"
-              min="0"
-              step="any"
-              value="0"
-              aria-label="Replay position"
-            />
-            <span id="replay-clock"></span>
-            <label
-              >Speed
-              <select id="replay-speed">
-                <option value="1">1×</option>
-                <option value="0.5">0.5×</option>
-                <option value="0.25">0.25×</option>
-              </select>
-            </label>
-          </div>
-          <div class="legend">
-            <span>Carry</span><span>After first contact</span>
-          </div>
-        </section>
-        <aside>
-          <h2>Measurements</h2>
-          <dl id="metrics"></dl>
-        </aside>
+      <div id="env-controls"></div>
+      <div id="hud" aria-label="Telemetry summary"></div>
+      <div id="replay" role="group" aria-label="Trace replay" hidden>
+        <button type="button" id="replay-play">Play</button>
+        <input id="replay-time" type="range" min="0" step="any" value="0" aria-label="Replay position" />
+        <span id="replay-clock"></span>
+        <label>Speed
+          <select id="replay-speed">
+            <option value="1">1×</option>
+            <option value="0.5">0.5×</option>
+            <option value="0.25">0.25×</option>
+          </select>
+        </label>
       </div>
+      <section class="sim-card" aria-label="Detailed telemetry">
+        <h3>Measurements</h3>
+        <dl id="metrics"></dl>
+      </section>
       <section id="shootout-panel" aria-label="Monte Carlo shootout"></section>
+      <section class="sim-card drawer-file-bar" aria-label="Trace JSON import and export">
+        <label class="import">Import trace JSON<input id="file" type="file" accept=".json,application/json" /></label>
+        <button type="button" id="load-example-btn">Load synthetic example</button>
+        <a class="chip-link" href="./example.json" download="example.json">example.json</a>
+      </section>
       <details id="practice">
         <summary>Practice targets</summary>
         <p>
@@ -288,7 +293,7 @@
           <p id="grade-error" role="alert" hidden></p>
         </form>
       </section>
-    </main>
+    </aside>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
