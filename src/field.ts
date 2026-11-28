@@ -564,8 +564,12 @@ export function createField(host: HTMLElement) {
     const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
     const rigLocal = launcherRig ? launcherRig.getRigCenterLocal() : new Vector3(-0.05, 0.09, 0)
     const rigWorld = launcherRig ? rigLocal.clone().applyMatrix4(launcherRig.group.matrixWorld) : new Vector3(-0.18, 0.09, 0)
-    const pull = aspect < 0.8 ? 1.38 : 1.0
-    controls.target.set(rigWorld.x + 0.12, rigWorld.y + 0.01, rigWorld.z)
+    const pull = aspect < 0.8 ? 2.25 : 1.0
+    controls.target.set(
+      rigWorld.x + (aspect < 0.8 ? 0.02 : 0.12),
+      rigWorld.y + 0.01,
+      rigWorld.z
+    )
     camera.position.set(
       rigWorld.x - 0.31 * pull,
       rigWorld.y + 0.21 * pull,

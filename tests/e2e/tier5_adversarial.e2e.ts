@@ -423,6 +423,13 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       )
       await app.waitForFunction(`window.__simState?.phase === 'rest'`, 10_000)
       expect(await app.isHidden('#shot-banner')).toBe(false)
+      await checkViewport(390, 844)
+      const mobileBannerGap = await app.evalExpr<number>(`
+        const topbar = document.querySelector('.game-topbar').getBoundingClientRect();
+        const banner = document.querySelector('#shot-banner').getBoundingClientRect();
+        return banner.top - topbar.bottom;
+      `)
+      expect(mobileBannerGap).toBeGreaterThanOrEqual(4)
       expect(app.getPageErrors()).toEqual([])
       expect(app.getConsoleErrors()).toEqual([])
     })
