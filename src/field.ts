@@ -53,7 +53,14 @@ export interface ArmFrame {
   thDeg: number
 }
 
-export type View = 'closeup' | 'orbit' | 'side' | 'overhead' | 'downrange'
+export type View =
+  | 'closeup'
+  | 'follow'
+  | 'pin'
+  | 'orbit'
+  | 'side'
+  | 'overhead'
+  | 'downrange'
 type Position = Pick<Sample, 'x' | 'y' | 'z'>
 
 function fieldPosition(point: Position, origin: Target, out = new Vector3()) {
@@ -228,19 +235,20 @@ function drawDivotMarker(group: Group, pos: Vector3) {
   group.add(ring)
 }
 
-function drawRestFlag(group: Group, pos: Vector3) {
-  const pole = new Mesh(
-    new CylinderGeometry(0.005, 0.005, 0.28, 10),
-    new MeshStandardMaterial({ color: 0xf4e3b2, roughness: 0.35 })
+function drawRestRing(group: Group, pos: Vector3) {
+  const outer = new Mesh(
+    new RingGeometry(0.048, 0.088, 28),
+    new MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9, depthWrite: false })
   )
-  pole.castShadow = true
-  pole.position.set(pos.x, 0.14, pos.z)
-  const flag = new Mesh(
-    new PlaneGeometry(0.11, 0.065),
-    new MeshBasicMaterial({ color: 0xffbd59, side: DoubleSide })
+  outer.rotation.x = -Math.PI / 2
+  outer.position.set(pos.x, 0.003, pos.z)
+  const inner = new Mesh(
+    new CircleGeometry(0.036, 24),
+    new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.45, depthWrite: false })
   )
-  flag.position.set(pos.x + 0.055, 0.245, pos.z)
-  group.add(pole, flag)
+  inner.rotation.x = -Math.PI / 2
+  inner.position.set(pos.x, 0.0035, pos.z)
+  group.add(outer, inner)
 }
 
 function drawTargetPin(group: Group, center: Vector3, radiusM = 0.5) {
@@ -422,13 +430,15 @@ function updateSimStateGlobal(state: {
   psiDeg: number
   thDeg: number
   cameraPreset: View
+  ballInCup: boolean
+  ballInFlight: boolean
 }) {
   if (typeof window !== 'undefined') {
     ;(window as unknown as { __simState?: unknown }).__simState = state
   }
 }
 
-export function createField(host: HTMLElement) {
+export function createField(host: HTMLElement, onViewChange?: (view: View) => void) {
   const renderer = new WebGLRenderer({
     antialias: true,
     preserveDrawingBuffer: true,
@@ -494,6 +504,9 @@ export function createField(host: HTMLElement) {
   const labels: ReturnType<typeof label>[] = []
   const cepLabels: ReturnType<typeof label>[] = []
   const bounds = new Box3().setFromPoints([new Vector3(-0.6, 0, -0.5), new Vector3(4.5, 1.0, 0.5)])
+  let gamePinRadiusM: number | undefined
+  let gamePinLabel: string | undefined
+  let autoCamera = true
   let activeView: View = 'closeup'
   let pending = 0
   let launcherRig: LauncherRig | undefined
@@ -595,10 +608,64 @@ export function createField(host: HTMLElement) {
     invalidate()
   }
 
+  function setActiveView(v: View) {
+    if (activeView === v) return
+    activeView = v
+    onViewChange?.(v)
+  }
+
+  function framePinAndBallCamera() {
+    const pinVec = traceTarget
+      ? traceTarget.clone()
+      : new Vector3(Math.min(Math.max(2.0, ballPosition.x), 5.0), 0, 0)
+    const ballVec = new Vector3(ballPosition.x, 0, ballPosition.z)
+    const mid = new Vector3(
+      (pinVec.x + ballVec.x) * 0.5,
+      0.16,
+      (pinVec.z + ballVec.z) * 0.5
+    )
+    const span = Math.max(
+      1.6,
+      Math.hypot(pinVec.x - ballVec.x, pinVec.z - ballVec.z) + 1.4
+    )
+    const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
+    const tanV = Math.tan(21 * (Math.PI / 180))
+    const tanMin = Math.min(tanV, tanV * aspect)
+    const dist = (span * 0.62) / Math.max(0.15, tanMin)
+    controls.target.copy(mid)
+    camera.position.set(
+      mid.x - dist * 0.52,
+      Math.max(0.9, dist * 0.44),
+      mid.z + dist * 0.8
+    )
+    camera.zoom = 1
+    camera.updateProjectionMatrix()
+    controls.update()
+  }
+
   function view(mode: View) {
-    activeView = mode
+    autoCamera = mode === 'closeup' || mode === 'follow' || mode === 'pin'
+    setActiveView(mode)
     if (mode === 'closeup') {
       frameCloseupCamera()
+      invalidate()
+      return
+    }
+    if (mode === 'follow') {
+      if (ballMesh.visible) {
+        controls.target.set(ballPosition.x + 0.35, Math.max(0.06, ballPosition.y), ballPosition.z)
+        camera.position.set(ballPosition.x - 1.15, Math.max(0.55, ballPosition.y + 0.55), ballPosition.z + 1.35)
+        camera.zoom = 1
+        camera.updateProjectionMatrix()
+        controls.update()
+      } else {
+        frameCloseupCamera()
+      }
+      invalidate()
+      return
+    }
+    if (mode === 'pin') {
+      framePinAndBallCamera()
       invalidate()
       return
     }
@@ -669,8 +736,17 @@ export function createField(host: HTMLElement) {
     if (practice) drawFootprint(groundAndTarget, practice, bounds)
     if (center) {
       bounds.expandByPoint(center)
-      drawTargetPin(groundAndTarget, center, practice?.shape === 'circle' ? practice.radius : 0.5)
-      targetLabel = label(groundAndTarget, center, practice ? 'Practice target' : 'Target', '#ffdf9e')
+      drawTargetPin(
+        groundAndTarget,
+        center,
+        practice?.shape === 'circle' ? practice.radius : (gamePinRadiusM ?? 0.5)
+      )
+      targetLabel = label(
+        groundAndTarget,
+        center,
+        practice ? 'Practice target' : (gamePinLabel ?? 'Target'),
+        '#ffdf9e'
+      )
       labels.splice(Math.min(targetLabelIndex, labels.length), 0, targetLabel)
     }
     if (hasCepBounds && cepVisible) bounds.union(cepBounds)
@@ -684,7 +760,8 @@ export function createField(host: HTMLElement) {
     practice: PracticeTarget | undefined,
     elapsedS: number | undefined,
     showBallInFlight: boolean,
-    skipView = false
+    skipView = false,
+    traceStyle: 'game' | 'engineering' = 'engineering'
   ) {
     clear()
     if (!samples.length) {
@@ -735,7 +812,7 @@ export function createField(host: HTMLElement) {
     if (elapsedS === undefined || cutT >= dur - 1e-4) {
       const last = fullPath[fullPath.length - 1]
       dot(content, last, 0xffdd9e, 8)
-      drawRestFlag(content, last)
+      drawRestRing(content, last)
       labels.push(label(content, last, 'Rest · ' + distance(last), '#ffe0a5'))
     }
     targetLabelIndex = labels.length
@@ -743,11 +820,15 @@ export function createField(host: HTMLElement) {
     samples.forEach((s, i) => {
       if (i > contactIdx && s.event === 'contact' && s.t - t0 <= cutT + 1e-6) {
         dot(content, fullPath[i], rollColor, 6)
-        labels.push(label(content, fullPath[i], 'Bounce ' + ++bounces, '#ffe0a5'))
+        if (traceStyle === 'engineering') {
+          labels.push(label(content, fullPath[i], 'Bounce ' + ++bounces, '#ffe0a5'))
+        }
       }
     })
-    dot(content, fullPath[0], carryColor, 5)
-    labels.push(label(content, fullPath[0], 'Release', '#ccffdf'))
+    if (traceStyle === 'engineering') {
+      dot(content, fullPath[0], carryColor, 5)
+      labels.push(label(content, fullPath[0], 'Release', '#ccffdf'))
+    }
 
     if (showBallInFlight) {
       ballPosition.copy(curPt)
@@ -767,11 +848,16 @@ export function createField(host: HTMLElement) {
 
   function show(samples: readonly Sample[], target?: Target, practice?: PracticeTarget) {
     stopArmAnimation()
-    if (activeView === 'closeup') activeView = 'orbit'
+    gamePinRadiusM = undefined
+    gamePinLabel = undefined
+    if (activeView === 'closeup' || activeView === 'follow' || activeView === 'pin') {
+      autoCamera = false
+      setActiveView('orbit')
+    }
     activeTrace = samples
     activeBounces = []
     simPhase = 'rest'
-    renderTraceUpTo(samples, target, practice, undefined, true, false)
+    renderTraceUpTo(samples, target, practice, undefined, true, false, 'engineering')
     updateSimStateGlobal({
       phase: 'rest',
       elapsedS: samples.length ? samples[samples.length - 1].t - samples[0].t : 0,
@@ -780,6 +866,8 @@ export function createField(host: HTMLElement) {
       psiDeg: lastPoseState[0],
       thDeg: lastPoseState[1],
       cameraPreset: activeView,
+      ballInCup: false,
+      ballInFlight: true,
     })
   }
 
@@ -886,9 +974,9 @@ export function createField(host: HTMLElement) {
       releasePosM?: readonly [number, number, number]
       cockFrame?: ArmFrame
       target?: Target
+      pinRadiusM?: number
+      pinLabel?: string
       practice?: PracticeTarget
-      aimPoint?: Position
-      aimDistanceM?: number
     } = {}
   ) {
     stopArmAnimation()
@@ -896,6 +984,8 @@ export function createField(host: HTMLElement) {
     activeTrace = []
     activeBounces = []
     simPhase = 'aiming'
+    gamePinRadiusM = options.pinRadiusM
+    gamePinLabel = options.pinLabel
     mountLauncherMesh(model, adjustments, options.trapCount, options.releasePosM)
     const cockFrame = options.cockFrame
     if (cockFrame && launcherRig) {
@@ -907,14 +997,13 @@ export function createField(host: HTMLElement) {
     if (options.target) {
       traceTarget = fieldPosition({ ...options.target, z: 0 }, origin)
     }
-    if (options.aimPoint && options.aimDistanceM !== undefined) {
-      const aimVec = fieldPosition({ ...options.aimPoint, z: 0 }, origin)
-      dot(content, aimVec, 0x9ee6ff, 6)
-      labels.push(label(content, aimVec, `Aim · ${options.aimDistanceM.toFixed(2)} m`, '#9ee6ff'))
-    }
     setPractice(options.practice, true)
-    if (activeView === 'closeup') frameCloseupCamera()
-    else view(activeView)
+    if (autoCamera) {
+      setActiveView('closeup')
+      frameCloseupCamera()
+    } else {
+      view(activeView)
+    }
     updateSimStateGlobal({
       phase: 'aiming',
       elapsedS: 0,
@@ -923,6 +1012,8 @@ export function createField(host: HTMLElement) {
       psiDeg: lastPoseState[0],
       thDeg: lastPoseState[1],
       cameraPreset: activeView,
+      ballInCup: true,
+      ballInFlight: false,
     })
     syncOverlay()
     invalidate()
@@ -934,6 +1025,8 @@ export function createField(host: HTMLElement) {
       adjustments: AdjustmentValues
       trapCount?: number
       target?: Target
+      pinRadiusM?: number
+      pinLabel?: string
       practice?: PracticeTarget
       speedScale?: number
       onComplete?: () => void
@@ -946,6 +1039,8 @@ export function createField(host: HTMLElement) {
     activeArmFrames = shot.armFrames
     activeTrace = shot.trace
     activeBounces = shot.bouncePoints
+    gamePinRadiusM = options.pinRadiusM
+    gamePinLabel = options.pinLabel
     traceTarget =
       options.target && shot.trace.length
         ? fieldPosition({ ...options.target, z: 0 }, shot.trace[0])
@@ -960,18 +1055,14 @@ export function createField(host: HTMLElement) {
       shot.release.posM
     )
     setPractice(options.practice, true)
-    if (shot.trace.length > 0) {
-      const relPt = fieldPosition(shot.trace[0], shot.trace[0])
-      dot(content, relPt, carryColor, 5)
-      labels.push(label(content, relPt, 'Release', '#ccffdf'))
-    }
 
     const speed = Math.max(0.1, options.speedScale ?? replaySpeed)
     const searDurS = 0.24 / speed
     const relDurS = 1.1 / speed
+    const t0 = shot.trace.length > 0 ? shot.trace[0].t : 0
     const traceDurS =
       shot.trace.length > 1
-        ? shot.trace[shot.trace.length - 1].t - shot.trace[0].t
+        ? shot.trace[shot.trace.length - 1].t - t0
         : 0.1
     const totalFlightRealS = traceDurS / speed
     const firedBounces = new Set<number>()
@@ -979,9 +1070,24 @@ export function createField(host: HTMLElement) {
     let releaseSnapped = false
     let prevNow = performance.now()
     const tStart = prevNow
-    if (activeView === 'closeup') frameCloseupCamera()
-    else view(activeView)
+    if (autoCamera) {
+      setActiveView('closeup')
+      frameCloseupCamera()
+    } else {
+      view(activeView)
+    }
     applyArmFrameAt(0, 0)
+    updateSimStateGlobal({
+      phase: 'sear',
+      elapsedS: 0,
+      durationS: traceDurS,
+      progress01: 0,
+      psiDeg: lastPoseState[0],
+      thDeg: lastPoseState[1],
+      cameraPreset: activeView,
+      ballInCup: true,
+      ballInFlight: false,
+    })
     syncOverlay()
 
     const tick = (now: number) => {
@@ -1001,6 +1107,8 @@ export function createField(host: HTMLElement) {
           psiDeg: lastPoseState[0],
           thDeg: lastPoseState[1],
           cameraPreset: activeView,
+          ballInCup: true,
+          ballInFlight: false,
         })
       } else if (realS < searDurS + relDurS) {
         if (!searClicked) {
@@ -1022,21 +1130,24 @@ export function createField(host: HTMLElement) {
           psiDeg: lastPoseState[0],
           thDeg: lastPoseState[1],
           cameraPreset: activeView,
+          ballInCup: p < 0.995,
+          ballInFlight: false,
         })
       } else if (realS < searDurS + relDurS + totalFlightRealS) {
         simPhase = 'flight'
         const flightElapsed = Math.min(traceDurS, (realS - searDurS - relDurS) * speed)
+        if (autoCamera && activeView !== 'follow') setActiveView('follow')
         applyArmFrameAt(1, 1)
-        renderTraceUpTo(shot.trace, options.target, options.practice, flightElapsed, true, true)
+        renderTraceUpTo(shot.trace, options.target, options.practice, flightElapsed, true, true, 'game')
         for (let i = 0; i < activeBounces.length; i++) {
-          if (!firedBounces.has(i) && activeBounces[i].t <= flightElapsed + 1e-4) {
+          if (!firedBounces.has(i) && activeBounces[i].t - t0 <= flightElapsed + 1e-4) {
             firedBounces.add(i)
             const bp = activeBounces[i]
             spawnPuff(fieldPosition(bp, shot.trace[0]))
             playBounceThump(Math.max(0.25, 1 - i * 0.25))
           }
         }
-        if (activeView === 'closeup') {
+        if (autoCamera) {
           const lookTarget = new Vector3(ballPosition.x + 0.35, Math.max(0.06, ballPosition.y), ballPosition.z)
           controls.target.lerp(lookTarget, 0.14)
           const camWant = new Vector3(ballPosition.x - 1.15, Math.max(0.55, ballPosition.y + 0.55), ballPosition.z + 1.35)
@@ -1051,17 +1162,18 @@ export function createField(host: HTMLElement) {
           psiDeg: lastPoseState[0],
           thDeg: lastPoseState[1],
           cameraPreset: activeView,
+          ballInCup: false,
+          ballInFlight: true,
         })
       } else {
         simPhase = 'rest'
         armAnimRaf = 0
         applyArmFrameAt(1, 1)
-        renderTraceUpTo(shot.trace, options.target, options.practice, undefined, true, activeView === 'closeup')
-        if (activeView === 'closeup') {
-          const lookTarget = new Vector3(ballPosition.x, 0.06, ballPosition.z)
-          controls.target.copy(lookTarget)
-          camera.position.set(ballPosition.x - 1.1, 0.65, ballPosition.z + 1.3)
-          controls.update()
+        if (autoCamera) setActiveView('pin')
+        renderTraceUpTo(shot.trace, options.target, options.practice, undefined, true, true, 'game')
+        if (autoCamera) {
+          framePinAndBallCamera()
+          syncOverlay()
         }
         updateSimStateGlobal({
           phase: 'rest',
@@ -1071,6 +1183,8 @@ export function createField(host: HTMLElement) {
           psiDeg: lastPoseState[0],
           thDeg: lastPoseState[1],
           cameraPreset: activeView,
+          ballInCup: false,
+          ballInFlight: true,
         })
         options.onComplete?.()
         return
@@ -1088,7 +1202,7 @@ export function createField(host: HTMLElement) {
           : undefined
         simPhase = 'rest'
         applyArmFrameAt(1, 1)
-        renderTraceUpTo(activeTrace, tgt, currentPractice, undefined, true, true)
+        renderTraceUpTo(activeTrace, tgt, currentPractice, undefined, true, true, 'game')
       }
       syncOverlay()
       invalidate()

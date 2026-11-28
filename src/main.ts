@@ -60,7 +60,9 @@ soundToggle.addEventListener('click', () => {
 
 let field: ReturnType<typeof createField> | undefined
 try {
-  field = createField(fieldHost)
+  field = createField(fieldHost, (v) => {
+    camera.value = v
+  })
 } catch (error) {
   console.error('Field renderer failed to initialize', error)
   const message = document.createElement('p')
@@ -140,15 +142,32 @@ const modelNames: Record<string, string> = Object.fromEntries(
   models.map((m) => [m.id, m.name])
 )
 
-function getDisplayPractice(target: Target): PracticeTarget | undefined {
-  if (practice.active) return practice.active
-  if (gameMode !== 'day2') return undefined
+function getPinConfig(pinDistM: number) {
   return {
-    shape: 'circle',
-    x: target.x,
-    y: 0,
-    radius: 0.5,
+    pinDistM: gameMode === 'day2' ? pinDistM : 5.0,
+    pinRadiusM: gameMode === 'day2' ? 0.5 : 0.08,
+    pinLabel:
+      gameMode === 'day2'
+        ? `Pin · ${pinDistM.toFixed(2)} m`
+        : '5.00 m line',
   }
+}
+
+function withUnifiedOrigin(rawShot: FullSimulationResult, pinDistM: number) {
+  const rel = rawShot.trace[0] ?? { x: 0, y: 0 }
+  const relTarget: Target = { x: rel.x + pinDistM, y: rel.y }
+  const m = measure(rawShot.trace, relTarget)
+  const rubricAccuracyPts =
+    m.radialError !== null && m.radialError <= 0.5 ? 5 : 0
+  const shot: FullSimulationResult = {
+    ...rawShot,
+    rubricAccuracyPts,
+    rubricTotalProjectedPts:
+      rawShot.rubricTotalProjectedPts -
+      rawShot.rubricAccuracyPts +
+      rubricAccuracyPts,
+  }
+  return { shot, relTarget }
 }
 
 function recordShotUi(
@@ -229,13 +248,13 @@ const initialEnv = createNominalEnv({
 })
 
 function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
-  const target = { x: simControls.getTargetDistanceM(), y: 0 }
+  const { pinDistM, pinRadiusM, pinLabel } = getPinConfig(simControls.getTargetDistanceM())
   const envNow = simControls.getEnv()
   const trapCount = simControls.getTrapCount(model.id)
-  updateGameHud(target.x)
+  updateGameHud(pinDistM)
   shotBanner.hidden = true
   try {
-    const shot = simulateShot(
+    const rawShot = simulateShot(
       model,
       adj,
       {
@@ -246,19 +265,20 @@ function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
         turfScatterSigmaRad: 0,
         deterministic: true,
       },
-      target,
+      { x: pinDistM, y: 0 },
       1
     )
+    const { shot, relTarget } = withUnifiedOrigin(rawShot, pinDistM)
     field?.previewRig(model, adj, {
       trapCount,
       releasePosM: shot.release.posM,
       cockFrame: shot.armFrames[0],
-      target,
-      practice: getDisplayPractice(target),
-      aimPoint: shot.trace[shot.trace.length - 1],
-      aimDistanceM: shot.totalDistanceM,
+      target: relTarget,
+      pinRadiusM,
+      pinLabel,
+      practice: practice.active,
     })
-    recordShotUi(shot, model, adj, target, `${model.id} ready`, false)
+    recordShotUi(shot, model, adj, relTarget, `${model.id} ready`, false)
   } catch (err) {
     errorBox.textContent =
       'Preview failed. ' + (err instanceof Error ? err.message : String(err))
@@ -297,7 +317,7 @@ function launchShotWithSpeed(
   reuseLast = false
 ) {
   shotBanner.hidden = true
-  const target = { x: simControls.getTargetDistanceM(), y: 0 }
+  const { pinDistM, pinRadiusM, pinLabel } = getPinConfig(simControls.getTargetDistanceM())
   const trapCount = simControls.getTrapCount(model.id)
   const envNow = {
     ...simControls.getEnv(),
@@ -305,30 +325,34 @@ function launchShotWithSpeed(
   }
   try {
     let shot: FullSimulationResult
+    let relTarget: Target
     if (reuseLast && lastPlayedShot) {
-      shot = lastPlayedShot.shot
+      ({ shot, relTarget } = withUnifiedOrigin(lastPlayedShot.shot, pinDistM))
     } else {
       shotSeedCounter++
-      shot = simulateShot(model, adj, envNow, target, 1000 + shotSeedCounter)
-      lastPlayedShot = { shot, model, adj, trapCount, target }
+      const rawShot = simulateShot(model, adj, envNow, { x: pinDistM, y: 0 }, 1000 + shotSeedCounter)
+      ;({ shot, relTarget } = withUnifiedOrigin(rawShot, pinDistM))
+      lastPlayedShot = { shot, model, adj, trapCount, target: relTarget }
     }
     const trialName = `${model.id} #${shotSeedCounter}`
-    recordShotUi(shot, model, adj, target, trialName, false)
+    recordShotUi(shot, model, adj, relTarget, trialName, false)
     const launchReq = currentRequest
     field?.playShot(shot, {
       model,
       adjustments: adj,
       trapCount,
-      target,
-      practice: getDisplayPractice(target),
+      target: relTarget,
+      pinRadiusM,
+      pinLabel,
+      practice: practice.active,
       speedScale,
       onComplete: () => {
         if (launchReq === currentRequest && !reuseLast) {
-          showShotBanner(shot, target)
+          showShotBanner(shot, relTarget)
         }
       },
     })
-    if (!field && !reuseLast) showShotBanner(shot, target)
+    if (!field && !reuseLast) showShotBanner(shot, relTarget)
   } catch (err) {
     errorBox.textContent =
       'Launch failed. ' + (err instanceof Error ? err.message : String(err))

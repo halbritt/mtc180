@@ -33,14 +33,64 @@ export interface ModelControlsHandle {
 }
 
 function plainDofLabel(def: AdjustmentDef): string {
-  if (def.id === 'notchPsiDeg') return 'Pullback Notch'
-  if (def.id === 'stopHoleIndex') return 'Release Stop'
-  if (def.id === 'yawDeg') return 'Aim Left/Right'
-  if (def.id === 'pinIndex') return 'Stop Pin'
-  if (def.id === 'backstopFlipped') return 'Backstop Flip'
-  if (def.id === 'rampAngleDeg') return 'Ramp Tilt'
-  if (def.id === 'cockAngleDeg') return 'Spring Wind'
-  return def.label
+  switch (def.id) {
+    case 'notch':
+    case 'cockAngleDeg':
+      return 'Power'
+    case 'launchDeg':
+    case 'stopAngleDeg':
+    case 'stopDeg':
+      return 'Launch angle'
+    case 'yawDeg':
+      return 'Aim left / right'
+    case 'peg':
+      return 'Power step'
+    case 'flip':
+      return 'Fine tune'
+    case 'rolling':
+      return 'Ball roll'
+    case 'rampAngleDeg':
+      return 'Ramp tilt'
+    case 'counterweightKg':
+      return 'Weight'
+    case 'dropHeightM':
+      return 'Drop height'
+    case 'slingLengthM':
+      return 'Sling length'
+    case 'releasePinAngleDeg':
+      return 'Release pin'
+    default:
+      return def.label
+  }
+}
+
+function plainOptionLabel(
+  def: AdjustmentDef,
+  opt: number,
+  idx: number,
+  totalOpts: number
+): string {
+  if (def.id === 'notch') {
+    if (idx === 0) return `Step ${opt} (soft)`
+    if (idx === totalOpts - 1) return `Step ${opt} (max)`
+    return `Step ${opt}`
+  }
+  if (def.id === 'launchDeg') {
+    if (totalOpts === 3) return ['Low', 'Medium', 'High'][idx] ?? `Step ${idx + 1}`
+    return `Level ${idx + 1}`
+  }
+  if (def.id === 'peg') return `Step ${opt}`
+  if (def.id === 'flip') return idx === 0 ? 'Low' : 'High'
+  if (def.id === 'rolling') return opt === 0 ? 'Slide' : 'Roll'
+  return def.optionLabels?.[idx] ?? `${opt}${def.unit ? ' ' + def.unit : ''}`
+}
+
+function formatSliderReadout(def: AdjustmentDef, val: number): string {
+  if (def.id === 'yawDeg') {
+    if (Math.abs(val) < 1e-6) return 'Center'
+    return val < 0 ? `${Math.abs(val)}° L` : `${val}° R`
+  }
+  return `${val}${def.unit ? ' ' + def.unit : ''}`
 }
 
 export function mountModelControls(
@@ -121,6 +171,7 @@ export function mountModelControls(
         </label>
       </div>
       <p id="env-bank-summary" class="status-note"></p>
+      <p id="eng-exact-settings" class="muted-note"></p>
     </section>
   `
 
@@ -139,8 +190,23 @@ export function mountModelControls(
 
   const controlRefs = new Map<
     string,
-    { el: HTMLInputElement | HTMLSelectElement; readout?: HTMLElement; unit: string }
+    { el: HTMLInputElement | HTMLSelectElement; readout?: HTMLElement; def: AdjustmentDef }
   >()
+  const exactSettingsEl = envHost.querySelector<HTMLElement>('#eng-exact-settings')!
+
+  function refreshExactSettings() {
+    const adj = adjByModel[activeModel.id]
+    const parts = activeModel.adjustments.map((d) => {
+      const val = adj[d.id] ?? d.defaultValue
+      if (d.kind === 'discrete' && d.options && d.options.length > 0) {
+        const idx = d.options.indexOf(val)
+        const exact = idx >= 0 ? (d.optionLabels?.[idx] ?? `${val}${d.unit ? ' ' + d.unit : ''}`) : `${val}`
+        return `${d.label}: ${exact}`
+      }
+      return `${d.label}: ${val}${d.unit ? ' ' + d.unit : ''}`
+    })
+    exactSettingsEl.textContent = `Exact rig settings — ${parts.join(' · ')}`
+  }
 
   function renderModelDofs() {
     controlRefs.clear()
@@ -160,16 +226,17 @@ export function mountModelControls(
         sel.name = def.id
         sel.dataset.adjId = def.id
         def.options.forEach((opt, i) => {
-          const text = def.optionLabels?.[i] ?? `${opt}${def.unit ? ' ' + def.unit : ''}`
+          const text = plainOptionLabel(def, opt, i, def.options!.length)
           sel.append(new Option(text, String(opt)))
         })
         sel.value = String(adj[def.id] ?? def.defaultValue)
         sel.addEventListener('change', () => {
           adjByModel[activeModel.id][def.id] = Number(sel.value)
+          refreshExactSettings()
           opts.onAdjustmentPreview(activeModel, { ...adjByModel[activeModel.id] })
         })
         wrap.append(title, sel)
-        controlRefs.set(def.id, { el: sel, unit: def.unit })
+        controlRefs.set(def.id, { el: sel, def })
       } else {
         const sliderWrap = document.createElement('div')
         sliderWrap.className = 'dof-slider-wrap'
@@ -184,24 +251,26 @@ export function mountModelControls(
         range.value = String(val)
         const readout = document.createElement('span')
         readout.className = 'dof-readout'
-        readout.textContent = `${val}${def.unit ? ' ' + def.unit : ''}`
+        readout.textContent = formatSliderReadout(def, val)
 
         const handleSlider = () => {
           const num = Number(range.value)
           adjByModel[activeModel.id][def.id] = num
-          readout.textContent = `${num}${def.unit ? ' ' + def.unit : ''}`
+          readout.textContent = formatSliderReadout(def, num)
+          refreshExactSettings()
           opts.onAdjustmentPreview(activeModel, { ...adjByModel[activeModel.id] })
         }
         range.addEventListener('input', handleSlider)
         range.addEventListener('change', handleSlider)
         sliderWrap.append(range, readout)
         wrap.append(title, sliderWrap)
-        controlRefs.set(def.id, { el: range, readout, unit: def.unit })
+        controlRefs.set(def.id, { el: range, readout, def })
       }
       nodes.push(wrap)
     }
 
     controlsBox.replaceChildren(...nodes)
+    refreshExactSettings()
   }
 
   function setAdjustmentValues(adj: AdjustmentValues) {
@@ -211,10 +280,11 @@ export function mountModelControls(
         const v = adj[id]
         ref.el.value = String(v)
         if (ref.readout) {
-          ref.readout.textContent = `${v}${ref.unit ? ' ' + ref.unit : ''}`
+          ref.readout.textContent = formatSliderReadout(ref.def, v)
         }
       }
     }
+    refreshExactSettings()
   }
 
   function setAutoSightStatus(message: string, reachable: boolean) {

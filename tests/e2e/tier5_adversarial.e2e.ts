@@ -379,14 +379,14 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
         };
       `)
       expect(leakStats.canvasCount).toBe(1)
-      expect(leakStats.labelCount).toBeGreaterThanOrEqual(2)
+      expect(leakStats.labelCount).toBeGreaterThanOrEqual(1)
       expect(leakStats.labelCount).toBeLessThanOrEqual(20)
       expect(app.getPageErrors()).toEqual([])
       expect(app.getConsoleErrors()).toEqual([])
     })
   }, 60_000)
 
-  it('T5-05: game UI layout, closed engineering drawer, responsive zero overflow, and continuous launch progression', async () => {
+  it('T5-05: game UI layout, plain controls, progressive labels, camera sync, and consistent origin math', async () => {
     await withBrowserApp(async (app) => {
       const checkViewport = async (width: number, height: number) => {
         await app.send('Emulation.setDeviceMetricsOverride', {
@@ -413,16 +413,82 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       await checkViewport(390, 844)
       await checkViewport(1440, 900)
 
-      const startPhase = await app.evalExpr<string>(`return window.__simState?.phase || ''`)
-      expect(startPhase).toBe('aiming')
+      // Plain controls on main bar + exact details inside Engineering drawer
+      const ctrlText = await app.evalExpr<string>(`
+        return Array.from(document.querySelectorAll('#model-controls .dof-label, #model-controls option'))
+          .map((n) => n.textContent || '').join('|');
+      `)
+      expect(ctrlText).toContain('Power')
+      expect(ctrlText).toContain('Launch angle')
+      expect(ctrlText).toContain('Aim left / right')
+      expect(ctrlText).toContain('Step 6 (max)')
+      expect(ctrlText).not.toMatch(/Ratchet Sear Notch|Launch Stop Angle|-8\.2 deg/)
+      expect(await app.getText('#eng-exact-settings')).toContain('Ratchet Sear Notch')
+
+      // Pre-launch: close-up cam, ball in cup, Pin label only (no spoilers)
+      const aimSnap = await app.evalExpr<{ state: { phase: string; ballInCup: boolean; ballInFlight: boolean; cameraPreset: string }; camVal: string; labels: string[] }>(`
+        return {
+          state: window.__simState,
+          camVal: document.querySelector('#camera')?.value || '',
+          labels: Array.from(document.querySelectorAll('#field .field-label')).map((el) => (el.textContent || '').trim()),
+        };
+      `)
+      expect(aimSnap.state.phase).toBe('aiming')
+      expect(aimSnap.state.ballInCup).toBe(true)
+      expect(aimSnap.state.ballInFlight).toBe(false)
+      expect(aimSnap.camVal).toBe('closeup')
+      expect(aimSnap.labels).toContain('Pin · 4.80 m')
+      expect(aimSnap.labels.some((t) => /Practice target|Release|Carry|Bounce|Rest/.test(t))).toBe(false)
 
       await app.click(M4_SELECTORS.launchBtn)
-      await app.waitForFunction(
-        `['sear', 'release', 'flight', 'rest'].includes(window.__simState?.phase || '')`,
-        5_000
-      )
+      await app.waitForFunction(`window.__simState?.phase === 'release'`, 5_000)
+      const relSnap = await app.evalExpr<{ elapsedS: number; ballInCup: boolean; ballInFlight: boolean; camVal: string }>(`
+        return { ...window.__simState, camVal: document.querySelector('#camera')?.value || '' };
+      `)
+      expect(relSnap.elapsedS).toBe(0)
+      expect(relSnap.ballInCup).toBe(true)
+      expect(relSnap.ballInFlight).toBe(false)
+      expect(relSnap.camVal).toBe('closeup')
+
+      await app.waitForFunction(`window.__simState?.phase === 'flight'`, 5_000)
+      const flySnap = await app.evalExpr<{ ballInCup: boolean; ballInFlight: boolean; camVal: string }>(`
+        return { ...window.__simState, camVal: document.querySelector('#camera')?.value || '' };
+      `)
+      expect(flySnap.ballInCup).toBe(false)
+      expect(flySnap.ballInFlight).toBe(true)
+      expect(flySnap.camVal).toBe('follow')
+
       await app.waitForFunction(`window.__simState?.phase === 'rest'`, 10_000)
       expect(await app.isHidden('#shot-banner')).toBe(false)
+      const restSnap = await app.evalExpr<{ camVal: string; bannerTitle: string; labels: string[]; visibleBoth: boolean }>(`
+        const spans = Array.from(document.querySelectorAll('#field .field-label span'));
+        const pinSpan = spans.find((s) => (s.textContent || '').startsWith('Pin ·'));
+        const restSpan = spans.find((s) => (s.textContent || '').startsWith('Rest ·'));
+        const inView = (el) => {
+          if (!el || getComputedStyle(el).visibility !== 'visible') return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight;
+        };
+        return {
+          camVal: document.querySelector('#camera')?.value || '',
+          bannerTitle: document.querySelector('#shot-banner-title')?.textContent || '',
+          labels: spans.map((s) => (s.textContent || '').trim()),
+          visibleBoth: inView(pinSpan) && inView(restSpan),
+        };
+      `)
+      expect(restSnap.camVal).toBe('pin')
+      expect(restSnap.visibleBoth).toBe(true)
+      expect(restSnap.labels.some((t) => /^Pin ·/.test(t))).toBe(true)
+      expect(restSnap.labels.some((t) => /^Carry ·/.test(t))).toBe(true)
+      expect(restSnap.labels.some((t) => /^Rest ·/.test(t))).toBe(true)
+      expect(restSnap.labels.some((t) => /Practice target|Bounce/.test(t))).toBe(false)
+      const mMiss = restSnap.bannerTitle.match(/Missed by ([0-9.]+) m .* Total ([0-9.]+) m/)
+      if (mMiss) {
+        const missM = Number(mMiss[1])
+        const totalM = Number(mMiss[2])
+        expect(missM).toBeGreaterThanOrEqual(Math.abs(totalM - 4.8) - 0.02)
+      }
+
       await checkViewport(390, 844)
       const mobileBannerGap = await app.evalExpr<number>(`
         const topbar = document.querySelector('.game-topbar').getBoundingClientRect();

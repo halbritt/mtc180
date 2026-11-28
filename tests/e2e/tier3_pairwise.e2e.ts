@@ -293,6 +293,8 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
   it('T3-13 (F12 x F13): browser dynamic model/adjustment controls update both HUD telemetry and 3D .field-label overlays', async () => {
     await withBrowserApp(async (app) => {
       expect(await app.exists(M4_SELECTORS.modelSelect)).toBe(true)
+      await app.click(M4_SELECTORS.launchBtn)
+      await app.setInput('#replay-time', '0')
       const beforeMetrics = await app.getText('#metrics')
       const beforeLabels = await app.evalExpr<string[]>(
         'return Array.from(document.querySelectorAll("#field .field-label")).map((n) => n.textContent || "")'
@@ -317,6 +319,8 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
         `(document.querySelector('#metrics')?.textContent || '').trim() !== ${JSON.stringify(beforeMetrics)}`,
         5000
       )
+      await app.click(M4_SELECTORS.launchBtn)
+      await app.setInput('#replay-time', '0')
       const afterMetrics = await app.getText('#metrics')
       const afterLabels = await app.evalExpr<string[]>(
         'return Array.from(document.querySelectorAll("#field .field-label")).map((n) => n.textContent || "")'
