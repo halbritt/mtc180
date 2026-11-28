@@ -543,14 +543,13 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(yawOneStep.cam.aimReticle![2]).toBeLessThan(camBefore.aimReticle![2])
 
       // Hold-to-repeat nudge right moves multiple 0.1 deg steps without resetting camera
-      await app.evalExpr(`
-        const btn = document.querySelector('[data-testid="yaw-nudge-right"]');
-        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      const nudgePt = await app.evalExpr<{ x: number; y: number }>(`
+        const r = document.querySelector('[data-testid="yaw-nudge-right"]').getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       `)
-      await app.waitForFunction(`Number(document.querySelector('input[data-adj-id="yawDeg"]')?.value || 0) <= -0.3`, 2_000)
-      await app.evalExpr(`
-        document.querySelector('[data-testid="yaw-nudge-right"]')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
-      `)
+      await app.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: nudgePt.x, y: nudgePt.y, button: 'left', clickCount: 1 })
+      await app.waitForFunction(`Number(document.querySelector('input[data-adj-id="yawDeg"]')?.value || 0) <= -0.3`, 4_000)
+      await app.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: nudgePt.x, y: nudgePt.y, button: 'left', clickCount: 1 })
       const camAfterHold = await app.evalExpr<{ view: string; pos: number[] }>(`return window.__simCamera;`)
       expect(camAfterHold.view).toBe('behind')
       expect(camAfterHold.pos).toEqual(camBefore.pos)
@@ -608,58 +607,75 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
     })
   }, 60_000)
 
-  it('T5-07: Reset button resets controls/camera/pin/score with non-zero-score confirmation while preserving launcher, mode, sound, and Engineering state', async () => {
+  it('T5-07: Reset near Launch clears prior shot and reloads launcher while preserving settings, launcher, score, and dragged camera view', async () => {
     await withBrowserApp(async (app) => {
-      // Help mentions Reset
+      // Help mentions corrected Reset semantics and #reset-btn sits next to #launch-btn in .autosight-bar
       expect(await app.getText('#help-panel')).toContain('Reset:')
+      expect(await app.getText('#help-panel')).toContain('current camera view unchanged')
+      expect(await app.exists('#reset-game-btn')).toBe(false)
+      expect(await app.exists('.autosight-bar #reset-btn')).toBe(true)
       await app.click('#help-close')
 
-      // Check zero overflow on mobile with Reset button
+      // Zero overflow on 390x844 mobile with Reset next to Launch!
       await app.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true })
       await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
       expect(await app.evalExpr<boolean>(`return document.documentElement.scrollWidth <= window.innerWidth`)).toBe(true)
       await app.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false })
 
-      // When score is 0, single click resets yaw, camera, and pin immediately
+      // Configure non-default launcher settings, pin, radius (guess), sound, & Engineering inputs, then score
+      await app.selectOption('select[data-adj-id="notch"]', '5')
+      await app.selectOption('select[data-adj-id="launchDeg"]', '50')
       await app.click('[data-testid="yaw-nudge-left"]')
-      await app.selectOption('#camera', 'overhead')
+      await app.click('[data-testid="yaw-nudge-left"]')
       await app.click('#next-target-topbar')
-      expect(await app.getText('#game-target-pill')).toContain('Pin 2/2: 3.20 m')
-      await app.click('#reset-game-btn')
-      expect(await app.getText('#reset-game-btn')).toBe('Reset')
-      expect(await app.evalExpr<string>(`return document.querySelector('#camera').value`)).toBe('closeup')
-      expect(await app.evalExpr<string>(`return document.querySelector('input[data-adj-id="yawDeg"]').value`)).toBe('0')
-      expect(await app.getText('#game-target-pill')).toContain('Pin 1/2: 4.80 m')
-
-      // Change launcher, sound, Engineering env & scorecard, then score > 0 with Aim Assist
-      await app.selectOption('#model-select', 'direct_arm_rail')
+      await app.setInput('#pin-radius-input', '1.20')
       await app.click('#sound-toggle')
-      expect(await app.getText('#sound-toggle')).toBe('Sound Off')
       await app.setInput('#env-trap-energy', '0.75')
       await app.setInput('#grading input[name="late"]', '2')
-      await app.setInput('#autosight-target', '2.50')
-      await app.click('#autosight-btn')
       await app.click('#launch-btn')
       await app.waitForFunction(`window.__simState?.phase === 'rest'`, 10_000)
-      expect(await app.getText('#game-score-pill')).toMatch(/Score [5-9]|Score 1\d/)
+
+      expect(await app.getText('#game-score-pill')).toBe('Score 5 · Shots 1')
       expect(await app.isHidden('#shot-banner')).toBe(false)
+      const shotLabels = await app.evalExpr<string[]>(
+        `return Array.from(document.querySelectorAll('#field .field-label')).map((e) => (e.textContent || '').trim())`
+      )
+      expect(shotLabels.some((t) => /^Carry ·/.test(t))).toBe(true)
+      expect(shotLabels.some((t) => /^Rest ·/.test(t))).toBe(true)
+      expect(await app.evalExpr<boolean>(`return window.__simCamera?.ballMeshVisible`)).toBe(true)
 
-      // First Reset click asks confirmation without clearing score; second click resets game state only
-      await app.click('#reset-game-btn')
-      expect(await app.getText('#reset-game-btn')).toBe('Confirm reset?')
-      expect(await app.getText('#game-score-pill')).toMatch(/Score [5-9]|Score 1\d/)
+      // Move to Side elevation and drag OrbitControls canvas to a custom camera angle
+      await app.selectOption('#camera', 'side')
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      await app.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: 720, y: 450, button: 'left', clickCount: 1 })
+      await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 560, y: 360, button: 'left' })
+      await app.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: 560, y: 360, button: 'left', clickCount: 1 })
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      const camBefore = await app.evalExpr<{ view: string; pos: number[]; target: number[] }>(`return window.__simCamera`)
 
-      await app.click('#reset-game-btn')
-      expect(await app.getText('#reset-game-btn')).toBe('Reset')
-      expect(await app.getText('#game-score-pill')).toBe('Score 0 · Shots 0')
+      // Single Reset tap clears shot & reloads launcher while preserving EVERYTHING else (including dragged camera)
+      await app.click('#reset-btn')
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
       expect(await app.isHidden('#shot-banner')).toBe(true)
-      expect(await app.evalExpr<string>(`return document.querySelector('#camera').value`)).toBe('closeup')
-      expect(await app.evalExpr<boolean>(`return window.__simState?.phase === 'aiming' && window.__simState?.ballInCup === true`)).toBe(true)
+      expect(await app.evalExpr<boolean>(`return window.__simCamera?.ballMeshVisible`)).toBe(false)
+      expect(await app.evalExpr<boolean>(`return window.__simState?.phase === 'aiming' && window.__simState?.ballInCup === true && window.__simState?.ballInFlight === false`)).toBe(true)
+      const afterLabels = await app.evalExpr<string[]>(
+        `return Array.from(document.querySelectorAll('#field .field-label')).map((e) => (e.textContent || '').trim())`
+      )
+      expect(afterLabels.some((t) => /^(Carry|Rest|Release|Bounce) ·/.test(t))).toBe(false)
+      expect(afterLabels).toContain('Pin 2/2 · 3.20 m')
 
-      // Preserved: selected launcher, mode, sound mute, and Engineering inputs
-      expect(await app.evalExpr<string>(`return document.querySelector('#model-select').value`)).toBe('direct_arm_rail')
-      expect(await app.evalExpr<string>(`return document.querySelector('select[data-adj-id="peg"]').value`)).toBe('1')
-      expect(await app.getText('#game-mode-btn')).toBe('Day 2 · Accuracy')
+      const camAfter = await app.evalExpr<{ view: string; pos: number[]; target: number[] }>(`return window.__simCamera`)
+      expect(camAfter.pos).toEqual(camBefore.pos)
+      expect(camAfter.target).toEqual(camBefore.target)
+      expect(await app.evalExpr<string>(`return document.querySelector('#camera').value`)).toBe('side')
+      expect(await app.evalExpr<string>(`return document.querySelector('#model-select').value`)).toBe('v51_cord_horn')
+      expect(await app.evalExpr<string>(`return document.querySelector('select[data-adj-id="notch"]').value`)).toBe('5')
+      expect(await app.evalExpr<string>(`return document.querySelector('select[data-adj-id="launchDeg"]').value`)).toBe('50')
+      expect(await app.evalExpr<string>(`return document.querySelector('input[data-adj-id="yawDeg"]').value`)).toBe('0.2')
+      expect(await app.getText('#game-target-pill')).toContain('Pin 2/2: 3.20 m')
+      expect(await app.getText('#pin-radius-input')).toBe('1.20')
+      expect(await app.getText('#game-score-pill')).toBe('Score 5 · Shots 1')
       expect(await app.getText('#sound-toggle')).toBe('Sound Off')
       expect(await app.getText('#env-trap-energy')).toBe('0.75')
       expect(await app.getText('#grading input[name="late"]')).toBe('2')

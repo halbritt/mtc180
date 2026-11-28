@@ -21,6 +21,7 @@ export interface ModelControlsOptions {
   onTargetDistanceChange?: (distM: number) => void
   onPinRadiusChange?: (radiusM: number) => void
   onAimViewToggle?: () => void
+  onReset?: () => void
 }
 
 export interface ModelControlsHandle {
@@ -152,6 +153,7 @@ export function mountModelControls(
           <input id="pin-radius-input" name="pinRadiusM" data-testid="pin-radius-input" type="number" min="0.05" max="2.00" step="0.05" value="0.50" />
         </label>
         <button type="button" id="autosight-btn" data-testid="autosight-btn" data-action="autosight">Aim Assist</button>
+        <button type="button" id="reset-btn" data-testid="reset-btn" data-action="reset" title="Clear the prior shot and reload the launcher">Reset</button>
         <button type="button" id="launch-btn" class="primary-btn launch-cta" data-testid="launch" data-action="launch">Launch!</button>
       </div>
       <p id="autosight-status" class="status-note" role="status" hidden></p>
@@ -201,6 +203,7 @@ export function mountModelControls(
   const targetInput = host.querySelector<HTMLInputElement>('#autosight-target')!
   const pinRadiusInput = host.querySelector<HTMLInputElement>('#pin-radius-input')!
   const autosightBtn = host.querySelector<HTMLButtonElement>('#autosight-btn')!
+  const resetBtn = host.querySelector<HTMLButtonElement>('#reset-btn')!
   const launchBtn = host.querySelector<HTMLButtonElement>('#launch-btn')!
   const statusBox = host.querySelector<HTMLElement>('#autosight-status')!
 
@@ -475,6 +478,10 @@ export function mountModelControls(
   autosightBtn.addEventListener('click', () => {
     const dist = targetInput.valueAsNumber
     opts.onAutoSight(activeModel, dist)
+  })
+
+  resetBtn.addEventListener('click', () => {
+    opts.onReset?.()
   })
 
   launchBtn.addEventListener('click', () => {

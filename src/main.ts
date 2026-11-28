@@ -2,7 +2,6 @@ import { createField } from './field'
 import { renderTelemetryHud } from './hud'
 import { mountModelControls } from './model-controls'
 import {
-  defaultAdjustments,
   listLauncherModels,
   type AdjustmentValues,
   type LauncherModel,
@@ -44,7 +43,6 @@ const gameModeBtn = document.querySelector<HTMLButtonElement>('#game-mode-btn')!
 const gameTargetPill = document.querySelector<HTMLElement>('#game-target-pill')!
 const nextTargetTopBtn = document.querySelector<HTMLButtonElement>('#next-target-topbar')!
 const gameScorePill = document.querySelector<HTMLElement>('#game-score-pill')!
-const resetGameBtn = document.querySelector<HTMLButtonElement>('#reset-game-btn')!
 const shotBanner = document.querySelector<HTMLElement>('#shot-banner')!
 const shotBannerTitle = document.querySelector<HTMLElement>('#shot-banner-title')!
 const shotBannerDetail = document.querySelector<HTMLElement>('#shot-banner-detail')!
@@ -543,66 +541,12 @@ function showShotBanner(
   updateGameHud(pinDisplayDistM)
 }
 
-let resetConfirmPending = false
-let resetConfirmTimer: ReturnType<typeof setTimeout> | number = 0
-
-function clearResetConfirm() {
-  resetConfirmPending = false
-  clearTimeout(resetConfirmTimer)
-  resetGameBtn.textContent = 'Reset'
-  resetGameBtn.classList.remove('confirm-warn')
-}
-
-function resetGame() {
-  clearResetConfirm()
-  setHelpOpen(false)
-  const model = simControls.getActiveModel()
-  const defs = defaultAdjustments(model)
-  simControls.setAdjustmentValues(defs)
-  simControls.setPinRadiusM(0.5)
-  simControls.setAutoSightStatus('', true)
-  gameScore = 0
-  gameShots = 0
-  lastPlayedShot = undefined
-  pinIndex = 2
-  if (gameMode === 'day1') {
-    simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])
-  } else {
-    const pair = drawRoundPins(model, gameMode, true)
-    roundPins = [
-      { ...pair[0], hit: null },
-      { ...pair[1], hit: null },
-    ]
-    activePinSlot = 0
-    nextRoundPreview = drawRoundPins(model, gameMode)
-    simControls.setTargetDistanceM(roundPins[0].distM)
-  }
-  field?.clearTransientEffects()
-  previewCurrentRig(model, defs)
-  camera.value = 'closeup'
-  field?.view('closeup')
-  syncAimBtnLabel('closeup')
-}
-
-resetGameBtn.addEventListener('click', () => {
-  if (gameScore > 0 && !resetConfirmPending) {
-    resetConfirmPending = true
-    resetGameBtn.textContent = 'Confirm reset?'
-    resetGameBtn.classList.add('confirm-warn')
-    clearTimeout(resetConfirmTimer)
-    resetConfirmTimer = setTimeout(clearResetConfirm, 3500)
-    return
-  }
-  resetGame()
-})
-
 function launchShotWithSpeed(
   model: LauncherModel,
   adj: AdjustmentValues,
   speedScale: number,
   reuseLast = false
 ) {
-  clearResetConfirm()
   setHelpOpen(false)
   shotBanner.hidden = true
   const { pinDistM, pinOffsetY, pinRadiusM, pinLabel, secondaryPinSpec } = getPinConfig(
@@ -685,7 +629,6 @@ const simControls = mountModelControls({
   models,
   initialEnv,
   onModelChange(model, adj) {
-    clearResetConfirm()
     if (gameMode !== 'day1') {
       const [minM, maxM] = getModelReachableRangeM(model)
       const lo = Math.max(0.7, minM + 0.05)
@@ -723,6 +666,12 @@ const simControls = mountModelControls({
     camera.value = nextView
     field?.view(nextView)
     syncAimBtnLabel(nextView)
+  },
+  onReset() {
+    setHelpOpen(false)
+    lastPlayedShot = undefined
+    field?.clearTransientEffects()
+    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
   },
   onAutoSight(model, targetDistanceM) {
     if (!Number.isFinite(targetDistanceM) || targetDistanceM < 0) {
@@ -781,7 +730,6 @@ mountShootoutPanel({
 })
 
 gameModeBtn.addEventListener('click', () => {
-  clearResetConfirm()
   gameMode =
     gameMode === 'day2'
       ? 'day1'
@@ -802,7 +750,6 @@ gameModeBtn.addEventListener('click', () => {
 })
 
 const cycleTarget = () => {
-  clearResetConfirm()
   if (gameMode === 'day1') {
     pinIndex = (pinIndex + 1) % PIN_PRESETS_M.length
     simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])

@@ -910,7 +910,10 @@ describe('Tier 2 — F15 Edges: Course Scorecard, Practice & Replay Boundaries',
       })
       await withTempJsonFile(noRest, 'no-rest.json', async (fp) => {
         await app.uploadFile('#file', fp)
-        await app.waitForFunction(`!document.querySelector('#error').hidden`, 5000)
+        await app.waitForFunction(
+          `!document.querySelector('#error').hidden && (document.querySelector('#error')?.textContent || '').includes('rest')`,
+          5000
+        )
         expect(await app.getText('#error')).toContain('rest')
       })
     })
