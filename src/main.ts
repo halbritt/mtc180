@@ -31,6 +31,10 @@ const engDrawer = document.querySelector<HTMLElement>('#engineering-drawer')!
 const engToggle = document.querySelector<HTMLButtonElement>('#eng-toggle')!
 const engClose = document.querySelector<HTMLButtonElement>('#eng-close')!
 const soundToggle = document.querySelector<HTMLButtonElement>('#sound-toggle')!
+const gameTopbar = document.querySelector<HTMLElement>('.game-topbar')!
+const helpToggle = document.querySelector<HTMLButtonElement>('#help-toggle')!
+const helpPanel = document.querySelector<HTMLElement>('#help-panel')!
+const helpClose = document.querySelector<HTMLButtonElement>('#help-close')!
 const gameModeBtn = document.querySelector<HTMLButtonElement>('#game-mode-btn')!
 const gameTargetPill = document.querySelector<HTMLElement>('#game-target-pill')!
 const nextTargetTopBtn = document.querySelector<HTMLButtonElement>('#next-target-topbar')!
@@ -43,13 +47,43 @@ const slowmoBtn = document.querySelector<HTMLButtonElement>('#slowmo-btn')!
 const nextTargetBtn = document.querySelector<HTMLButtonElement>('#next-target-btn')!
 const loadExampleBtn = document.querySelector<HTMLButtonElement>('#load-example-btn')!
 
+function syncTopOffset() {
+  const bottom = Math.ceil(gameTopbar.getBoundingClientRect().bottom + 8)
+  document.documentElement.style.setProperty('--topbar-bottom', `${Math.max(58, bottom)}px`)
+}
+if (typeof ResizeObserver !== 'undefined') {
+  new ResizeObserver(syncTopOffset).observe(gameTopbar)
+}
+window.addEventListener('resize', syncTopOffset)
+
+function setHelpOpen(open: boolean) {
+  syncTopOffset()
+  helpPanel.hidden = !open
+  helpToggle.setAttribute('aria-expanded', String(open))
+}
+helpToggle.addEventListener('click', () => setHelpOpen(Boolean(helpPanel.hidden)))
+helpClose.addEventListener('click', () => setHelpOpen(false))
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !helpPanel.hidden) setHelpOpen(false)
+})
+
 function setDrawerOpen(open: boolean) {
+  if (open) setHelpOpen(false)
   engDrawer.classList.toggle('is-open', open)
   engDrawer.setAttribute('aria-hidden', String(!open))
   engToggle.setAttribute('aria-expanded', String(open))
 }
 engToggle.addEventListener('click', () => setDrawerOpen(!engDrawer.classList.contains('is-open')))
 engClose.addEventListener('click', () => setDrawerOpen(false))
+
+try {
+  if (window.localStorage.getItem('mtc180_help_seen_v1') !== '1') {
+    setHelpOpen(true)
+    window.localStorage.setItem('mtc180_help_seen_v1', '1')
+  }
+} catch {
+  // Ignore storage restrictions
+}
 
 soundToggle.addEventListener('click', () => {
   const next = !isSoundMuted()
@@ -59,9 +93,15 @@ soundToggle.addEventListener('click', () => {
 })
 
 let field: ReturnType<typeof createField> | undefined
+const syncAimBtnLabel = (viewName: string) => {
+  if (typeof simControls !== 'undefined') {
+    simControls.setAimViewButtonText(viewName === 'behind' ? 'Down the Line' : 'Behind Target')
+  }
+}
 try {
   field = createField(fieldHost, (v) => {
     camera.value = v
+    syncAimBtnLabel(v)
   })
 } catch (error) {
   console.error('Field renderer failed to initialize', error)
@@ -99,11 +139,26 @@ let current: TraceState | undefined
 let shotSeedCounter = 0
 let currentRequest = 0
 
-let gameMode: 'day2' | 'day1' = 'day2'
+let gameMode: 'day2' | 'day1' | 'practice_offset' = 'day2'
 let gameScore = 0
 let gameShots = 0
 const PIN_PRESETS_M = [3.2, 4.0, 4.8, 5.5, 6.2]
 let pinIndex = 2
+interface PinSpec {
+  distM: number
+  offsetY: number
+  hit: boolean | null
+}
+let roundPins: [PinSpec, PinSpec] = [
+  { distM: 4.8, offsetY: 0, hit: null },
+  { distM: 3.2, offsetY: 0, hit: null },
+]
+let activePinSlot: 0 | 1 = 0
+let nextRoundPreview: [Omit<PinSpec, 'hit'>, Omit<PinSpec, 'hit'>] = [
+  { distM: 3.8, offsetY: 0 },
+  { distM: 5.1, offsetY: 0 },
+]
+const rangeCache = new Map<string, [number, number]>()
 let lastPlayedShot:
   | {
       shot: FullSimulationResult
@@ -114,12 +169,128 @@ let lastPlayedShot:
     }
   | undefined
 
+function getTeeOriginX(rawShot: FullSimulationResult, adj: AdjustmentValues): number {
+  const yawRad = ((adj.yawDeg ?? 0) * Math.PI) / 180
+  return rawShot.release.posM[0] * Math.cos(yawRad) + rawShot.release.posM[1] * Math.sin(yawRad)
+}
+
+function getModelReachableRangeM(model: LauncherModel): [number, number] {
+  const envNow = simControls.getEnv()
+  const trapCount = simControls.getTrapCount(model.id)
+  const key = `${model.id}|${trapCount}|${(envNow.energyPerTrapJ ?? 0.71).toFixed(3)}|${envNow.turfEn.toFixed(2)}|${envNow.turfMuR.toFixed(3)}|${envNow.projectile ?? 'golf_ball'}`
+  const cached = rangeCache.get(key)
+  if (cached) return cached
+
+  const defaults: AdjustmentValues = {}
+  for (const d of model.adjustments) defaults[d.id] = d.id === 'yawDeg' ? 0 : d.defaultValue
+  const discreteDefs = model.adjustments.filter((d) => d.kind === 'discrete' && d.options?.length)
+  const contDefs = model.adjustments.filter((d) => d.kind === 'continuous' && d.id !== 'yawDeg')
+
+  const pickOpts = (opts: readonly number[]) =>
+    opts.length <= 2 ? [...opts] : [opts[0], opts[Math.floor(opts.length / 2)], opts[opts.length - 1]]
+  let combos: AdjustmentValues[] = [{ ...defaults }]
+  for (const d of discreteDefs) {
+    const vals = pickOpts(d.options!)
+    combos = combos.flatMap((c) => vals.map((v) => ({ ...c, [d.id]: v })))
+    if (combos.length > 9) combos = combos.filter((_, i) => i % 2 === 0 || i === combos.length - 1)
+  }
+  if (discreteDefs.length === 0 && contDefs.length > 0) {
+    for (const d of contDefs.slice(0, 2)) {
+      const vals = [d.min, d.defaultValue, d.max]
+      combos = combos.flatMap((c) => vals.map((v) => ({ ...c, [d.id]: v })))
+    }
+  }
+  const detEnv = {
+    ...envNow,
+    trapCount: model.topology === 'gravity_trebuchet' ? undefined : trapCount,
+    energyVarianceJ: 0,
+    energyVariancePerTrapJ: 0,
+    turfScatterSigmaRad: 0,
+    deterministic: true,
+    dtS: 0.0005,
+  }
+  let minM = Infinity
+  let maxM = -Infinity
+  for (const adj of combos.slice(0, 12)) {
+    const res = simulateShot(model, adj, detEnv, { x: 4, y: 0 }, 1)
+    if (res.release.leftCradle && res.release.reachable !== false) {
+      const m = measure(res.trace)
+      minM = Math.min(minM, m.total)
+      maxM = Math.max(maxM, m.total)
+    }
+  }
+  const out: [number, number] =
+    Number.isFinite(minM) && Number.isFinite(maxM) ? [minM, maxM] : [1.0, 5.5]
+  rangeCache.set(key, out)
+  return out
+}
+
+function drawRoundPins(
+  model: LauncherModel,
+  mode: 'day2' | 'day1' | 'practice_offset',
+  initialBoot = false
+): [Omit<PinSpec, 'hit'>, Omit<PinSpec, 'hit'>] {
+  const [rawMin, rawMax] = getModelReachableRangeM(model)
+  const lo = Math.round(Math.max(0.7, rawMin + 0.12) * 20) / 20
+  const hi = Math.round(Math.max(lo + 0.4, rawMax - 0.12) * 20) / 20
+  if (initialBoot && model.id === 'v51_cord_horn' && mode === 'day2') {
+    const clampD = (d: number) => Math.round(Math.min(hi, Math.max(lo, d)) * 20) / 20
+    return [
+      { distM: clampD(4.8), offsetY: 0 },
+      { distM: clampD(3.2), offsetY: 0 },
+    ]
+  }
+  const round5 = (x: number) => Math.round(x * 20) / 20
+  let d1 = round5(lo + Math.random() * (hi - lo))
+  let d2 = round5(lo + Math.random() * (hi - lo))
+  const minGap = Math.min(0.8, (hi - lo) * 0.45)
+  for (let i = 0; i < 16 && Math.abs(d1 - d2) < minGap; i++) {
+    d2 = round5(lo + Math.random() * (hi - lo))
+  }
+  if (Math.abs(d1 - d2) < minGap) {
+    d1 = round5(lo + (hi - lo) * 0.25)
+    d2 = round5(lo + (hi - lo) * 0.75)
+  }
+  const mkOff = () =>
+    mode === 'practice_offset'
+      ? round5((Math.random() < 0.5 ? -1 : 1) * (0.25 + Math.random() * 0.5))
+      : 0
+  return [
+    { distM: d1, offsetY: mkOff() },
+    { distM: d2, offsetY: mkOff() },
+  ]
+}
+
 function updateGameHud(targetX: number) {
   gameModeBtn.textContent =
-    gameMode === 'day2' ? 'Day 2 · Accuracy' : 'Day 1 · Distance'
-  gameTargetPill.textContent =
-    gameMode === 'day2' ? `Pin ${targetX.toFixed(2)} m` : 'Goal 5.0+ m'
+    gameMode === 'day2'
+      ? 'Day 2 · Accuracy'
+      : gameMode === 'day1'
+        ? 'Day 1 · Distance'
+        : 'Practice · Offset (non-rubric)'
+  const otherSlot: 0 | 1 = activePinSlot === 0 ? 1 : 0
+  const upcomingDistM =
+    gameMode === 'day1'
+      ? PIN_PRESETS_M[(pinIndex + 1) % PIN_PRESETS_M.length]
+      : activePinSlot === 0
+        ? roundPins[1].distM
+        : nextRoundPreview[0].distM
+  const moveText = `Move pin (${upcomingDistM.toFixed(2)} m)`
+  nextTargetTopBtn.textContent = moveText
+  nextTargetBtn.textContent = moveText
+
+  if (gameMode === 'day1') {
+    gameTargetPill.textContent = 'Goal 5.0+ m'
+  } else if (gameMode === 'day2') {
+    gameTargetPill.textContent = `Pin ${activePinSlot + 1}/2: ${targetX.toFixed(2)} m · Other: ${roundPins[otherSlot].distM.toFixed(2)} m`
+  } else {
+    const oy = roundPins[activePinSlot].offsetY
+    const offStr =
+      Math.abs(oy) < 0.01 ? '0.00 m' : oy > 0 ? `${oy.toFixed(2)} m L` : `${Math.abs(oy).toFixed(2)} m R`
+    gameTargetPill.textContent = `Offset Pin: ${targetX.toFixed(2)} m (${offStr})`
+  }
   gameScorePill.textContent = `Score ${gameScore} · Shots ${gameShots}`
+  syncTopOffset()
 }
 
 const practice = mountPractice((target) => {
@@ -143,22 +314,44 @@ const modelNames: Record<string, string> = Object.fromEntries(
 )
 
 function getPinConfig(pinDistM: number) {
+  const activePin = roundPins[activePinSlot]
+  const otherSlot: 0 | 1 = activePinSlot === 0 ? 1 : 0
+  const otherPin = roundPins[otherSlot]
+  const pinRadiusM = gameMode === 'day1' ? 0.08 : simControls.getPinRadiusM()
+  const pinOffsetY = gameMode === 'practice_offset' ? activePin.offsetY : 0
   return {
-    pinDistM: gameMode === 'day2' ? pinDistM : 5.0,
-    pinRadiusM: gameMode === 'day2' ? 0.5 : 0.08,
+    pinDistM: gameMode === 'day1' ? 5.0 : pinDistM,
+    pinOffsetY,
+    pinRadiusM,
     pinLabel:
-      gameMode === 'day2'
-        ? `Pin · ${pinDistM.toFixed(2)} m`
-        : '5.00 m line',
+      gameMode === 'day1'
+        ? '5.00 m line'
+        : gameMode === 'day2'
+          ? `Pin ${activePinSlot + 1}/2 · ${pinDistM.toFixed(2)} m`
+          : `Pin · ${pinDistM.toFixed(2)} m`,
+    secondaryPinSpec:
+      gameMode === 'day1'
+        ? undefined
+        : {
+            distM: otherPin.distM,
+            offsetY: gameMode === 'practice_offset' ? otherPin.offsetY : 0,
+            radiusM: pinRadiusM,
+            label: `Pin ${otherSlot + 1}/2 · ${otherPin.distM.toFixed(2)} m`,
+          },
   }
 }
 
-function withUnifiedOrigin(rawShot: FullSimulationResult, pinDistM: number) {
-  const rel = rawShot.trace[0] ?? { x: 0, y: 0 }
-  const relTarget: Target = { x: rel.x + pinDistM, y: rel.y }
+function withUnifiedOrigin(
+  rawShot: FullSimulationResult,
+  pinDistM: number,
+  pinOffsetY: number,
+  teeOriginX: number,
+  pinRadiusM: number
+) {
+  const relTarget: Target = { x: teeOriginX + pinDistM, y: pinOffsetY }
   const m = measure(rawShot.trace, relTarget)
   const rubricAccuracyPts =
-    m.radialError !== null && m.radialError <= 0.5 ? 5 : 0
+    m.radialError !== null && m.radialError <= pinRadiusM ? 5 : 0
   const shot: FullSimulationResult = {
     ...rawShot,
     rubricAccuracyPts,
@@ -248,7 +441,9 @@ const initialEnv = createNominalEnv({
 })
 
 function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
-  const { pinDistM, pinRadiusM, pinLabel } = getPinConfig(simControls.getTargetDistanceM())
+  const { pinDistM, pinOffsetY, pinRadiusM, pinLabel, secondaryPinSpec } = getPinConfig(
+    simControls.getTargetDistanceM()
+  )
   const envNow = simControls.getEnv()
   const trapCount = simControls.getTrapCount(model.id)
   updateGameHud(pinDistM)
@@ -265,17 +460,33 @@ function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
         turfScatterSigmaRad: 0,
         deterministic: true,
       },
-      { x: pinDistM, y: 0 },
+      { x: pinDistM, y: pinOffsetY },
       1
     )
-    const { shot, relTarget } = withUnifiedOrigin(rawShot, pinDistM)
+    const teeOriginX = getTeeOriginX(rawShot, adj)
+    const { shot, relTarget } = withUnifiedOrigin(
+      rawShot,
+      pinDistM,
+      pinOffsetY,
+      teeOriginX,
+      pinRadiusM
+    )
     field?.previewRig(model, adj, {
       trapCount,
       releasePosM: shot.release.posM,
+      teeOriginX,
+      previewTrace: shot.trace,
       cockFrame: shot.armFrames[0],
       target: relTarget,
       pinRadiusM,
       pinLabel,
+      secondaryPin: secondaryPinSpec
+        ? {
+            target: { x: teeOriginX + secondaryPinSpec.distM, y: secondaryPinSpec.offsetY },
+            radiusM: secondaryPinSpec.radiusM,
+            label: secondaryPinSpec.label,
+          }
+        : undefined,
       practice: practice.active,
     })
     recordShotUi(shot, model, adj, relTarget, `${model.id} ready`, false)
@@ -289,17 +500,22 @@ function previewCurrentRig(model: LauncherModel, adj: AdjustmentValues) {
 function showShotBanner(
   shot: FullSimulationResult,
   target: Target,
-  pinDisplayDistM: number
+  pinDisplayDistM: number,
+  pinRadiusM: number
 ) {
   const m = measure(shot.trace, target)
   gameShots++
   const radialErr = m.radialError ?? 99
-  if (gameMode === 'day2') {
-    const hit = radialErr <= 0.5
+  if (gameMode === 'day2' || gameMode === 'practice_offset') {
+    const hit = radialErr <= pinRadiusM
+    roundPins[activePinSlot].hit = hit
     if (hit) {
-      gameScore += 5
+      gameScore += gameMode === 'day2' ? 5 : 0
       playHitChime()
-      shotBannerTitle.textContent = `BULLSEYE! +5 pts · ${m.total.toFixed(2)} m`
+      shotBannerTitle.textContent =
+        gameMode === 'day2'
+          ? `BULLSEYE! +5 pts · ${m.total.toFixed(2)} m`
+          : `HIT! ${m.total.toFixed(2)} m`
     } else {
       shotBannerTitle.textContent = `Missed by ${radialErr.toFixed(2)} m · Total ${m.total.toFixed(2)} m`
     }
@@ -320,8 +536,11 @@ function launchShotWithSpeed(
   speedScale: number,
   reuseLast = false
 ) {
+  setHelpOpen(false)
   shotBanner.hidden = true
-  const { pinDistM, pinRadiusM, pinLabel } = getPinConfig(simControls.getTargetDistanceM())
+  const { pinDistM, pinOffsetY, pinRadiusM, pinLabel, secondaryPinSpec } = getPinConfig(
+    simControls.getTargetDistanceM()
+  )
   const trapCount = simControls.getTrapCount(model.id)
   const envNow = {
     ...simControls.getEnv(),
@@ -330,12 +549,33 @@ function launchShotWithSpeed(
   try {
     let shot: FullSimulationResult
     let relTarget: Target
+    let teeOriginX: number
     if (reuseLast && lastPlayedShot) {
-      ({ shot, relTarget } = withUnifiedOrigin(lastPlayedShot.shot, pinDistM))
+      teeOriginX = getTeeOriginX(lastPlayedShot.shot, lastPlayedShot.adj)
+      ;({ shot, relTarget } = withUnifiedOrigin(
+        lastPlayedShot.shot,
+        pinDistM,
+        pinOffsetY,
+        teeOriginX,
+        pinRadiusM
+      ))
     } else {
       shotSeedCounter++
-      const rawShot = simulateShot(model, adj, envNow, { x: pinDistM, y: 0 }, 1000 + shotSeedCounter)
-      ;({ shot, relTarget } = withUnifiedOrigin(rawShot, pinDistM))
+      const rawShot = simulateShot(
+        model,
+        adj,
+        envNow,
+        { x: pinDistM, y: pinOffsetY },
+        1000 + shotSeedCounter
+      )
+      teeOriginX = getTeeOriginX(rawShot, adj)
+      ;({ shot, relTarget } = withUnifiedOrigin(
+        rawShot,
+        pinDistM,
+        pinOffsetY,
+        teeOriginX,
+        pinRadiusM
+      ))
       lastPlayedShot = { shot, model, adj, trapCount, target: relTarget }
     }
     const trialName = `${model.id} #${shotSeedCounter}`
@@ -345,18 +585,26 @@ function launchShotWithSpeed(
       model,
       adjustments: adj,
       trapCount,
+      teeOriginX,
       target: relTarget,
       pinRadiusM,
       pinLabel,
+      secondaryPin: secondaryPinSpec
+        ? {
+            target: { x: teeOriginX + secondaryPinSpec.distM, y: secondaryPinSpec.offsetY },
+            radiusM: secondaryPinSpec.radiusM,
+            label: secondaryPinSpec.label,
+          }
+        : undefined,
       practice: practice.active,
       speedScale,
       onComplete: () => {
         if (launchReq === currentRequest && !reuseLast) {
-          showShotBanner(shot, relTarget, pinDistM)
+          showShotBanner(shot, relTarget, pinDistM, pinRadiusM)
         }
       },
     })
-    if (!field && !reuseLast) showShotBanner(shot, relTarget, pinDistM)
+    if (!field && !reuseLast) showShotBanner(shot, relTarget, pinDistM, pinRadiusM)
   } catch (err) {
     errorBox.textContent =
       'Launch failed. ' + (err instanceof Error ? err.message : String(err))
@@ -370,6 +618,22 @@ const simControls = mountModelControls({
   models,
   initialEnv,
   onModelChange(model, adj) {
+    if (gameMode !== 'day1') {
+      const [minM, maxM] = getModelReachableRangeM(model)
+      const lo = Math.max(0.7, minM + 0.05)
+      const hi = Math.max(lo + 0.3, maxM - 0.05)
+      const outOfRange = roundPins.some((p) => p.distM < lo || p.distM > hi)
+      if (outOfRange) {
+        const pair = drawRoundPins(model, gameMode)
+        roundPins = [
+          { ...pair[0], hit: null },
+          { ...pair[1], hit: null },
+        ]
+        activePinSlot = 0
+        nextRoundPreview = drawRoundPins(model, gameMode)
+        simControls.setTargetDistanceM(roundPins[0].distM)
+      }
+    }
     previewCurrentRig(model, adj)
   },
   onAdjustmentPreview(model, adj) {
@@ -377,6 +641,20 @@ const simControls = mountModelControls({
   },
   onEnvChange() {
     previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+  },
+  onTargetDistanceChange(distM) {
+    roundPins[activePinSlot].distM = distM
+    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+  },
+  onPinRadiusChange() {
+    previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
+  },
+  onAimViewToggle() {
+    setHelpOpen(false)
+    const nextView = field?.getActiveView() === 'behind' ? 'downrange' : 'behind'
+    camera.value = nextView
+    field?.view(nextView)
+    syncAimBtnLabel(nextView)
   },
   onAutoSight(model, targetDistanceM) {
     if (!Number.isFinite(targetDistanceM) || targetDistanceM < 0) {
@@ -410,6 +688,14 @@ const simControls = mountModelControls({
   },
 })
 
+const initPair = drawRoundPins(simControls.getActiveModel(), gameMode, true)
+roundPins = [
+  { ...initPair[0], hit: null },
+  { ...initPair[1], hit: null },
+]
+activePinSlot = 0
+nextRoundPreview = drawRoundPins(simControls.getActiveModel(), gameMode)
+simControls.setTargetDistanceM(roundPins[0].distM)
 previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
 
 mountShootoutPanel({
@@ -427,13 +713,41 @@ mountShootoutPanel({
 })
 
 gameModeBtn.addEventListener('click', () => {
-  gameMode = gameMode === 'day2' ? 'day1' : 'day2'
+  gameMode =
+    gameMode === 'day2'
+      ? 'day1'
+      : gameMode === 'day1'
+        ? 'practice_offset'
+        : 'day2'
+  if (gameMode !== 'day1') {
+    const pair = drawRoundPins(simControls.getActiveModel(), gameMode)
+    roundPins = [
+      { ...pair[0], hit: null },
+      { ...pair[1], hit: null },
+    ]
+    activePinSlot = 0
+    nextRoundPreview = drawRoundPins(simControls.getActiveModel(), gameMode)
+    simControls.setTargetDistanceM(roundPins[0].distM)
+  }
   previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
 })
 
 const cycleTarget = () => {
-  pinIndex = (pinIndex + 1) % PIN_PRESETS_M.length
-  simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])
+  if (gameMode === 'day1') {
+    pinIndex = (pinIndex + 1) % PIN_PRESETS_M.length
+    simControls.setTargetDistanceM(PIN_PRESETS_M[pinIndex])
+  } else if (activePinSlot === 0) {
+    activePinSlot = 1
+    simControls.setTargetDistanceM(roundPins[1].distM)
+  } else {
+    roundPins = [
+      { ...nextRoundPreview[0], hit: null },
+      { ...nextRoundPreview[1], hit: null },
+    ]
+    activePinSlot = 0
+    nextRoundPreview = drawRoundPins(simControls.getActiveModel(), gameMode)
+    simControls.setTargetDistanceM(roundPins[0].distM)
+  }
   previewCurrentRig(simControls.getActiveModel(), simControls.getAdjustments())
 }
 nextTargetTopBtn.addEventListener('click', cycleTarget)
@@ -485,9 +799,11 @@ function display(input: unknown, name: string, example: boolean) {
 }
 
 camera.addEventListener('change', () => {
+  setHelpOpen(false)
   field?.view(
     camera.value as Parameters<ReturnType<typeof createField>['view']>[0]
   )
+  syncAimBtnLabel(camera.value)
 })
 
 mountScorecard()
@@ -497,6 +813,7 @@ async function load(
   name: string,
   example = false
 ) {
+  setHelpOpen(false)
   const request = ++currentRequest
   try {
     const content = await read()

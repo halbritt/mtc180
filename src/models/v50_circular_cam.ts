@@ -116,7 +116,7 @@ export const V50_CIRCULAR_CAM: LauncherModel = {
       kind: 'continuous',
       min: -15,
       max: 15,
-      step: 0.5,
+      step: 0.1,
       defaultValue: 0,
     },
   ],

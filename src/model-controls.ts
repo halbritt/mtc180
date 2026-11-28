@@ -6,6 +6,7 @@ import {
   type LauncherModel,
 } from './models'
 import type { EnvConfig } from './physics/launch_solver'
+import { unlockAudio } from './sound'
 
 export interface ModelControlsOptions {
   host: HTMLElement
@@ -17,6 +18,9 @@ export interface ModelControlsOptions {
   onEnvChange: (env: EnvConfig) => void
   onAutoSight: (model: LauncherModel, targetDistanceM: number) => void
   onLaunch: (model: LauncherModel, adj: AdjustmentValues) => void
+  onTargetDistanceChange?: (distM: number) => void
+  onPinRadiusChange?: (radiusM: number) => void
+  onAimViewToggle?: () => void
 }
 
 export interface ModelControlsHandle {
@@ -28,6 +32,9 @@ export interface ModelControlsHandle {
   getEnv: () => EnvConfig
   getTargetDistanceM: () => number
   setTargetDistanceM: (distM: number) => void
+  getPinRadiusM: () => number
+  setPinRadiusM: (radiusM: number) => void
+  setAimViewButtonText: (label: string) => void
   setAdjustmentValues: (adj: AdjustmentValues) => void
   setAutoSightStatus: (message: string, reachable: boolean) => void
 }
@@ -35,22 +42,24 @@ export interface ModelControlsHandle {
 function plainDofLabel(def: AdjustmentDef): string {
   switch (def.id) {
     case 'notch':
-    case 'cockAngleDeg':
-      return 'Power'
+      return 'Ratchet Sear Notch'
     case 'launchDeg':
+      return def.kind === 'discrete' ? 'Stop Angle' : 'Launch Elevation'
     case 'stopAngleDeg':
     case 'stopDeg':
-      return 'Launch angle'
+      return 'Stop Angle'
     case 'yawDeg':
       return 'Aim left / right'
     case 'peg':
-      return 'Power step'
+      return 'Backstop Peg'
     case 'flip':
-      return 'Fine tune'
+      return 'Backstop Side'
     case 'rolling':
-      return 'Ball roll'
+      return 'Rail Mode'
+    case 'cockAngleDeg':
+      return 'Cocking Angle'
     case 'rampAngleDeg':
-      return 'Ramp tilt'
+      return 'Ramp Tilt'
     case 'counterweightKg':
       return 'Weight'
     case 'dropHeightM':
@@ -68,27 +77,34 @@ function plainOptionLabel(
   def: AdjustmentDef,
   opt: number,
   idx: number,
-  totalOpts: number
+  totalOpts: number,
+  modelId: string
 ): string {
   if (def.id === 'notch') {
-    if (idx === 0) return `Step ${opt} (soft)`
-    if (idx === totalOpts - 1) return `Step ${opt} (max)`
-    return `Step ${opt}`
+    if (modelId === 'v51_cord_horn' && totalOpts === 6) {
+      return [
+        'Notch 1 (short)',
+        'Notch 2',
+        'Notch 3',
+        'Notch 4 (<3")',
+        'Notch 5 (<3")',
+        'Notch 6 (max, <3")',
+      ][idx]!
+    }
+    if (idx === totalOpts - 1) return `Notch ${opt} (max)`
+    return `Notch ${opt}`
   }
-  if (def.id === 'launchDeg') {
-    if (totalOpts === 3) return ['Low', 'Medium', 'High'][idx] ?? `Step ${idx + 1}`
-    return `Level ${idx + 1}`
-  }
-  if (def.id === 'peg') return `Step ${opt}`
-  if (def.id === 'flip') return idx === 0 ? 'Low' : 'High'
-  if (def.id === 'rolling') return opt === 0 ? 'Slide' : 'Roll'
+  if (def.id === 'launchDeg') return `${opt}°`
+  if (def.id === 'peg') return `Hole ${opt}`
+  if (def.id === 'flip') return idx === 0 ? 'Side A' : 'Side B'
+  if (def.id === 'rolling') return opt === 0 ? 'Sliding' : 'Rolling'
   return def.optionLabels?.[idx] ?? `${opt}${def.unit ? ' ' + def.unit : ''}`
 }
 
 function formatSliderReadout(def: AdjustmentDef, val: number): string {
   if (def.id === 'yawDeg') {
-    if (Math.abs(val) < 1e-6) return 'Center'
-    return val < 0 ? `${Math.abs(val)}° L` : `${val}° R`
+    if (Math.abs(val) < 0.05) return '0.0°'
+    return val > 0 ? `${val.toFixed(1)}° L` : `${Math.abs(val).toFixed(1)}° R`
   }
   return `${val}${def.unit ? ' ' + def.unit : ''}`
 }
@@ -130,6 +146,10 @@ export function mountModelControls(
         <label class="inline-field compact-field">
           <span>Pin (m)</span>
           <input id="autosight-target" name="targetDistanceM" data-testid="autosight-target" type="number" min="0" step="0.05" value="4.80" />
+        </label>
+        <label class="inline-field compact-field" title="Handout announces competition target size on the day; radius shown is a guess">
+          <span>Radius (guess)</span>
+          <input id="pin-radius-input" name="pinRadiusM" data-testid="pin-radius-input" type="number" min="0.05" max="2.00" step="0.05" value="0.50" />
         </label>
         <button type="button" id="autosight-btn" data-testid="autosight-btn" data-action="autosight">Aim Assist</button>
         <button type="button" id="launch-btn" class="primary-btn launch-cta" data-testid="launch" data-action="launch">Launch!</button>
@@ -179,6 +199,7 @@ export function mountModelControls(
   const modelDesc = host.querySelector<HTMLElement>('#model-desc')!
   const controlsBox = host.querySelector<HTMLElement>('#model-controls')!
   const targetInput = host.querySelector<HTMLInputElement>('#autosight-target')!
+  const pinRadiusInput = host.querySelector<HTMLInputElement>('#pin-radius-input')!
   const autosightBtn = host.querySelector<HTMLButtonElement>('#autosight-btn')!
   const launchBtn = host.querySelector<HTMLButtonElement>('#launch-btn')!
   const statusBox = host.querySelector<HTMLElement>('#autosight-status')!
@@ -193,6 +214,16 @@ export function mountModelControls(
     { el: HTMLInputElement | HTMLSelectElement; readout?: HTMLElement; def: AdjustmentDef }
   >()
   const exactSettingsEl = envHost.querySelector<HTMLElement>('#eng-exact-settings')!
+  let aimViewBtn: HTMLButtonElement | undefined
+  let aimViewLabel = 'Behind Target'
+  const repeatTimers = {
+    delay: 0 as ReturnType<typeof setTimeout> | number,
+    repeat: 0 as ReturnType<typeof setInterval> | number,
+  }
+  const clearNudgeTimers = () => {
+    clearTimeout(repeatTimers.delay)
+    clearInterval(repeatTimers.repeat)
+  }
 
   function refreshExactSettings() {
     const adj = adjByModel[activeModel.id]
@@ -209,24 +240,42 @@ export function mountModelControls(
   }
 
   function renderModelDofs() {
+    clearNudgeTimers()
     controlRefs.clear()
+    aimViewBtn = undefined
     modelDesc.textContent = `${activeModel.description} (${activeModel.rubricCompliance.notes})`
     const adj = adjByModel[activeModel.id]
     const nodes: HTMLElement[] = []
 
     for (const def of activeModel.adjustments) {
-      const wrap = document.createElement('label')
+      const wrap = document.createElement('div')
       wrap.className = 'dof-row'
+      const headRow = document.createElement('div')
+      headRow.className = 'dof-head-row'
       const title = document.createElement('span')
       title.className = 'dof-label'
       title.textContent = plainDofLabel(def)
+      headRow.append(title)
+
+      if (def.id === 'yawDeg') {
+        const aimBtn = document.createElement('button')
+        aimBtn.type = 'button'
+        aimBtn.id = 'aim-view-btn'
+        aimBtn.className = 'aim-cam-btn'
+        aimBtn.dataset.testid = 'aim-view-btn'
+        aimBtn.title = 'Switch between Behind target and Down the line aiming views'
+        aimBtn.textContent = aimViewLabel
+        aimBtn.addEventListener('click', () => opts.onAimViewToggle?.())
+        aimViewBtn = aimBtn
+        headRow.append(aimBtn)
+      }
 
       if (def.kind === 'discrete' && def.options && def.options.length > 0) {
         const sel = document.createElement('select')
         sel.name = def.id
         sel.dataset.adjId = def.id
         def.options.forEach((opt, i) => {
-          const text = plainOptionLabel(def, opt, i, def.options!.length)
+          const text = plainOptionLabel(def, opt, i, def.options!.length, activeModel.id)
           sel.append(new Option(text, String(opt)))
         })
         sel.value = String(adj[def.id] ?? def.defaultValue)
@@ -235,7 +284,7 @@ export function mountModelControls(
           refreshExactSettings()
           opts.onAdjustmentPreview(activeModel, { ...adjByModel[activeModel.id] })
         })
-        wrap.append(title, sel)
+        wrap.append(headRow, sel)
         controlRefs.set(def.id, { el: sel, def })
       } else {
         const sliderWrap = document.createElement('div')
@@ -253,17 +302,59 @@ export function mountModelControls(
         readout.className = 'dof-readout'
         readout.textContent = formatSliderReadout(def, val)
 
-        const handleSlider = () => {
-          const num = Number(range.value)
-          adjByModel[activeModel.id][def.id] = num
-          readout.textContent = formatSliderReadout(def, num)
+        const applySliderNum = (raw: number) => {
+          const clamped = Math.min(def.max, Math.max(def.min, raw))
+          const snapped = Math.round(clamped / def.step) * def.step
+          const clean = Math.abs(snapped) < def.step * 0.1 ? 0 : Number(snapped.toFixed(4))
+          range.value = String(clean)
+          adjByModel[activeModel.id][def.id] = clean
+          readout.textContent = formatSliderReadout(def, clean)
           refreshExactSettings()
           opts.onAdjustmentPreview(activeModel, { ...adjByModel[activeModel.id] })
         }
+
+        const handleSlider = () => applySliderNum(Number(range.value))
         range.addEventListener('input', handleSlider)
         range.addEventListener('change', handleSlider)
-        sliderWrap.append(range, readout)
-        wrap.append(title, sliderWrap)
+
+        if (def.id === 'yawDeg') {
+          const makeNudgeBtn = (dir: 1 | -1) => {
+            const btn = document.createElement('button')
+            btn.type = 'button'
+            btn.className = 'yaw-nudge-btn'
+            btn.dataset.testid = dir > 0 ? 'yaw-nudge-left' : 'yaw-nudge-right'
+            btn.setAttribute('aria-label', dir > 0 ? 'Aim 0.1 deg left' : 'Aim 0.1 deg right')
+            btn.title = dir > 0 ? 'Aim 0.1° left (hold to repeat)' : 'Aim 0.1° right (hold to repeat)'
+            btn.textContent = dir > 0 ? '◀' : '▶'
+            let pointerHandled = false
+            const stepOnce = () => applySliderNum((adjByModel[activeModel.id][def.id] ?? 0) + dir * def.step)
+            btn.addEventListener('pointerdown', (e) => {
+              if (e.button !== 0 && e.pointerType === 'mouse') return
+              pointerHandled = true
+              clearNudgeTimers()
+              stepOnce()
+              repeatTimers.delay = setTimeout(() => {
+                stepOnce()
+                repeatTimers.repeat = setInterval(stepOnce, 75)
+              }, 260)
+            })
+            for (const ev of ['pointerup', 'pointercancel', 'pointerleave', 'blur'] as const) {
+              btn.addEventListener(ev, clearNudgeTimers)
+            }
+            btn.addEventListener('click', () => {
+              if (pointerHandled) {
+                pointerHandled = false
+                return
+              }
+              stepOnce()
+            })
+            return btn
+          }
+          sliderWrap.append(makeNudgeBtn(1), range, makeNudgeBtn(-1), readout)
+        } else {
+          sliderWrap.append(range, readout)
+        }
+        wrap.append(headRow, sliderWrap)
         controlRefs.set(def.id, { el: range, readout, def })
       }
       nodes.push(wrap)
@@ -370,12 +461,24 @@ export function mountModelControls(
     el.addEventListener('change', syncEnv)
   }
 
+  targetInput.addEventListener('change', () => {
+    const d = targetInput.valueAsNumber
+    if (Number.isFinite(d) && d >= 0) opts.onTargetDistanceChange?.(d)
+  })
+
+  pinRadiusInput.addEventListener('change', () => {
+    const r = Math.min(2.0, Math.max(0.05, pinRadiusInput.valueAsNumber || 0.5))
+    pinRadiusInput.value = r.toFixed(2)
+    opts.onPinRadiusChange?.(r)
+  })
+
   autosightBtn.addEventListener('click', () => {
     const dist = targetInput.valueAsNumber
     opts.onAutoSight(activeModel, dist)
   })
 
   launchBtn.addEventListener('click', () => {
+    unlockAudio()
     opts.onLaunch(activeModel, { ...adjByModel[activeModel.id] })
   })
 
@@ -397,6 +500,19 @@ export function mountModelControls(
       Number.isFinite(targetInput.valueAsNumber) ? targetInput.valueAsNumber : 4.8,
     setTargetDistanceM: (distM: number) => {
       if (Number.isFinite(distM)) targetInput.value = distM.toFixed(2)
+    },
+    getPinRadiusM: () =>
+      Number.isFinite(pinRadiusInput.valueAsNumber) && pinRadiusInput.valueAsNumber >= 0.05
+        ? Math.min(2.0, pinRadiusInput.valueAsNumber)
+        : 0.5,
+    setPinRadiusM: (radiusM: number) => {
+      if (Number.isFinite(radiusM) && radiusM >= 0.05) {
+        pinRadiusInput.value = Math.min(2.0, radiusM).toFixed(2)
+      }
+    },
+    setAimViewButtonText: (label: string) => {
+      aimViewLabel = label
+      if (aimViewBtn) aimViewBtn.textContent = label
     },
     setAdjustmentValues,
     setAutoSightStatus,

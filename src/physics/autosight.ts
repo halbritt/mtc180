@@ -241,7 +241,7 @@ export function autoSight(
     const starts = allEvaluated.slice(0, Math.min(2, allEvaluated.length))
     for (const start of starts) {
       let cur = start
-      for (const mult of [8, 4, 2, 1]) {
+      for (const mult of [16, 8, 4, 2, 1]) {
         if (cur.loss <= 0.01) break
         let improved = true
         let guard = 0
@@ -281,7 +281,7 @@ export function autoSight(
       const zeroYawEval = evaluate(best.adj, true)
       if (zeroYawEval.loss < yawBest.loss) yawBest = zeroYawEval
 
-      for (const mult of [8, 4, 2, 1]) {
+      for (const mult of [16, 8, 4, 2, 1]) {
         let improved = true
         let guard = 0
         while (improved && guard < 16) {

@@ -20,6 +20,7 @@ import {
   PlaneGeometry,
   Points,
   PointsMaterial,
+  Raycaster,
   RingGeometry,
   Scene,
   SphereGeometry,
@@ -55,6 +56,7 @@ export interface ArmFrame {
 
 export type View =
   | 'closeup'
+  | 'behind'
   | 'follow'
   | 'pin'
   | 'orbit'
@@ -123,11 +125,22 @@ function createTurfTexture(): CanvasTexture | undefined {
   return tex
 }
 
-function ribbon(group: Group, points: Vector3[], color: number, width: number) {
+function ribbon(
+  group: Group,
+  points: Vector3[],
+  color: number,
+  width: number,
+  opacity = 1
+) {
   if (points.length < 2) return
   const geometry = new LineGeometry()
   geometry.setPositions(points.flatMap((p) => p.toArray()))
-  const material = new LineMaterial({ color, depthTest: false })
+  const material = new LineMaterial({
+    color,
+    depthTest: false,
+    transparent: opacity < 1,
+    opacity,
+  })
   material.linewidth = width
   const line = new Line2(geometry, material)
   line.renderOrder = 2
@@ -251,36 +264,62 @@ function drawRestRing(group: Group, pos: Vector3) {
   group.add(outer, inner)
 }
 
-function drawTargetPin(group: Group, center: Vector3, radiusM = 0.5) {
+function drawTargetPin(
+  group: Group,
+  center: Vector3,
+  radiusM = 0.5,
+  secondary = false
+) {
   const outer = new Mesh(
     new RingGeometry(Math.max(0.03, radiusM - 0.045), radiusM, 48),
-    new MeshBasicMaterial({ color: 0xff5a5f, transparent: true, opacity: 0.72, depthWrite: false })
+    new MeshBasicMaterial({
+      color: secondary ? 0xffd166 : 0xff5a5f,
+      transparent: true,
+      opacity: secondary ? 0.35 : 0.72,
+      depthWrite: false,
+    })
   )
   outer.rotation.x = -Math.PI / 2
   outer.position.set(center.x, 0.003, center.z)
   const inner = new Mesh(
     new RingGeometry(0.04, Math.max(0.08, radiusM * 0.45), 36),
-    new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false })
+    new MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: secondary ? 0.25 : 0.55,
+      depthWrite: false,
+    })
   )
   inner.rotation.x = -Math.PI / 2
   inner.position.set(center.x, 0.0035, center.z)
   const bull = new Mesh(
     new CircleGeometry(0.055, 24),
-    new MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.9, depthWrite: false })
+    new MeshBasicMaterial({
+      color: 0xffd166,
+      transparent: true,
+      opacity: secondary ? 0.45 : 0.9,
+      depthWrite: false,
+    })
   )
   bull.rotation.x = -Math.PI / 2
   bull.position.set(center.x, 0.004, center.z)
+  const poleH = secondary ? 0.32 : 0.52
   const pinPole = new Mesh(
-    new CylinderGeometry(0.007, 0.007, 0.52, 10),
+    new CylinderGeometry(0.006, 0.006, poleH, 10),
     new MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 })
   )
   pinPole.castShadow = true
-  pinPole.position.set(center.x, 0.26, center.z)
+  pinPole.position.set(center.x, poleH / 2, center.z)
   const pennant = new Mesh(
-    new PlaneGeometry(0.16, 0.095),
-    new MeshBasicMaterial({ color: 0xff5a5f, side: DoubleSide })
+    new PlaneGeometry(secondary ? 0.12 : 0.16, secondary ? 0.07 : 0.095),
+    new MeshBasicMaterial({
+      color: secondary ? 0xffd166 : 0xff5a5f,
+      transparent: secondary,
+      opacity: secondary ? 0.78 : 1,
+      side: DoubleSide,
+    })
   )
-  pennant.position.set(center.x + 0.08, 0.47, center.z)
+  pennant.position.set(center.x + (secondary ? 0.06 : 0.08), poleH - 0.05, center.z)
   group.add(outer, inner, bull, pinPole, pennant)
 }
 
@@ -354,7 +393,7 @@ function drawFootprint(group: Group, practice: PracticeTarget, bounds: Box3) {
   ribbon(group, [...outline, outline[0]], 0x7ce8ff, 2.5)
 }
 
-function buildStaticWorld(scene: Scene): void {
+function buildStaticWorld(scene: Scene): Group {
   scene.background = new Color(0x8bc7f0)
   scene.fog = new Fog(0xc8e7f8, 16, 62)
 
@@ -409,17 +448,27 @@ function buildStaticWorld(scene: Scene): void {
   boxPad.receiveShadow = true
   scene.add(boxPad)
 
-  // Distant low hills & trees for depth
+  // Distant low hills & trees kept exclusively on far -Z backdrop & far downrange so no camera preset is blocked
+  const sceneryGroup = new Group()
   const treeMat = new MeshStandardMaterial({ color: 0x1d472b, roughness: 0.95 })
   for (let i = 0; i < 18; i++) {
-    const x = -6 + i * 2.4
-    for (const zSide of [-8.5, 8.5]) {
-      const h = 1.2 + ((i * 37) % 10) * 0.14
-      const crown = new Mesh(new SphereGeometry(h * 0.55, 8, 6), treeMat)
-      crown.position.set(x, h * 0.65, zSide + (i % 2) * 0.9 * Math.sign(zSide))
-      scene.add(crown)
-    }
+    const x = -10 + i * 2.8
+    const h = 1.4 + ((i * 37) % 10) * 0.16
+    const crown = new Mesh(new SphereGeometry(h * 0.55, 8, 6), treeMat)
+    crown.userData.isTree = true
+    crown.position.set(x, h * 0.65, -17.5 - (i % 3) * 1.4)
+    sceneryGroup.add(crown)
   }
+  for (let j = 0; j < 7; j++) {
+    const z = -12 + j * 4.0
+    const h = 1.5 + ((j * 29) % 8) * 0.14
+    const crown = new Mesh(new SphereGeometry(h * 0.55, 8, 6), treeMat)
+    crown.userData.isTree = true
+    crown.position.set(37 + (j % 2) * 1.6, h * 0.65, z)
+    sceneryGroup.add(crown)
+  }
+  scene.add(sceneryGroup)
+  return sceneryGroup
 }
 
 function updateSimStateGlobal(state: {
@@ -460,7 +509,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   host.append(renderer.domElement, ball, overlay.domElement)
 
   const scene = new Scene()
-  buildStaticWorld(scene)
+  const sceneryGroup = buildStaticWorld(scene)
 
   const camera = new PerspectiveCamera(42, 1, 0.015, 160)
   const controls = new OrbitControls(camera, renderer.domElement)
@@ -470,6 +519,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   controls.maxDistance = 50
 
   const content = new Group()
+  const aimGuideGroup = new Group()
   const groundAndTarget = new Group()
   const launcherGroup = new Group()
   const cepGroup = new Group()
@@ -484,7 +534,16 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   ballShadow.rotation.x = -Math.PI / 2
   ballShadow.position.y = 0.0025
   ballShadow.visible = false
-  scene.add(content, groundAndTarget, launcherGroup, cepGroup, puffGroup, ballMesh, ballShadow)
+  scene.add(
+    content,
+    aimGuideGroup,
+    groundAndTarget,
+    launcherGroup,
+    cepGroup,
+    puffGroup,
+    ballMesh,
+    ballShadow
+  )
 
   const traceBounds = new Box3()
   const cepBounds = new Box3()
@@ -494,8 +553,9 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   let latestModelNames: Record<string, string> = {}
   let currentPractice: PracticeTarget | undefined
   let traceTarget: Vector3 | undefined
+  let secondaryPinState: { pos: Vector3; radiusM: number; label: string } | undefined
   let targetLabel: ReturnType<typeof label> | undefined
-  let targetLabelIndex = 0
+  let secondaryTargetLabel: ReturnType<typeof label> | undefined
   let origin: Target | undefined
   const ballPosition = new Vector3()
   const projected = new Vector3()
@@ -507,9 +567,12 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   let gamePinRadiusM: number | undefined
   let gamePinLabel: string | undefined
   let autoCamera = true
+  let initializedCamera = false
+  let userMovedCamera = false
   let activeView: View = 'closeup'
   let pending = 0
   let launcherRig: LauncherRig | undefined
+  let aimLandingReticlePos: [number, number, number] | undefined
   let activeArmFrames: readonly ArmFrame[] = []
   let activeTrace: readonly Sample[] = []
   let activeBounces: readonly { t: number; x: number; y: number; z: number }[] = []
@@ -519,6 +582,37 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   let lastPoseState: [number, number, number] = [0, 0, 0]
 
   const activePuffs: Array<{ mesh: Mesh; age: number }> = []
+  const occlusionRay = new Raycaster()
+
+  function syncDebugView() {
+    if (typeof window === 'undefined') return
+    const win = window as unknown as {
+      __simCamera?: unknown
+      __checkTreeOcclusion?: () => { treeHits: number; launcherPos: number[]; targetPos: number[] }
+    }
+    win.__simCamera = {
+      view: activeView,
+      pos: camera.position.toArray(),
+      target: controls.target.toArray(),
+      yawRad: launcherRig?.group.rotation.y ?? 0,
+      aimReticle: aimLandingReticlePos ?? null,
+    }
+    win.__checkTreeOcclusion = () => {
+      const checkSeg = (dest: Vector3) => {
+        const dir = dest.clone().sub(camera.position)
+        const dist = dir.length()
+        if (dist < 1e-4) return 0
+        occlusionRay.set(camera.position, dir.normalize())
+        occlusionRay.near = 0.01
+        occlusionRay.far = dist - 0.05
+        return occlusionRay.intersectObjects(sceneryGroup.children, true).filter((h) => h.object.visible).length
+      }
+      const lx = launcherRig ? launcherRig.group.position.x : 0
+      const pinDest = traceTarget ? new Vector3(traceTarget.x, 0.2, traceTarget.z) : new Vector3(4.8, 0.2, 0)
+      const hits = checkSeg(new Vector3(lx, 0.1, 0)) + checkSeg(pinDest)
+      return { treeHits: hits, launcherPos: [lx, 0.1, 0], targetPos: pinDest.toArray() }
+    }
+  }
 
   function projectCursor() {
     if (!origin || !ballMesh.visible) {
@@ -539,14 +633,22 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
 
   function render() {
     pending = 0
+    for (const child of sceneryGroup.children) {
+      child.visible = child.position.distanceToSquared(camera.position) > 25
+    }
     renderer.render(scene, camera)
     syncOverlay()
     projectCursor()
+    syncDebugView()
   }
 
   function invalidate() {
     if (!pending) pending = requestAnimationFrame(render)
   }
+  controls.addEventListener('start', () => {
+    autoCamera = false
+    userMovedCamera = true
+  })
   controls.addEventListener('change', invalidate)
 
   function spawnPuff(pos: Vector3) {
@@ -605,7 +707,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     overlay.setSize(width, height)
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    if (activeView === 'closeup' && simPhase === 'aiming') {
+    if (activeView === 'closeup' && simPhase === 'aiming' && !userMovedCamera) {
       frameCloseupCamera()
     }
     invalidate()
@@ -647,10 +749,27 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   }
 
   function view(mode: View) {
+    userMovedCamera = false
     autoCamera = mode === 'closeup' || mode === 'follow' || mode === 'pin'
     setActiveView(mode)
+    const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
     if (mode === 'closeup') {
       frameCloseupCamera()
+      invalidate()
+      return
+    }
+    if (mode === 'behind') {
+      const pinVec = traceTarget ? traceTarget.clone() : new Vector3(4.8, 0, 0)
+      const lenXZ = Math.hypot(pinVec.x, pinVec.z)
+      const ux = lenXZ > 1e-4 ? pinVec.x / lenXZ : 1
+      const uz = lenXZ > 1e-4 ? pinVec.z / lenXZ : 0
+      const backDist = aspect < 0.8 ? 2.55 : 2.0
+      const camY = aspect < 0.8 ? 0.94 : 0.78
+      camera.position.set(pinVec.x + ux * backDist, camY, pinVec.z + uz * backDist)
+      controls.target.set(pinVec.x * 0.52, 0.04, pinVec.z * 0.52)
+      camera.zoom = 1
+      camera.updateProjectionMatrix()
+      controls.update()
       invalidate()
       return
     }
@@ -672,33 +791,51 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
       invalidate()
       return
     }
-    const aspect = Math.max(0.4, viewportWidth / Math.max(1, viewportHeight))
-    const center = bounds.getCenter(new Vector3())
-    const extent = bounds.getSize(new Vector3())
+    if (mode === 'downrange') {
+      camera.position.set(aspect < 0.8 ? -1.85 : -1.55, aspect < 0.8 ? 0.82 : 0.68, 0)
+      controls.target.set(Math.max(1.4, (traceTarget?.x ?? 4.8) * 0.35), 0.04, 0)
+      camera.zoom = 1
+      camera.updateProjectionMatrix()
+      controls.update()
+      invalidate()
+      return
+    }
+    const useBounds = bounds.clone()
+    if (mode === 'side') {
+      useBounds.expandByPoint(new Vector3(-0.45, 0, 0))
+      useBounds.expandByPoint(
+        new Vector3(Math.max((traceTarget?.x ?? 4.8) + 0.6, useBounds.max.x), 1.25, 0)
+      )
+    }
+    const center = useBounds.getCenter(new Vector3())
+    const extent = useBounds.getSize(new Vector3())
     const radius = Math.max(extent.length() * 0.55, 0.85)
-    const dist = (radius / Math.tan(21 * (Math.PI / 180))) * (aspect < 1 ? 1 / Math.max(0.62, aspect) : 1.05)
+    const dist =
+      (radius / Math.tan(21 * (Math.PI / 180))) *
+      (aspect < 1 ? 1 / Math.max(0.45, aspect) : 1.08)
     controls.target.copy(center)
     if (mode === 'orbit') {
       camera.position.copy(center).addScaledVector(new Vector3(-0.42, 0.38, 0.82).normalize(), dist)
     } else if (mode === 'side') {
       camera.position.copy(center).addScaledVector(new Vector3(0, 0.08, 1).normalize(), dist)
-    } else if (mode === 'overhead') {
-      camera.position.copy(center).addScaledVector(new Vector3(0, 1, 0.001).normalize(), dist * 1.08)
     } else {
-      camera.position.set(-0.95, 0.46, 0)
-      controls.target.set(Math.max(2.2, center.x), 0.12, 0)
+      camera.position.copy(center).addScaledVector(new Vector3(0, 1, 0.001).normalize(), dist * 1.08)
     }
     camera.zoom = 1
     camera.updateProjectionMatrix()
     controls.update()
+    syncDebugView()
     invalidate()
   }
 
   function clear() {
     disposeContents(content)
+    disposeContents(aimGuideGroup)
     disposeContents(groundAndTarget)
     traceTarget = undefined
     targetLabel = undefined
+    secondaryTargetLabel = undefined
+    aimLandingReticlePos = undefined
     labels.length = 0
     origin = undefined
     ball.hidden = true
@@ -727,12 +864,16 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   function setPractice(practice?: PracticeTarget, skipView = false) {
     currentPractice = practice
     disposeContents(groundAndTarget)
-    if (targetLabel) {
-      labels.splice(targetLabelIndex, 1)
-      targetLabel = undefined
+    for (const prev of [targetLabel, secondaryTargetLabel]) {
+      if (prev) {
+        const idx = labels.indexOf(prev)
+        if (idx >= 0) labels.splice(idx, 1)
+      }
     }
-    if (origin) bounds.copy(traceBounds)
-    else bounds.setFromPoints([new Vector3(-0.35, 0, -0.35), new Vector3(4.5, 0.8, 0.35)])
+    targetLabel = undefined
+    secondaryTargetLabel = undefined
+    if (origin && !traceBounds.isEmpty()) bounds.copy(traceBounds)
+    else bounds.setFromPoints([new Vector3(-0.35, 0, -0.35), new Vector3(4.5, 1.0, 0.35)])
     bounds.expandByPoint(new Vector3(-0.35, 0, -0.25))
     bounds.expandByPoint(new Vector3(0.35, 0.35, 0.25))
     const center = practice ? new Vector3(practice.x, 0, -practice.y) : traceTarget
@@ -750,7 +891,13 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
         practice ? 'Practice target' : (gamePinLabel ?? 'Target'),
         '#ffdf9e'
       )
-      labels.splice(Math.min(targetLabelIndex, labels.length), 0, targetLabel)
+      labels.push(targetLabel)
+    }
+    if (!practice && secondaryPinState) {
+      bounds.expandByPoint(secondaryPinState.pos)
+      drawTargetPin(groundAndTarget, secondaryPinState.pos, secondaryPinState.radiusM, true)
+      secondaryTargetLabel = label(groundAndTarget, secondaryPinState.pos, secondaryPinState.label, '#ffe8b5')
+      labels.push(secondaryTargetLabel)
     }
     if (hasCepBounds && cepVisible) bounds.union(cepBounds)
     if (!skipView) view(activeView)
@@ -764,7 +911,8 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     elapsedS: number | undefined,
     showBallInFlight: boolean,
     skipView = false,
-    traceStyle: 'game' | 'engineering' = 'engineering'
+    traceStyle: 'game' | 'engineering' = 'engineering',
+    fieldOrigin?: Target
   ) {
     clear()
     if (!samples.length) {
@@ -772,13 +920,14 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
       return
     }
     const start = samples[0]
-    origin = { x: start.x, y: start.y }
+    const refOrigin = fieldOrigin ?? { x: start.x, y: start.y }
+    origin = { ...refOrigin }
     const t0 = start.t
     const dur = samples[samples.length - 1].t - t0
     const cutT = elapsedS === undefined ? dur : Math.min(dur, Math.max(0, elapsedS))
     const contactIdx = samples.findIndex((p) => p.event === 'contact')
-    const fullPath = samples.map((point) => fieldPosition(point, start))
-    traceTarget = target && fieldPosition({ ...target, z: 0 }, start)
+    const fullPath = samples.map((point) => fieldPosition(point, refOrigin))
+    traceTarget = target && fieldPosition({ ...target, z: 0 }, refOrigin)
     traceBounds.setFromPoints(fullPath)
     traceBounds.expandByPoint(new Vector3(0, 0, 0))
 
@@ -818,7 +967,6 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
       drawRestRing(content, last)
       labels.push(label(content, last, 'Rest · ' + distance(last), '#ffe0a5'))
     }
-    targetLabelIndex = labels.length
     let bounces = 0
     samples.forEach((s, i) => {
       if (i > contactIdx && s.event === 'contact' && s.t - t0 <= cutT + 1e-6) {
@@ -853,8 +1001,15 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     stopArmAnimation()
     gamePinRadiusM = undefined
     gamePinLabel = undefined
-    if (activeView === 'closeup' || activeView === 'follow' || activeView === 'pin') {
+    secondaryPinState = undefined
+    if (
+      activeView === 'closeup' ||
+      activeView === 'behind' ||
+      activeView === 'follow' ||
+      activeView === 'pin'
+    ) {
       autoCamera = false
+      userMovedCamera = false
       setActiveView('orbit')
     }
     activeTrace = samples
@@ -919,7 +1074,8 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     model: LauncherModel,
     adjustments: AdjustmentValues,
     trapCount?: number,
-    releasePosM: readonly [number, number, number] = [0.15, 0, 0.2]
+    releasePosM: readonly [number, number, number] = [0.15, 0, 0.2],
+    teeOriginX?: number
   ) {
     if (launcherRig) {
       launcherGroup.remove(launcherRig.group)
@@ -932,7 +1088,11 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     })
     launcherGroup.add(launcherRig.group)
     launcherRig.setYaw(adjustments.yawDeg ?? 0)
-    launcherRig.setPositionFromRelease(releasePosM)
+    if (teeOriginX !== undefined) {
+      launcherRig.setPositionFromRelease([teeOriginX, 0, releasePosM[2]])
+    } else {
+      launcherRig.setPositionFromRelease(releasePosM)
+    }
     launcherRig.group.updateMatrixWorld(true)
   }
 
@@ -975,10 +1135,13 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     options: {
       trapCount?: number
       releasePosM?: readonly [number, number, number]
+      teeOriginX?: number
+      previewTrace?: readonly Sample[]
       cockFrame?: ArmFrame
       target?: Target
       pinRadiusM?: number
       pinLabel?: string
+      secondaryPin?: { target: Target; radiusM: number; label: string }
       practice?: PracticeTarget
     } = {}
   ) {
@@ -989,23 +1152,58 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     simPhase = 'aiming'
     gamePinRadiusM = options.pinRadiusM
     gamePinLabel = options.pinLabel
-    mountLauncherMesh(model, adjustments, options.trapCount, options.releasePosM)
+    const x0 = options.teeOriginX ?? options.releasePosM?.[0] ?? 0
+    origin = { x: x0, y: 0 }
+    mountLauncherMesh(
+      model,
+      adjustments,
+      options.trapCount,
+      options.releasePosM,
+      options.teeOriginX
+    )
     const cockFrame = options.cockFrame
     if (cockFrame && launcherRig) {
       activeArmFrames = [cockFrame]
       lastPoseState = [cockFrame.psiDeg, cockFrame.thDeg, 0]
       launcherRig.setPose(cockFrame.psiDeg, cockFrame.thDeg, 0, 0)
     }
-    origin = { x: 0, y: 0 }
     if (options.target) {
       traceTarget = fieldPosition({ ...options.target, z: 0 }, origin)
     }
+    secondaryPinState = options.secondaryPin
+      ? {
+          pos: fieldPosition({ ...options.secondaryPin.target, z: 0 }, origin),
+          radiusM: options.secondaryPin.radiusM,
+          label: options.secondaryPin.label,
+        }
+      : undefined
+    traceBounds.makeEmpty()
+    if (options.previewTrace && options.previewTrace.length >= 2) {
+      const guidePts = options.previewTrace.map((pt) => fieldPosition(pt, origin!))
+      traceBounds.setFromPoints(guidePts)
+      traceBounds.expandByPoint(new Vector3(0, 0, 0))
+      ribbon(aimGuideGroup, guidePts, 0x7ce8ff, 2.0, 0.52)
+      const restPt = guidePts[guidePts.length - 1]
+      const reticle = new Mesh(
+        new RingGeometry(0.035, 0.068, 24),
+        new MeshBasicMaterial({
+          color: 0x7ce8ff,
+          transparent: true,
+          opacity: 0.85,
+          depthWrite: false,
+        })
+      )
+      reticle.rotation.x = -Math.PI / 2
+      reticle.position.set(restPt.x, 0.004, restPt.z)
+      aimGuideGroup.add(reticle)
+      dot(aimGuideGroup, restPt, 0x7ce8ff, 6)
+      aimLandingReticlePos = [restPt.x, restPt.y, restPt.z]
+    }
     setPractice(options.practice, true)
-    if (autoCamera) {
+    if (!initializedCamera) {
+      initializedCamera = true
       setActiveView('closeup')
       frameCloseupCamera()
-    } else {
-      view(activeView)
     }
     updateSimStateGlobal({
       phase: 'aiming',
@@ -1027,9 +1225,11 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
       model: LauncherModel
       adjustments: AdjustmentValues
       trapCount?: number
+      teeOriginX?: number
       target?: Target
       pinRadiusM?: number
       pinLabel?: string
+      secondaryPin?: { target: Target; radiusM: number; label: string }
       practice?: PracticeTarget
       speedScale?: number
       onComplete?: () => void
@@ -1044,18 +1244,30 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     activeBounces = shot.bouncePoints
     gamePinRadiusM = options.pinRadiusM
     gamePinLabel = options.pinLabel
+    const refOrigin: Target =
+      options.teeOriginX !== undefined
+        ? { x: options.teeOriginX, y: 0 }
+        : shot.trace.length
+          ? { x: shot.trace[0].x, y: shot.trace[0].y }
+          : { x: 0, y: 0 }
+    origin = { ...refOrigin }
     traceTarget =
       options.target && shot.trace.length
-        ? fieldPosition({ ...options.target, z: 0 }, shot.trace[0])
+        ? fieldPosition({ ...options.target, z: 0 }, refOrigin)
         : undefined
-    origin = shot.trace.length
-      ? { x: shot.trace[0].x, y: shot.trace[0].y }
-      : { x: 0, y: 0 }
+    secondaryPinState = options.secondaryPin
+      ? {
+          pos: fieldPosition({ ...options.secondaryPin.target, z: 0 }, refOrigin),
+          radiusM: options.secondaryPin.radiusM,
+          label: options.secondaryPin.label,
+        }
+      : undefined
     mountLauncherMesh(
       options.model,
       options.adjustments,
       options.trapCount,
-      shot.release.posM
+      shot.release.posM,
+      options.teeOriginX
     )
     setPractice(options.practice, true)
 
@@ -1076,8 +1288,6 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     if (autoCamera) {
       setActiveView('closeup')
       frameCloseupCamera()
-    } else {
-      view(activeView)
     }
     applyArmFrameAt(0, 0)
     updateSimStateGlobal({
@@ -1141,12 +1351,12 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
         const flightElapsed = Math.min(traceDurS, (realS - searDurS - relDurS) * speed)
         if (autoCamera && activeView !== 'follow') setActiveView('follow')
         applyArmFrameAt(1, 1)
-        renderTraceUpTo(shot.trace, options.target, options.practice, flightElapsed, true, true, 'game')
+        renderTraceUpTo(shot.trace, options.target, options.practice, flightElapsed, true, true, 'game', refOrigin)
         for (let i = 0; i < activeBounces.length; i++) {
           if (!firedBounces.has(i) && activeBounces[i].t - t0 <= flightElapsed + 1e-4) {
             firedBounces.add(i)
             const bp = activeBounces[i]
-            spawnPuff(fieldPosition(bp, shot.trace[0]))
+            spawnPuff(fieldPosition(bp, refOrigin))
             playBounceThump(Math.max(0.25, 1 - i * 0.25))
           }
         }
@@ -1175,7 +1385,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
         armAnimRaf = 0
         applyArmFrameAt(1, 1)
         if (autoCamera) setActiveView('pin')
-        renderTraceUpTo(shot.trace, options.target, options.practice, undefined, true, true, 'game')
+        renderTraceUpTo(shot.trace, options.target, options.practice, undefined, true, true, 'game', refOrigin)
         if (autoCamera) {
           framePinAndBallCamera()
           syncOverlay()
@@ -1207,7 +1417,16 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
           : undefined
         simPhase = 'rest'
         applyArmFrameAt(1, 1)
-        renderTraceUpTo(activeTrace, tgt, currentPractice, undefined, true, true, 'game')
+        renderTraceUpTo(
+          activeTrace,
+          tgt,
+          currentPractice,
+          undefined,
+          true,
+          true,
+          'game',
+          origin
+        )
       }
       syncOverlay()
       invalidate()
@@ -1263,6 +1482,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
     setCepVisible,
     setReplaySpeed,
     view,
+    getActiveView: () => activeView,
     setCursor,
     dispose() {
       stopArmAnimation()
@@ -1271,6 +1491,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
       clear()
       disposeContents(cepGroup)
       disposeContents(puffGroup)
+      disposeContents(sceneryGroup)
       if (launcherRig) {
         launcherGroup.remove(launcherRig.group)
         launcherRig.dispose()

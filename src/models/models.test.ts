@@ -524,12 +524,12 @@ describe('validateAndClampAdjustments', () => {
       validateAndClampAdjustments(V51_CORD_HORN, {
         notch: 3.7,
         launchDeg: 47,
-        yawDeg: 2.3,
+        yawDeg: 2.34,
       })
     ).toEqual({
       notch: 4,
       launchDeg: 50,
-      yawDeg: 2.5,
+      yawDeg: 2.3,
     })
 
     expect(
@@ -552,15 +552,20 @@ describe('validateAndClampAdjustments', () => {
         dropHeightM: 0.256,
         slingLengthM: 0.31,
         releasePinAngleDeg: 36.1,
-        yawDeg: 1.2,
+        yawDeg: 1.24,
       })
     ).toEqual({
       counterweightKg: 1.2,
       dropHeightM: 0.26,
       slingLengthM: 0.32,
       releasePinAngleDeg: 35,
-      yawDeg: 1,
+      yawDeg: 1.2,
     })
+
+    for (const model of LAUNCHER_MODELS) {
+      expect(validateAndClampAdjustments(model, { yawDeg: 0.1 }).yawDeg).toBe(0.1)
+      expect(validateAndClampAdjustments(model, { yawDeg: -0.1 }).yawDeg).toBe(-0.1)
+    }
   })
 
   it('rejects unknown keys and NaN/Infinity values with RangeError', () => {
@@ -602,7 +607,7 @@ describe('validateAndClampAdjustments', () => {
 
     const zeroNorm = validateAndClampAdjustments(V51_CORD_HORN, { yawDeg: -0 })
     expect(Object.is(zeroNorm.yawDeg, +0)).toBe(true)
-    const nearZeroNorm = validateAndClampAdjustments(V51_CORD_HORN, { yawDeg: -0.1 })
+    const nearZeroNorm = validateAndClampAdjustments(V51_CORD_HORN, { yawDeg: -0.01 })
     expect(Object.is(nearZeroNorm.yawDeg, +0)).toBe(true)
   })
 })

@@ -15,8 +15,8 @@
         <div class="topbar-group">
           <strong class="brand">MTC–180</strong>
           <button type="button" id="game-mode-btn" data-testid="game-mode-btn">Day 2 · Accuracy</button>
-          <span id="game-target-pill" class="hud-chip">Pin 4.80 m</span>
-          <button type="button" id="next-target-topbar">Next Pin</button>
+          <span id="game-target-pill" class="hud-chip">Pin 1/2: 4.80 m</span>
+          <button type="button" id="next-target-topbar">Move pin</button>
           <span id="game-score-pill" class="hud-chip">Score 0 · Shots 0</span>
         </div>
         <div class="topbar-group">
@@ -24,18 +24,33 @@
             <span>Cam</span>
             <select id="camera">
               <option value="closeup" selected>Launcher close-up</option>
+              <option value="behind">Behind target</option>
+              <option value="downrange">Down the line</option>
               <option value="follow">Follow ball</option>
               <option value="pin">Pin &amp; ball</option>
-              <option value="orbit">Free orbit</option>
               <option value="side">Side elevation</option>
               <option value="overhead">Overhead map</option>
-              <option value="downrange">Down the line</option>
+              <option value="orbit">Free orbit</option>
             </select>
           </label>
           <button type="button" id="sound-toggle" aria-pressed="true">Sound On</button>
+          <button type="button" id="help-toggle" data-testid="help-toggle" aria-expanded="false" title="Controls &amp; rules help">?</button>
           <button type="button" id="eng-toggle" data-testid="eng-toggle" aria-expanded="false">Engineering</button>
         </div>
       </header>
+      <aside id="help-panel" class="help-panel" role="dialog" aria-label="Controls and scoring help" hidden>
+        <div class="help-panel-head">
+          <strong>MTC–180 Quick Guide</strong>
+          <button type="button" id="help-close" class="primary-btn">Got it</button>
+        </div>
+        <ul class="help-list">
+          <li><strong>Launcher &amp; Distance:</strong> <em>Launcher</em> picks the rig. <em>Ratchet Sear Notch</em> (or <em>Backstop Peg</em>) sets carry distance; <em>Stop Angle</em> sets release loft.</li>
+          <li><strong>Aiming:</strong> Use <em>Aim left / right</em> (<code>◀</code> / <code>▶</code> nudges <code>0.1°</code>, hold to repeat) to turn the base. Tap <em>Behind Target</em> to sight back along the centre line from behind the pin, or choose <em>Down the line</em>.</li>
+          <li><strong>Pin &amp; Size Guess:</strong> Set <em>Pin (m)</em> and <em>Radius (guess)</em> (the handout announces competition target sizes on the day, so the radius is a guess). Tap <em>Aim Assist</em> to solve settings for the pin.</li>
+          <li><strong>Camera Controls:</strong> Drag to orbit, right-drag / two-finger drag to pan, scroll / pinch to zoom, or pick a view in <em>Cam</em>. Adjusting launcher controls keeps your camera where you placed it.</li>
+          <li><strong>Modes &amp; Move pin:</strong> <em>Day 2 · Accuracy</em> plays rounds of 2 straight-ahead pins drawn from your rig’s reachable range (5 pts/hit). <em>Day 1 · Distance</em> scores 2 pts/whole m (max 10). <em>Practice · Offset</em> adds an optional non-rubric lateral drill. <em>Move pin</em> steps to the next pin and shows its distance.</li>
+        </ul>
+      </aside>
       <div id="shot-banner" class="shot-banner" role="status" hidden>
         <div class="shot-banner-text">
           <strong id="shot-banner-title"></strong>
@@ -44,7 +59,7 @@
         <div class="shot-banner-actions">
           <button type="button" id="watch-again-btn">Watch Again</button>
           <button type="button" id="slowmo-btn">Slow-Mo</button>
-          <button type="button" id="next-target-btn" class="primary-btn">Next Target</button>
+          <button type="button" id="next-target-btn" class="primary-btn">Move pin</button>
         </div>
       </div>
       <section id="simulator-controls" class="game-dock" aria-label="Launcher simulator controls"></section>

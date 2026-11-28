@@ -413,19 +413,19 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       await checkViewport(390, 844)
       await checkViewport(1440, 900)
 
-      // Plain controls on main bar + exact details inside Engineering drawer
+      // Real control labels on main bar + exact numeric details inside Engineering drawer
       const ctrlText = await app.evalExpr<string>(`
         return Array.from(document.querySelectorAll('#model-controls .dof-label, #model-controls option'))
           .map((n) => n.textContent || '').join('|');
       `)
-      expect(ctrlText).toContain('Power')
-      expect(ctrlText).toContain('Launch angle')
+      expect(ctrlText).toContain('Ratchet Sear Notch')
+      expect(ctrlText).toContain('Stop Angle')
       expect(ctrlText).toContain('Aim left / right')
-      expect(ctrlText).toContain('Step 6 (max)')
-      expect(ctrlText).not.toMatch(/Ratchet Sear Notch|Launch Stop Angle|-8\.2 deg/)
+      expect(ctrlText).toContain('Notch 6 (max, <3")')
       expect(await app.getText('#eng-exact-settings')).toContain('Ratchet Sear Notch')
+      expect(await app.getText('#next-target-topbar')).toBe(await app.getText('#next-target-btn'))
 
-      // Pre-launch: close-up cam, ball in cup, Pin label only (no spoilers)
+      // Pre-launch: close-up cam, ball in cup, Day 2 pin labels only (no spoilers)
       const aimSnap = await app.evalExpr<{ state: { phase: string; ballInCup: boolean; ballInFlight: boolean; cameraPreset: string }; camVal: string; labels: string[] }>(`
         return {
           state: window.__simState,
@@ -437,7 +437,8 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(aimSnap.state.ballInCup).toBe(true)
       expect(aimSnap.state.ballInFlight).toBe(false)
       expect(aimSnap.camVal).toBe('closeup')
-      expect(aimSnap.labels).toContain('Pin · 4.80 m')
+      expect(aimSnap.labels).toContain('Pin 1/2 · 4.80 m')
+      expect(aimSnap.labels).toContain('Pin 2/2 · 3.20 m')
       expect(aimSnap.labels.some((t) => /Practice target|Release|Carry|Bounce|Rest/.test(t))).toBe(false)
 
       await app.click(M4_SELECTORS.launchBtn)
@@ -462,7 +463,7 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(await app.isHidden('#shot-banner')).toBe(false)
       const restSnap = await app.evalExpr<{ camVal: string; bannerTitle: string; labels: string[]; visibleBoth: boolean }>(`
         const spans = Array.from(document.querySelectorAll('#field .field-label span'));
-        const pinSpan = spans.find((s) => (s.textContent || '').startsWith('Pin ·'));
+        const pinSpan = spans.find((s) => (s.textContent || '').startsWith('Pin 1/2 ·'));
         const restSpan = spans.find((s) => (s.textContent || '').startsWith('Rest ·'));
         const inView = (el) => {
           if (!el || getComputedStyle(el).visibility !== 'visible') return false;
@@ -477,9 +478,9 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
         };
       `)
       expect(restSnap.camVal).toBe('pin')
-      expect(await app.getText('#game-target-pill')).toBe('Pin 4.80 m')
+      expect(await app.getText('#game-target-pill')).toContain('Pin 1/2: 4.80 m')
       expect(restSnap.visibleBoth).toBe(true)
-      expect(restSnap.labels.some((t) => /^Pin ·/.test(t))).toBe(true)
+      expect(restSnap.labels.some((t) => /^Pin 1\/2 · 4\.80 m/.test(t))).toBe(true)
       expect(restSnap.labels.some((t) => /^Carry ·/.test(t))).toBe(true)
       expect(restSnap.labels.some((t) => /^Rest ·/.test(t))).toBe(true)
       expect(restSnap.labels.some((t) => /Practice target|Bounce/.test(t))).toBe(false)
@@ -501,4 +502,108 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
       expect(app.getConsoleErrors()).toEqual([])
     })
   })
+
+  it('T5-06: 0.1 deg aim nudges, camera preservation, behind-target view, first-visit help, Day-2 two-pin rounds, first-shot audio, and unobstructed 8 camera presets', async () => {
+    await withBrowserApp(async (app) => {
+      // 1. First-visit help opens once, closes, stays closed on reload, reopens via ?
+      expect(await app.isHidden('#help-panel')).toBe(false)
+      await app.click('#help-close')
+      expect(await app.isHidden('#help-panel')).toBe(true)
+      await app.evalExpr(`window.__beforeReload = true`)
+      await app.send('Page.reload')
+      await app.waitForFunction(`!window.__beforeReload && document.readyState === 'complete' && Boolean(window.__simState)`, 10_000)
+      expect(await app.isHidden('#help-panel')).toBe(true)
+      await app.click('#help-toggle')
+      expect(await app.isHidden('#help-panel')).toBe(false)
+      await app.click('#help-close')
+
+      // 2. Behind-target aiming camera + 0.1 deg yaw nudge + camera preservation + visible aim reticle shift
+      await app.selectOption('#camera', 'behind')
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      const camBefore = await app.evalExpr<{ view: string; pos: number[]; target: number[]; yawRad: number; aimReticle: number[] | null }>(
+        `return window.__simCamera;`
+      )
+      expect(camBefore.view).toBe('behind')
+      await app.click('[data-testid="yaw-nudge-left"]')
+      await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+      const yawOneStep = await app.evalExpr<{ val: string; txt: string; cam: { view: string; pos: number[]; target: number[]; yawRad: number; aimReticle: number[] | null } }>(`
+        return {
+          val: document.querySelector('input[data-adj-id="yawDeg"]').value,
+          txt: document.querySelector('input[data-adj-id="yawDeg"]').parentElement.querySelector('.dof-readout').textContent,
+          cam: window.__simCamera,
+        };
+      `)
+      expect(yawOneStep.val).toBe('0.1')
+      expect(yawOneStep.txt).toBe('0.1° L')
+      expect(yawOneStep.cam.view).toBe('behind')
+      expect(yawOneStep.cam.pos).toEqual(camBefore.pos)
+      expect(yawOneStep.cam.target).toEqual(camBefore.target)
+      expect(yawOneStep.cam.yawRad).toBeGreaterThan(camBefore.yawRad)
+      expect(yawOneStep.cam.aimReticle![2]).toBeLessThan(camBefore.aimReticle![2])
+
+      // Hold-to-repeat nudge right moves multiple 0.1 deg steps without resetting camera
+      await app.evalExpr(`
+        const btn = document.querySelector('[data-testid="yaw-nudge-right"]');
+        btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 }));
+      `)
+      await app.waitForFunction(`Number(document.querySelector('input[data-adj-id="yawDeg"]')?.value || 0) <= -0.3`, 2_000)
+      await app.evalExpr(`
+        document.querySelector('[data-testid="yaw-nudge-right"]')?.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+      `)
+      const camAfterHold = await app.evalExpr<{ view: string; pos: number[] }>(`return window.__simCamera;`)
+      expect(camAfterHold.view).toBe('behind')
+      expect(camAfterHold.pos).toEqual(camBefore.pos)
+
+      // 3. Matching Move pin buttons advance Day 2 round; switching to short-range 1-trap scales pins to reachable range
+      expect(await app.getText('#next-target-topbar')).toBe('Move pin (3.20 m)')
+      expect(await app.getText('#next-target-btn')).toBe('Move pin (3.20 m)')
+      await app.click('#next-target-topbar')
+      expect(await app.getText('#game-target-pill')).toContain('Pin 2/2: 3.20 m')
+      await app.selectOption('#model-select', 'direct_arm_1trap')
+      const oneTrapPin = await app.evalExpr<number>(`return Number(document.querySelector('#autosight-target').value);`)
+      expect(oneTrapPin).toBeGreaterThan(0.5)
+      expect(oneTrapPin).toBeLessThan(2.5)
+      await app.selectOption('#model-select', 'v51_cord_horn')
+      await app.setInput('#pin-radius-input', '0.25')
+
+      // 4. All 8 camera presets have zero tree occlusion on desktop and mobile
+      for (const [w, h] of [[1440, 900], [390, 844]] as const) {
+        await app.send('Emulation.setDeviceMetricsOverride', {
+          width: w, height: h, deviceScaleFactor: 1, mobile: w < 640,
+        })
+        for (const preset of ['closeup', 'behind', 'downrange', 'side', 'overhead', 'orbit', 'follow', 'pin']) {
+          await app.selectOption('#camera', preset)
+          await app.evalExpr(`return await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`)
+          const check = await app.evalExpr<{ treeHits: number }>(`return window.__checkTreeOcclusion();`)
+          expect(check.treeHits, `tree hits in ${preset} at ${w}x${h}`).toBe(0)
+        }
+      }
+
+      expect(app.getPageErrors()).toEqual([])
+      expect(app.getConsoleErrors()).toEqual([])
+    })
+
+    // 5. Truly fresh page load: Launch! as very first gesture unlocks AudioContext & plays Shot #1
+    await withBrowserApp(async (freshApp) => {
+      const preAudio = await freshApp.evalExpr<{ state: string; unlockCount: number }>(`return window.__audioDebug;`)
+      expect(preAudio.state).toBe('uninitialized')
+      expect(preAudio.unlockCount).toBe(0)
+      const pt = await freshApp.evalExpr<{ x: number; y: number }>(`
+        const r = document.querySelector('#launch-btn').getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      `)
+      await freshApp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+      await freshApp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: pt.x, y: pt.y, button: 'left', clickCount: 1 })
+      await freshApp.waitForFunction(`window.__simState?.phase === 'flight'`, 8_000)
+      const postAudio = await freshApp.evalExpr<{ state: string; unlockCount: number; events: Array<{ name: string; ctxState: string }> }>(
+        `return window.__audioDebug;`
+      )
+      expect(postAudio.state).toBe('running')
+      expect(postAudio.unlockCount).toBeGreaterThanOrEqual(1)
+      expect(postAudio.events.some((e) => e.name === 'searClick' && e.ctxState === 'running')).toBe(true)
+      expect(postAudio.events.some((e) => e.name === 'releaseSnap' && e.ctxState === 'running')).toBe(true)
+      expect(freshApp.getPageErrors()).toEqual([])
+      expect(freshApp.getConsoleErrors()).toEqual([])
+    })
+  }, 60_000)
 })

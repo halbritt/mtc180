@@ -1,8 +1,28 @@
 let audioCtx: AudioContext | undefined
 let muted = false
+let unlockInstalled = false
 
-function getCtx(): AudioContext | undefined {
-  if (muted || typeof window === 'undefined') return undefined
+interface AudioDebugEvent {
+  name: string
+  ctxState: string
+  currentTime: number
+}
+
+const audioDebug = {
+  get state(): string {
+    return audioCtx?.state ?? 'uninitialized'
+  },
+  unlockCount: 0,
+  events: [] as AudioDebugEvent[],
+}
+
+if (typeof window !== 'undefined') {
+  ;(window as unknown as { __audioDebug?: typeof audioDebug }).__audioDebug =
+    audioDebug
+}
+
+function createAudioCtx(): AudioContext | undefined {
+  if (typeof window === 'undefined') return undefined
   const Ctor =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext })
@@ -15,10 +35,91 @@ function getCtx(): AudioContext | undefined {
       return undefined
     }
   }
-  if (audioCtx.state === 'suspended') {
-    void audioCtx.resume().catch(() => {})
-  }
   return audioCtx
+}
+
+export function unlockAudio(): void {
+  if (muted) return
+  const ctx = createAudioCtx()
+  if (!ctx) return
+  audioDebug.unlockCount++
+  try {
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume()
+        .then(() => {
+          if (ctx.state === 'running') removeGestureListeners()
+        })
+        .catch(() => {})
+    }
+    const buf = ctx.createBuffer(1, 1, 22050)
+    const src = ctx.createBufferSource()
+    src.buffer = buf
+    src.connect(ctx.destination)
+    src.start(0)
+  } catch {
+    // Ignore autoplay blocks
+  }
+  if (ctx.state === 'running') {
+    removeGestureListeners()
+  }
+}
+
+const GESTURE_EVENTS = ['pointerdown', 'keydown', 'touchstart', 'click'] as const
+
+function onGestureUnlock(): void {
+  unlockAudio()
+}
+
+function removeGestureListeners(): void {
+  if (!unlockInstalled || typeof window === 'undefined') return
+  unlockInstalled = false
+  for (const ev of GESTURE_EVENTS) {
+    window.removeEventListener(ev, onGestureUnlock, true)
+  }
+}
+
+if (typeof window !== 'undefined' && !unlockInstalled) {
+  unlockInstalled = true
+  for (const ev of GESTURE_EVENTS) {
+    window.addEventListener(ev, onGestureUnlock, { capture: true, passive: true })
+  }
+}
+
+function runWithRunningCtx(name: string, fn: (ctx: AudioContext) => void): void {
+  if (muted) return
+  const ctx = createAudioCtx()
+  if (!ctx) return
+  const invoke = () => {
+    if (muted) return
+    try {
+      fn(ctx)
+      audioDebug.events.push({
+        name,
+        ctxState: ctx.state,
+        currentTime: ctx.currentTime,
+      })
+    } catch {
+      // Ignore audio blocks
+    }
+  }
+  if (ctx.state === 'running') {
+    invoke()
+    return
+  }
+  const tCall = performance.now()
+  try {
+    void ctx
+      .resume()
+      .then(() => {
+        if (performance.now() - tCall < 220 && ctx.state === 'running') {
+          invoke()
+        }
+      })
+      .catch(() => {})
+  } catch {
+    // Ignore audio blocks
+  }
 }
 
 export function isSoundMuted(): boolean {
@@ -30,9 +131,7 @@ export function setSoundMuted(next: boolean): void {
 }
 
 export function playSearClick(): void {
-  const ctx = getCtx()
-  if (!ctx) return
-  try {
+  runWithRunningCtx('searClick', (ctx) => {
     const now = ctx.currentTime
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
@@ -44,15 +143,11 @@ export function playSearClick(): void {
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
     osc.stop(now + 0.055)
-  } catch {
-    // Ignore audio blocks
-  }
+  })
 }
 
 export function playReleaseSnap(): void {
-  const ctx = getCtx()
-  if (!ctx) return
-  try {
+  runWithRunningCtx('releaseSnap', (ctx) => {
     const now = ctx.currentTime
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
@@ -64,15 +159,11 @@ export function playReleaseSnap(): void {
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
     osc.stop(now + 0.17)
-  } catch {
-    // Ignore audio blocks
-  }
+  })
 }
 
 export function playBounceThump(strength = 0.7): void {
-  const ctx = getCtx()
-  if (!ctx) return
-  try {
+  runWithRunningCtx('bounceThump', (ctx) => {
     const now = ctx.currentTime
     const osc = ctx.createOscillator()
     const gain = ctx.createGain()
@@ -84,15 +175,11 @@ export function playBounceThump(strength = 0.7): void {
     osc.connect(gain).connect(ctx.destination)
     osc.start(now)
     osc.stop(now + 0.11)
-  } catch {
-    // Ignore audio blocks
-  }
+  })
 }
 
 export function playHitChime(): void {
-  const ctx = getCtx()
-  if (!ctx) return
-  try {
+  runWithRunningCtx('hitChime', (ctx) => {
     const now = ctx.currentTime
     for (const [idx, freq] of [523.25, 659.25, 783.99].entries()) {
       const osc = ctx.createOscillator()
@@ -106,7 +193,5 @@ export function playHitChime(): void {
       osc.start(t0)
       osc.stop(t0 + 0.26)
     }
-  } catch {
-    // Ignore audio blocks
-  }
+  })
 }
