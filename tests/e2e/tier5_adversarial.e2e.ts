@@ -507,6 +507,7 @@ describe('Tier 5 — Adversarial Hardening & Regression E2E (T5-01..T5-04)', () 
     await withBrowserApp(async (app) => {
       // 1. First-visit help opens once, closes, stays closed on reload, reopens via ?
       expect(await app.isHidden('#help-panel')).toBe(false)
+      expect(await app.evalExpr<boolean>(`return window.__simCamera?.ballMeshVisible`)).toBe(false)
       await app.click('#help-close')
       expect(await app.isHidden('#help-panel')).toBe(true)
       await app.evalExpr(`window.__beforeReload = true`)

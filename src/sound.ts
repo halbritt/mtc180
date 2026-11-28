@@ -112,7 +112,7 @@ function runWithRunningCtx(name: string, fn: (ctx: AudioContext) => void): void 
     void ctx
       .resume()
       .then(() => {
-        if (performance.now() - tCall < 220 && ctx.state === 'running') {
+        if (performance.now() - tCall < 1000 && ctx.state === 'running') {
           invoke()
         }
       })

@@ -596,6 +596,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
       target: controls.target.toArray(),
       yawRad: launcherRig?.group.rotation.y ?? 0,
       aimReticle: aimLandingReticlePos ?? null,
+      ballMeshVisible: ballMesh.visible,
     }
     win.__checkTreeOcclusion = () => {
       const checkSeg = (dest: Vector3) => {
@@ -1347,6 +1348,14 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
           ballInFlight: false,
         })
       } else if (realS < searDurS + relDurS + totalFlightRealS) {
+        if (!searClicked) {
+          searClicked = true
+          playSearClick()
+        }
+        if (!releaseSnapped) {
+          releaseSnapped = true
+          playReleaseSnap()
+        }
         simPhase = 'flight'
         const flightElapsed = Math.min(traceDurS, (realS - searDurS - relDurS) * speed)
         if (autoCamera && activeView !== 'follow') setActiveView('follow')
@@ -1381,6 +1390,14 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
           ballInFlight: true,
         })
       } else {
+        if (!searClicked) {
+          searClicked = true
+          playSearClick()
+        }
+        if (!releaseSnapped) {
+          releaseSnapped = true
+          playReleaseSnap()
+        }
         simPhase = 'rest'
         armAnimRaf = 0
         applyArmFrameAt(1, 1)
@@ -1434,7 +1451,7 @@ export function createField(host: HTMLElement, onViewChange?: (view: View) => vo
   }
 
   function setCursor(point: Position, _elapsedS?: number) {
-    if (!origin) return
+    if (!origin || simPhase === 'aiming') return
     fieldPosition(point, origin, ballPosition)
     ballMesh.position.copy(ballPosition)
     ballMesh.visible = true
