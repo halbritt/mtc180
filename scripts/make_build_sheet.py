@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+"""Write docs/build_sheet.html: a printable assembly sheet for the v5.1 floor-flush launcher.
+
+Every dimension is taken from the CAD sources named beside it, so the sheet cannot drift from the model
+without this script changing. Run:
+
+    uv run --with pillow python3 scripts/make_build_sheet.py
+"""
+import base64
+import io
+import math
+from pathlib import Path
+
+from PIL import Image
+
+REPO = Path(__file__).resolve().parent.parent
+OUT = REPO / "docs" / "build_sheet.html"
+
+# cad/installed_floorflush.star, cad/stanchion_trigger.star, cad/linkage.star, cad/throwing_arm.star (mm; X toward
+# the front of the board, Z up from the floor).
+BOARD = (-292.0, 178.0, 204.0, 18.0)          # x0, x1, width, thickness
+XH, ZH = 124.0, 18.0 + 8.0 + 3.5              # trap hinge line
+TRAP_L, TRAP_W, TRAP_PITCH, TRAP_T = 98.4, 46.1, 46.15, 8.0
+CHEEK = [(-158, 0), (58, 0), (58, 34), (34, 34), (-24, 46), (-98, 148), (-152, 136), (-140, 56), (-158, 38)]
+Y_CHEEK, CHEEK_T, FOOT_W = 10.2, 9.0, 22.0
+FOOT_SCREWS_X, FOOT_SCREW_OFF = [-142.0, -56.0, 18.0], 15.5
+XP, ZP = -96.0, 72.0                          # arm pivot
+XR, ZR, R_ROLL_EFF = 48.0, 43.0, 6.85         # cord roller
+XS, ZS = -116.0, 33.0                         # sear pivot
+STOP_HOLES = {42: (-120.9, 134.1), 50: (-131.8, 129.8), 58: (-142.0, 124.1)}   # heights above the board
+GUIDE = (-150.0, 27.0)                        # string guide hole, height above the board
+PAWL = [(-34.0, -11.5), (-4.0, -11.5), (15.0, -2.5), (20.8, 0.5), (20.0, 4.4), (18.6, 4.2), (15.8, 0.6),
+        (0.0, 4.8), (-10.0, 3.5), (-34.0, -2.5)]
+PAWL_STRING = (-28.5, -6.5)
+L_BALL, HORN_R, HORN_A, R_PULL = 170.0, 108.0, 39.0, 50.8
+NOTCH_6, TH_COCK, TH_FLAT = -8.2, 171.0, 173.0
+W_ARM, HORN_NUT = 12.0, 3.2
+R_BALL = 21.335
+
+FRONT = BOARD[1]
+T = BOARD[3]
+
+
+def rad(d):
+    return d * math.pi / 180.0
+
+
+def tangent(qx, qz, side):
+    dx, dz = qx - XR, qz - ZR
+    dist = math.hypot(dx, dz)
+    ang = math.atan2(dz, dx) + side * math.acos(R_ROLL_EFF / dist)
+    return math.sqrt(dist * dist - R_ROLL_EFF ** 2), ang
+
+
+def cord(th, psi):
+    """Length and key points of the drive cord, as cad/linkage.star computes them."""
+    eye = (XH + R_PULL * math.cos(rad(th)), ZH + R_PULL * math.sin(rad(th)))
+    post = (XP + HORN_R * math.cos(rad(HORN_A - psi)), ZP + HORN_R * math.sin(rad(HORN_A - psi)))
+    lb, ab = tangent(*eye, -1.0)
+    lh, ah = tangent(*post, 1.0)
+    wrap = (ab - ah) % (2 * math.pi)
+    touch = [(XR + R_ROLL_EFF * math.cos(a), ZR + R_ROLL_EFF * math.sin(a)) for a in (ab, ah)]
+    return lb + lh + R_ROLL_EFF * wrap, eye, post, touch
+
+
+CORD_LEN, EYE, POST, TOUCH = cord(TH_COCK, NOTCH_6)
+GAP = 2 * Y_CHEEK
+SIDE_PLAY = (GAP - W_ARM) / 2.0
+NUT_CLEAR = SIDE_PLAY - HORN_NUT
+BAIL_TIP_GAP = 44.1 * math.sin(rad(TH_FLAT - TH_COCK))
+BALL = (XP + (-L_BALL - 1.3) * math.cos(rad(NOTCH_6)) + 1.3 * math.sin(rad(NOTCH_6)),
+        ZP + (L_BALL + 1.3) * math.sin(rad(NOTCH_6)) + 1.3 * math.cos(rad(NOTCH_6)))
+
+
+def from_front(x):
+    return FRONT - x
+
+
+S = 1.42   # px per mm in both drawings
+PAD = 46
+
+
+def top_view():
+    w = (BOARD[1] - BOARD[0]) * S + 2 * PAD
+    h = BOARD[2] * S + 2 * PAD + 34
+    px = lambda x: PAD + (x - BOARD[0]) * S
+    py = lambda y: PAD + (BOARD[2] / 2 - y) * S
+    o = [f'<svg viewBox="0 0 {w:.0f} {h:.0f}" role="img" aria-label="Top view of the board with part positions">']
+    o.append(f'<rect class="board" x="{px(BOARD[0]):.1f}" y="{py(BOARD[2] / 2):.1f}" width="{(BOARD[1] - BOARD[0]) * S:.1f}" height="{BOARD[2] * S:.1f}"/>')
+    o.append(f'<line class="centre" x1="{px(BOARD[0]):.1f}" y1="{py(0):.1f}" x2="{px(BOARD[1]):.1f}" y2="{py(0):.1f}"/>')
+    for yc in (-TRAP_PITCH, 0.0, TRAP_PITCH):
+        o.append(f'<rect class="trap" x="{px(XH - TRAP_L / 2):.1f}" y="{py(yc + TRAP_W / 2):.1f}" width="{TRAP_L * S:.1f}" height="{TRAP_W * S:.1f}"/>')
+    o.append(f'<line class="hinge" x1="{px(XH):.1f}" y1="{py(TRAP_PITCH + TRAP_W / 2 + 6):.1f}" x2="{px(XH):.1f}" y2="{py(-TRAP_PITCH - TRAP_W / 2 - 6):.1f}"/>')
+    for sgn in (1, -1):
+        y_in, y_out, y_foot = sgn * Y_CHEEK, sgn * (Y_CHEEK + CHEEK_T), sgn * (Y_CHEEK + FOOT_W)
+        o.append(f'<rect class="foot" x="{px(-158):.1f}" y="{py(max(y_in, y_foot)):.1f}" width="{216 * S:.1f}" height="{FOOT_W * S:.1f}"/>')
+        o.append(f'<rect class="cheek" x="{px(-158):.1f}" y="{py(max(y_in, y_out)):.1f}" width="{216 * S:.1f}" height="{CHEEK_T * S:.1f}"/>')
+        for x in FOOT_SCREWS_X:
+            o.append(f'<circle class="screw" cx="{px(x):.1f}" cy="{py(sgn * (Y_CHEEK + FOOT_SCREW_OFF)):.1f}" r="3.2"/>')
+    # labels on the parts
+    o.append(f'<text class="lbl" x="{px(XH + 26):.1f}" y="{py(0) + 4:.1f}" text-anchor="middle">3 traps</text>')
+    o.append(f'<text class="lbl" x="{px(-50):.1f}" y="{py(Y_CHEEK + FOOT_W) - 6:.1f}" text-anchor="middle">stanchion, foot outward</text>')
+    o.append(f'<text class="lbl" x="{px(-50):.1f}" y="{py(-Y_CHEEK - FOOT_W) + 15:.1f}" text-anchor="middle">stanchion, foot outward</text>')
+    o.append(f'<text class="note" x="{px(XH) + 4:.1f}" y="{py(TRAP_PITCH + TRAP_W / 2 + 6) - 3:.1f}">spring line</text>')
+    o.append(f'<text class="note" x="{px(BOARD[0]) + 6:.1f}" y="{py(0) - 5:.1f}">centre line</text>')
+    o.append(f'<text class="fire" x="{px(BOARD[1]) - 6:.1f}" y="{py(BOARD[2] / 2) + 16:.1f}" text-anchor="end">FRONT: ball flies this way &#8594;</text>')
+    o.append(f'<text class="note" x="{px(BOARD[0]) + 6:.1f}" y="{py(0) + 15:.1f}">{GAP:.1f} mm between the stanchions</text>')
+    # distance ladder from the front edge
+    base = py(-BOARD[2] / 2) + 16
+    o.append(f'<line class="dim" x1="{px(BOARD[0]):.1f}" y1="{base:.1f}" x2="{px(BOARD[1]):.1f}" y2="{base:.1f}"/>')
+    marks = [(BOARD[1], "0"), (XH + TRAP_L / 2, None), (XH, None), (XH - TRAP_L / 2, None), (58.0, None), (-158.0, None), (BOARD[0], None)]
+    for x, text in marks:
+        d = from_front(x)
+        label = text if text is not None else f"{d:.0f}"
+        o.append(f'<line class="dim" x1="{px(x):.1f}" y1="{base - 22:.1f}" x2="{px(x):.1f}" y2="{base + 5:.1f}"/>')
+        dx = {5: -9, 103: 14, 120: -12}.get(round(d), 0)
+        o.append(f'<text class="dimtxt" x="{px(x) + dx:.1f}" y="{base + 18:.1f}" text-anchor="middle">{label}</text>')
+    o.append(f'<text class="note" x="{px(BOARD[0]):.1f}" y="{base + 33:.1f}">mm from the front edge: trap fronts 5, spring line 54, trap backs 103, stanchion feet 120 to 336, board end 470</text>')
+    o.append("</svg>")
+    return "\n".join(o)
+
+
+def side_view():
+    zmax = 178.0
+    w = (BOARD[1] - BOARD[0]) * S + 2 * PAD
+    h = zmax * S + PAD + 14
+    px = lambda x: PAD + (x - BOARD[0]) * S
+    pz = lambda z: 14 + (zmax - z) * S
+    pts = lambda pp: " ".join(f"{px(x):.1f},{pz(z):.1f}" for x, z in pp)
+    o = [f'<svg viewBox="0 0 {w:.0f} {h:.0f}" role="img" aria-label="Side view, cocked in the last notch, with the bolts lettered">']
+    o.append(f'<rect class="board" x="{px(BOARD[0]):.1f}" y="{pz(T):.1f}" width="{(BOARD[1] - BOARD[0]) * S:.1f}" height="{T * S:.1f}"/>')
+    o.append(f'<rect class="trap" x="{px(XH - TRAP_L / 2):.1f}" y="{pz(T + TRAP_T):.1f}" width="{TRAP_L * S:.1f}" height="{TRAP_T * S:.1f}"/>')
+    o.append(f'<polygon class="cheek" points="{pts([(x, T + z) for x, z in CHEEK])}"/>')
+    # arm, cocked in notch 6: cup end to the rear, horn up and forward
+    o.append(f'<line class="arm" x1="{px(XP):.1f}" y1="{pz(ZP):.1f}" x2="{px(BALL[0] + 14):.1f}" y2="{pz(BALL[1] - 16):.1f}"/>')
+    o.append(f'<line class="arm" x1="{px(XP):.1f}" y1="{pz(ZP):.1f}" x2="{px(POST[0]):.1f}" y2="{pz(POST[1]):.1f}"/>')
+    o.append(f'<circle class="ball" cx="{px(BALL[0]):.1f}" cy="{pz(BALL[1]):.1f}" r="{R_BALL * S:.1f}"/>')
+    # sear pawl and trigger string
+    o.append(f'<polygon class="yellow" points="{pts([(XS + x, ZS + z) for x, z in PAWL])}"/>')
+    tail = (XS + PAWL_STRING[0], ZS + PAWL_STRING[1])
+    guide = (GUIDE[0], T + GUIDE[1])
+    o.append(f'<polyline class="string" points="{pts([tail, (guide[0] + 1.5, guide[1] + 2.6), (guide[0] - 2.4, guide[1] + 1.0), (-196.0, T + 2.0), (BOARD[0] - 26, T + 2.0)])}"/>')
+    # roller, stop sleeve, bails + coupler, cord
+    o.append(f'<circle class="yellow" cx="{px(XR):.1f}" cy="{pz(ZR):.1f}" r="{7.2 * S:.1f}"/>')
+    sx, sz = STOP_HOLES[42]
+    o.append(f'<circle class="sleeve" cx="{px(sx):.1f}" cy="{pz(T + sz):.1f}" r="{10 * S:.1f}"/>')
+    c, s_ = math.cos(rad(TH_COCK)), math.sin(rad(TH_COCK))
+    o.append(f'<line class="bail" x1="{px(XH):.1f}" y1="{pz(ZH):.1f}" x2="{px(XH + 44.1 * c):.1f}" y2="{pz(ZH + 44.1 * s_):.1f}"/>')
+    o.append(f'<line class="coupler" x1="{px(XH + 28.5 * c):.1f}" y1="{pz(ZH + 28.5 * s_ + 3):.1f}" x2="{px(XH + 56.5 * c):.1f}" y2="{pz(ZH + 56.5 * s_ + 3):.1f}"/>')
+    o.append(f'<polyline class="cord" points="{pts([EYE, TOUCH[0], TOUCH[1], POST])}"/>')
+    # lettered bolts
+    letters = [("A", XP, ZP, -15, -9), ("B", XR, ZR, 15, -12), ("C", XS, ZS, -2, 22), ("D", sx, T + sz, -22, -6),
+               ("E", guide[0], guide[1], -17, 16), ("F", POST[0], POST[1], 17, -3)]
+    for name, x, z, dx, dz in letters:
+        o.append(f'<circle class="bolt" cx="{px(x):.1f}" cy="{pz(z):.1f}" r="3.4"/>')
+        o.append(f'<text class="letter" x="{px(x) + dx:.1f}" y="{pz(z) + dz + 5:.1f}" text-anchor="middle">{name}</text>')
+    for deg in (50, 58):
+        hx, hz = STOP_HOLES[deg]
+        o.append(f'<circle class="hole" cx="{px(hx):.1f}" cy="{pz(T + hz):.1f}" r="3"/>')
+    o.append(f'<text class="note" x="{px(BOARD[0]):.1f}" y="{pz(T + 142):.1f}">three top holes, front to back:</text>')
+    o.append(f'<text class="note" x="{px(BOARD[0]):.1f}" y="{pz(T + 142) + 15:.1f}">42&#176; (D shown), 50&#176;, 58&#176;</text>')
+    o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(EYE[1] + 30):.1f}" text-anchor="end">coupler on the bails,</text>')
+    o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(EYE[1] + 30) + 15:.1f}" text-anchor="end">folded back</text>')
+    o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(126):.1f}" text-anchor="end">drive cord: from the coupler,</text>')
+    o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(126) + 15:.1f}" text-anchor="end">under roller B, up to horn bolt F</text>')
+    o.append(f'<text class="note" x="{px(BOARD[0] - 30):.1f}" y="{pz(0) + 15:.1f}">&#8592; pull string runs along the board, under the arm</text>')
+    o.append(f'<text class="note" x="{px(BALL[0]):.1f}" y="{pz(BALL[1] + 30):.1f}" text-anchor="middle">ball in the cup</text>')
+    o.append(f'<text class="fire" x="{px(BOARD[1]) - 6:.1f}" y="{pz(T) + 14:.1f}" text-anchor="end">FRONT &#8594;</text>')
+    o.append("</svg>")
+    return "\n".join(o)
+
+
+def render_jpeg():
+    img = Image.open(REPO / "docs" / "images" / "assy_cocked.png").convert("RGB")
+    img = img.crop((140, 300, 1290, 950))
+    img = img.resize((920, int(920 * img.height / img.width)), Image.LANCZOS)
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=82, optimize=True)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+CSS = """
+:root { --ink:#1b1f23; --muted:#57606a; --line:#c8ccd1; --blue:#0086D6; --yellow:#e0c600; --orange:#FF671F; --green:#009639; --red:#D6001C; }
+* { box-sizing: border-box; }
+body { margin: 0 auto; padding: 18px 20px 30px; max-width: 860px; background: #fff; color: var(--ink);
+       font: 14.5px/1.42 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+h1 { font-size: 23px; margin: 0 0 2px; }
+h2 { font-size: 16px; margin: 20px 0 6px; padding-top: 8px; border-top: 2px solid var(--ink); }
+p { margin: 6px 0; }
+.sub { color: var(--muted); margin: 0 0 10px; }
+.warn { border: 2px solid var(--red); border-radius: 6px; padding: 8px 12px; margin: 10px 0; }
+.warn strong { color: var(--red); }
+ol, ul { margin: 6px 0; padding-left: 22px; }
+li { margin: 4px 0; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0; }
+th, td { border: 1px solid var(--line); padding: 4px 7px; text-align: left; vertical-align: top; }
+th { background: #f3f4f6; }
+td.k { font-weight: 700; text-align: center; width: 2.2em; }
+img, svg { display: block; width: 100%; height: auto; }
+figure { margin: 8px 0; }
+figcaption { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 22px; }
+.board { fill: #ead7ad; stroke: #8a6f3c; stroke-width: 1.2; }
+.trap { fill: #f6ecd4; stroke: #8a6f3c; stroke-width: 1; }
+.cheek { fill: var(--blue); fill-opacity: .82; stroke: #005c94; stroke-width: 1; }
+.foot { fill: var(--blue); fill-opacity: .32; stroke: #005c94; stroke-width: .8; }
+.sleeve { fill: var(--blue); stroke: #1b1f23; stroke-width: 2.4; }
+.yellow { fill: var(--yellow); stroke: #6b5f00; stroke-width: 1; }
+.arm { stroke: var(--green); stroke-width: 9; stroke-linecap: round; }
+.ball { fill: #fff; stroke: #57606a; stroke-width: 1.2; }
+.bail { stroke: #a05a1c; stroke-width: 2.2; }
+.coupler { stroke: var(--orange); stroke-width: 7; stroke-linecap: round; }
+.cord { fill: none; stroke: #00a6a0; stroke-width: 2; }
+.string { fill: none; stroke: var(--red); stroke-width: 1.6; }
+.bolt { fill: #1b1f23; stroke: #fff; stroke-width: 1; }
+.hole { fill: #fff; stroke: #1b1f23; stroke-width: 1; }
+.screw { fill: #1b1f23; }
+.centre, .hinge { stroke: #57606a; stroke-width: 1; stroke-dasharray: 6 4; }
+.dim { stroke: #1b1f23; stroke-width: .9; }
+.dimtxt { font: 700 12.5px system-ui, sans-serif; fill: #1b1f23; }
+.lbl { font: 600 12.5px system-ui, sans-serif; fill: #1b1f23; }
+.note { font: 12px system-ui, sans-serif; fill: #1b1f23; }
+.fire { font: 700 12.5px system-ui, sans-serif; fill: var(--red); }
+.letter { font: 800 15px system-ui, sans-serif; fill: #1b1f23; paint-order: stroke; stroke: #fff; stroke-width: 3.5px; }
+@media (max-width: 640px) { .cols { grid-template-columns: 1fr; } body { padding: 14px 16px 24px; } }
+@media print { body { font-size: 11px; padding: 0; max-width: none; } h1 { font-size: 19px; } h2 { font-size: 13.5px; margin-top: 10px; padding-top: 5px; }
+  figure.photo img { width: 44%; margin: 0 auto; } figure.plan svg { width: 76%; margin: 0 auto; } figure { margin: 4px 0; }
+  li { margin: 2px 0; } th, td { padding: 2px 6px; }
+  figure, table, .warn, li, h2 { break-inside: avoid; } h2 { break-after: avoid; } }
+"""
+
+
+def main():
+    d = from_front
+    html = f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MTC-180 build sheet</title><style>{CSS}</style></head><body>
+<h1>MTC-180 build sheet</h1>
+<p class="sub">Floor-flush mousetrap launcher, cord-and-horn version (v5.1). Every number here comes from the CAD model. The model has never been built or fired, so read the checks as well as the steps.</p>
+
+<div class="warn"><strong>Three traps pull together and hit hard.</strong> Once the arm is latched, keep hands out of the arm's swing and away from the bails, and keep faces out of the line of fire. Fire only with everyone behind the launcher.</div>
+
+<figure class="photo"><img alt="The finished launcher, cocked: three traps at the front of the board, orange coupler across their bails, cord running under the yellow roller and up to the green arm's horn, blue stanchions either side of the arm, ball in the cup at the back" src="data:image/jpeg;base64,{render_jpeg()}">
+<figcaption>Finished and cocked. Front of the board is at the right.</figcaption></figure>
+
+<h2>Have this before you start</h2>
+<div class="cols"><ul>
+<li>Board: {BOARD[1] - BOARD[0]:.0f} &#215; {BOARD[2]:.0f} mm, {T:.0f} mm thick (18&#189; &#215; 8 in, &#190; in plywood)</li>
+<li>3 Victor mousetraps</li>
+<li><b>5</b> M4 &#215; 45 mm bolts with nuts (the parts list says 4; the fifth is bolt E)</li>
+<li>1 M4 &#215; 16 mm bolt, washer, nut (cord post)</li>
+<li>6 M4 &#215; 6 or 8 mm screws and 6 wide washers, 9 to 12 mm across (coupler)</li>
+</ul><ul>
+<li>About 8 extra M4 washers or 4 nuts, as spacers on bolt A</li>
+<li>6 wood screws for the stanchion feet, plus screws for the traps</li>
+<li>Cord that does not stretch: braided fishing line, Dacron or Kevlar. About 300 mm for the drive cord and 400 mm for the pull string</li>
+<li>Rubber or foam strip, about 3 mm thick, for the stop sleeve</li>
+</ul></div>
+
+<h2>Where things go on the board</h2>
+<figure class="plan">{top_view()}
+<figcaption>Top view. The spring line of the traps must be {XH - 58:.0f} mm in front of the stanchion feet. That distance sets the cord geometry, so measure it, not only the wood edges.</figcaption></figure>
+
+<h2>Which bolt goes where</h2>
+<figure class="plan">{side_view()}
+<figcaption>Side view, cocked in the last notch. The near stanchion is drawn solid; the arm, sear, roller and sleeve sit between the two.</figcaption></figure>
+<table>
+<tr><th></th><th>Bolt</th><th>Hole</th><th>What rides on it</th></tr>
+<tr><td class="k">A</td><td>M4 &#215; 45</td><td>{ZP - T:.0f} mm above the board, {d(XP):.0f} mm from the front edge</td><td>Green arm, cup to the back. Spacers each side.</td></tr>
+<tr><td class="k">B</td><td>M4 &#215; 45</td><td>{ZR - T:.0f} mm above the board, front hole</td><td>Yellow roller. It must spin freely.</td></tr>
+<tr><td class="k">C</td><td>M4 &#215; 45</td><td>{ZS - T:.0f} mm above the board, behind A</td><td>Yellow sear. Pointed nose forward, heavy tail back. It must swing freely.</td></tr>
+<tr><td class="k">D</td><td>M4 &#215; 45</td><td>One of the three top holes</td><td>Blue stop sleeve, wrapped in rubber. Front hole throws farthest.</td></tr>
+<tr><td class="k">E</td><td>M4 &#215; 45 or a nail</td><td>Small rear hole, {GUIDE[1]:.0f} mm above the board</td><td>Nothing. The pull string runs over it.</td></tr>
+<tr><td class="k">F</td><td>M4 &#215; 16</td><td>Tip of the arm's horn</td><td>Loop of the drive cord, under the washer.</td></tr>
+</table>
+
+<h2>Steps</h2>
+<ol>
+<li><b>Strip the traps.</b> Take off the bait pedal and the loose hold-down wire. Leave the springs and their staples alone.</li>
+<li><b>Mark the board.</b> Draw the centre line. Draw lines 5 mm and {d(58.0):.0f} mm from the front edge.</li>
+<li><b>Screw down the traps.</b> Side by side and touching, centred on the board, fronts on the 5 mm line. <b>The end where the bait pedal was faces the front edge</b>, so the snapped bails lie toward the front.</li>
+<li><b>Pad the landing.</b> Stick a strip of the rubber across all three traps where the snapped bails touch down. The bails only land there if the cord slips or breaks.</li>
+<li><b>Fit the orange coupler.</b> With the bails snapped forward, lift their tips and slide the coupler under all three from the front, smooth printed face down, cord hole at the front. Press each wire into its slot. Fix it with the six short M4 screws and wide washers from the top, each washer over a wire.</li>
+<li><b>Build the tower off the board.</b> Stand the two blue stanchions with their feet pointing outward. Put bolt B through with the roller between them and bolt D through a top hole with the sleeve between them. Snug the nuts. The roller and sleeve now hold the two sides {GAP:.1f} mm apart.</li>
+<li><b>Screw the tower down.</b> Centred on the board, front of the feet on the {d(58.0):.0f} mm line. Check {XH - 58:.0f} mm from the feet to the traps' spring line. Six wood screws through the feet.</li>
+<li><b>Hang the arm on bolt A</b>, cup to the back, horn up and forward. Fit the M4 &#215; 16 bolt loosely through the horn tip: head and washer on the stepped side, nut on the flat side. Put washers or nuts on bolt A each side of the arm, {SIDE_PLAY:.1f} mm a side, so the arm cannot slide.</li>
+<li><b>Hang the sear on bolt C.</b> Let go of it: the tail must drop and the nose rise by its own weight. Push the cup down and listen for it clicking into the arm's notches.</li>
+<li><b>Fit bolt E and the pull string.</b> Tie the string to the hole in the sear's tail. Lead it up and over bolt E, then back along the board, under the arm, and out past the rear edge to the red handle. Leave it slack, so its weight does not lift the sear.</li>
+<li><b>Wrap the stop sleeve</b> with the rubber strip until it is about 20 mm across.</li>
+<li><b>Tie the drive cord.</b> Tie a fat knot in one end. Feed the cord through the coupler's centre hole from the smooth face, so the knot ends up on that face. Latch the arm in the <b>last</b> notch (six clicks). Fold the bails back toward the tower as far as they go and hold them there with a clamp or a strap round the board, or have a helper press on the coupler with a block of wood. Keep fingers off the bails. Lead the cord under the roller, loop it round the collar under the horn bolt's washer, pull it snug, tie it and tighten the nut. Let the bails up slowly until the cord takes the load. The working length is about {CORD_LEN:.0f} mm from the coupler hole to the horn bolt. <b>The launcher is now loaded.</b></li>
+</ol>
+
+<h2>Check before the first shot</h2>
+<ul>
+<li><b>Cord length.</b> Latched in the last notch, the bails should stop 1 to 2 mm short of lying flat at the back. If they go flat before the sixth click, the cord is too short: re-tie it longer. If the gap is more than 5 mm, shorten it. Each 2 mm of extra cord costs about a quarter of a metre.</li>
+<li><b>Horn nut.</b> Swing the arm by hand through its whole travel. The nut on the horn bolt passes a stanchion with only {NUT_CLEAR:.0f} mm to spare. If it rubs, move a spacer to that side.</li>
+<li><b>Coupler fit.</b> Its slots were sized from a photo of the traps and have not been tried on real ones. If a wire will not seat, open the slot with a knife or file. The screws and washers do the holding.</li>
+<li><b>Dry run.</b> Latch with no ball and pull the string. The arm should swing up and stop on the rubber sleeve, and the cord should stay in the roller's groove.</li>
+</ul>
+
+<h2>Shooting</h2>
+<p>Push the cup down until the sear clicks, drop the ball in the cup, stand behind, pull the string. More clicks throw farther. The rules need the ball within 3 in of the ground at the start, which means <b>four, five or six clicks</b>.</p>
+<table>
+<tr><th>Clicks</th><th>Front top hole (42&#176;)</th><th>Middle top hole (50&#176;)</th><th>Rear top hole (58&#176;)</th></tr>
+<tr><td>6 (most)</td><td>5.1 m</td><td>4.0 m</td><td>3.1 m</td></tr>
+<tr><td>5</td><td>4.0 m</td><td>3.1 m</td><td>2.3 m</td></tr>
+<tr><td>4</td><td>3.3 m</td><td>2.5 m</td><td>1.7 m</td></tr>
+</table>
+<p>These distances are the model's, for springs of an assumed strength. With springs 20% weaker, six clicks in the front hole gives about 4.1 m. Fire a few shots at each setting you plan to use and write down where the ball lands.</p>
+</body></html>
+"""
+    OUT.write_text(html, encoding="utf-8")
+    print(f"wrote {OUT.relative_to(REPO)} ({len(html) // 1024} KB): cord {CORD_LEN:.1f} mm, side play {SIDE_PLAY:.1f} mm, "
+          f"horn nut clearance {NUT_CLEAR:.1f} mm, bail gap at full cock {BAIL_TIP_GAP:.1f} mm")
+
+
+if __name__ == "__main__":
+    main()

@@ -124,6 +124,8 @@ Bambu Studio 02.09.01.70 estimates **4 h 22 min and 194 g** for the plate. Filam
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
+**Building it:** print the [build sheet](https://artifact.harm.org/2h7pdb/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. It also lists two things this BOM leaves out: a fifth `M4 × 45` bolt for the pull string to run over, and spacers either side of the arm on its pivot bolt.
+
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).
 - **3-Bail Coupler Locks:** `6×` `M4 × 6–8 mm` screws + `6×` `M4` fender washers (`9–12 mm` OD) into the self-tapping `Ø3.5 mm` bosses.

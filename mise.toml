@@ -31,6 +31,10 @@ run = "scripts/build_remaining_plate.sh"
 description = "Check the sliced remaining-parts plate's settings and print order, and print its time and filament"
 run = "python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.gcode.3mf"
 
+[tasks.build-sheet]
+description = "Rewrite docs/build_sheet.html, the printable assembly sheet, from the CAD dimensions"
+run = "uv run --with pillow python3 scripts/make_build_sheet.py"
+
 [tasks.animate]
 description = "Render and tight-crop the 64-frame floor-flush catapult + rear trigger + golf-ball launch animated GIF"
 run = """
