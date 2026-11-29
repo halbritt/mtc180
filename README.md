@@ -47,6 +47,7 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 - `cad/bail_coupler.star` & `cad/print_bail_coupler.star` — Spring-cleared (`X >= 28.5 mm`) driven-side 3-bail coupler (`16.28 cm³` CAD, `6× M4` washer locks).
 - `cad/throwing_arm.star` & `cad/print_throwing_arm.star` — `12 mm` monolithic throwing arm (through-bolted `M4 × 16` cord horn + `6-notch` sear quadrant + self-centering `45°` V-cup + centrifugal backstop).
 - `cad/stanchion_trigger.star` & `cad/print_stanchion_kit.star` — Left/right mirrored A-frame stanchions (`42°/50°/58°` CoP stop holes), stop sleeve, `M4` V-roller, and counterweighted gravity sear pawl.
+- `cad/print_remaining_plate.star` — One H2S plate for every printed part except the arm, in four AMS colours, laid out to print one colour at a time (see [below](#one-plate-for-everything-but-the-arm-4-ams-colours)).
 - `cad/linkage.star` — Exact drive-cord kinematics (eye → roller → horn post) shared by the assembly.
 - `cad/installed_floorflush.star` — Full 8-pose launch + 6-notch sear, `< 3"` rubric, cord-path & `IMG_4479` spring-clearance test suite + 64-frame launch animation.
 - `analysis/cam_launch_sim.py` — Launch model for the cord linkage (taut/slack cord, bail and arm inertia); prints the range table.
@@ -54,7 +55,7 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 - `fea/run_floorflush_fea.py` — CalculiX 2.23 `C3D8I` two-phase FDM (`PETG_SHELL` + `PETG_GYROID15`) solver.
 
 ```sh
-mise run test       # Run all 29 Cadpole H2S 3-nozzle printability, 6-notch sear, spring-clearance (>2mm), and rubric checks
+mise run test       # Run all 32 Cadpole H2S 3-nozzle printability, 6-notch sear, spring-clearance (>2mm), plate-layout and rubric checks
 mise run export     # Rebuild exports/*.stl, *.3mf, *.pdf, *.svg (and exports/direct/*)
 mise run animate    # Rebuild both 64-frame floor-flush and direct-drive animated launch GIFs
 mise run fea        # Run CalculiX 2.23 C3D8I two-phase FDM stress & inertia study
@@ -97,6 +98,29 @@ mise run sim        # Direct-drive 2-DOF rolling/sliding rail launch model acros
 | **1. [`mtc180_bail_coupler`](https://artifact.harm.org/3t8uyn/mtc180_bail_coupler_h2s.3mf?download=1) (`16.3 cm³` — Print & Test-Fit First)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~12 g`** | **`~5.5 min`** |
 | **2. [`mtc180_throwing_arm`](https://artifact.harm.org/3t8uyn/mtc180_throwing_arm_h2s.3mf?download=1) (`84.8 cm³` — 12 mm Truss + Through-Bolted Horn)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` / `3` walls) | **`~49–55 g`** | **`~22 min`** |
 | **3. [`mtc180_stanchion_kit`](https://artifact.harm.org/3t8uyn/mtc180_stanchion_kit_h2s.3mf?download=1) (`309.9 cm³` — 5 Parts, Centered Plate)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~165 g`** | **`~70 min`** |
+
+### One plate for everything but the arm (4 AMS colours)
+
+[Sliced plate, ready to print](https://artifact.harm.org/j422jf/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/j422jf/mtc180_remaining_plate_h2s.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.3mf`)
+
+![The plate: blue stanchions and stop sleeve on the left, yellow sear and roller at the back right, orange coupler along the right edge, red pull handle at the front](exports/mtc180_remaining_plate_h2s_plate_1_MTC_180_v5_1_Remaining_Parts_4_Colours_By_Object_H2S.png)
+
+Bambu Studio 02.09.01.70 estimates **4 h 22 min and 194 g** for the plate. Filament slots match the AMS as loaded on 2026-11-29, all Bambu PETG Basic:
+
+| AMS slot | Colour | Parts | Filament |
+| --- | --- | --- | ---: |
+| 1 | Red `#D6001C` | Pull handle | 1.9 g |
+| 2 | Blue `#0086D6` | Both stanchions, stop sleeve | 167.9 g |
+| 3 | Yellow `#FCE300` | Gravity sear, cord roller | 8.8 g |
+| 4 | Orange `#FF671F` | 3-bail coupler | 15.6 g |
+
+- **One colour at a time.** The project uses Bambu Studio's **Print sequence: By object**. Each colour group is one object and prints to full height before the next starts: blue, yellow, orange, red. That is **3 filament changes**. Sliced layer by layer, the same plate needs 150 changes, 7 h 51 min and 275 g, about 80 g of it purged.
+- **Do not move the parts in Bambu Studio.** By-object printing needs 81 mm between the outlines of separately printed objects on the H2S, and the layout keeps at least 85 mm. Bambu Studio refuses to slice a closer layout.
+- **Strength settings.** 4 walls (1.8 mm, the shell the FEA assumes), 15% infill, 5 top and 4 bottom layers, at the stock PETG Basic temperature and flow limit for the 0.4 mm High Flow nozzle (245 °C, 21 mm³/s), on the Textured PEI plate. No supports and no brim.
+- **Speed settings.** 0.24 mm layers, the thickest stock H2S profile for this nozzle, and cubic infill in place of gyroid, which saves 38 min at the same density. 0.28 mm layers would save another 18 min at some cost in layer bonding.
+- **The pull handle is new.** It is the assembly's 32 × 8.4 mm toggle, made printable: a chamfered bar with a 3.4 mm hole for the trigger string. It prints last. Skip that object on the printer if you do not want it.
+
+`mise run plate` rebuilds the settings template (`cad/assets/h2s_hf_petg_basic_4color.3mf`), the project and the sliced file. It needs the Bambu Studio install and the headless Studio job scripts on `proximal`. `mise run plate-check` rechecks the sliced file's settings and print order.
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 

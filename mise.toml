@@ -8,6 +8,7 @@ cadpole test cad/installed_floorflush.star
 cadpole test cad/print_direct_arm.star
 cadpole test cad/print_direct_kit.star
 cadpole test cad/installed_direct.star
+cadpole test cad/print_remaining_plate.star
 """
 
 [tasks.export]
@@ -19,7 +20,16 @@ cadpole export --run-exports --out-dir exports cad/print_throwing_arm.star
 cadpole export --run-exports --out-dir exports cad/print_stanchion_kit.star
 cadpole export --run-exports --out-dir exports/direct cad/print_direct_arm.star
 cadpole export --run-exports --out-dir exports/direct cad/print_direct_kit.star
+cadpole export --run-exports --out-dir exports cad/print_remaining_plate.star
 """
+
+[tasks.plate]
+description = "Rebuild the H2S plate of every part but the arm (4 AMS colours, printed one colour at a time): settings template, Bambu Studio project and the Studio-sliced .gcode.3mf"
+run = "scripts/build_remaining_plate.sh"
+
+[tasks.plate-check]
+description = "Check the sliced remaining-parts plate's settings and print order, and print its time and filament"
+run = "python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.gcode.3mf"
 
 [tasks.animate]
 description = "Render and tight-crop the 64-frame floor-flush catapult + rear trigger + golf-ball launch animated GIF"

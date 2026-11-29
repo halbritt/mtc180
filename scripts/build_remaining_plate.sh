@@ -1,0 +1,31 @@
+#!/bin/bash
+# Rebuild the remaining-parts plate for the H2S: the settings template, the Bambu Studio project and the sliced
+# file. Bambu Studio itself does the slicing, in the headless GUI job the 3d-printing repository provides.
+set -euo pipefail
+repo=$(cd "$(dirname "$0")/.." && pwd)
+skill=${BAMBU_STUDIO_AI:-$HOME/git/bambu-studio-ai}
+printing=${PRINTING_SCRIPTS:-$HOME/git/3d-printing/scripts}
+stem=mtc180_remaining_plate_h2s
+
+"$skill/.venv/bin/python" "$repo/scripts/make_plate_template.py"
+cadpole test "$repo/cad/print_remaining_plate.star" 2>&1 | grep -E '^(PASS|FAIL)|passed'
+cadpole export --run-exports --out-dir "$repo/exports" "$repo/cad/print_remaining_plate.star" 2>&1 | grep -E '^wrote|^warning|^error' || true
+
+# The GUI job drives Bambu Studio's windows and now and then loses a race with one of them, so try it a few
+# times, each in a fresh directory.
+base=$(mktemp -d "$HOME/.cache/mtc180-plate-job.XXXXXXXX")
+trap 'rm -rf -- "$base"' EXIT
+sliced=
+for attempt in 1 2 3; do
+    job="$base/$attempt"
+    mkdir "$job"
+    cp "$repo/exports/$stem.3mf" "$job/Tuned.3mf"
+    if (cd "$job" && "$printing/studio-job" "$printing/studio-export" "$stem"); then
+        sliced="$job/$stem.gcode.3mf"
+        break
+    fi
+    echo "Bambu Studio job attempt $attempt failed" >&2
+done
+[[ -n "$sliced" ]] || { echo 'Bambu Studio did not slice the plate.' >&2; exit 1; }
+cp "$sliced" "$repo/exports/$stem.gcode.3mf"
+python3 "$repo/scripts/check_sliced_plate.py" "$repo/exports/$stem.gcode.3mf"
