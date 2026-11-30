@@ -10,6 +10,7 @@ cadpole test cad/print_direct_kit.star
 cadpole test cad/installed_direct.star
 cadpole test cad/print_remaining_plate.star
 cadpole test cad/print_spacers.star
+cadpole test cad/print_stanchions.star
 """
 
 [tasks.export]
@@ -23,6 +24,7 @@ cadpole export --run-exports --out-dir exports/direct cad/print_direct_arm.star
 cadpole export --run-exports --out-dir exports/direct cad/print_direct_kit.star
 cadpole export --run-exports --out-dir exports cad/print_remaining_plate.star
 cadpole export --run-exports --out-dir exports cad/print_spacers.star
+cadpole export --run-exports --out-dir exports cad/print_stanchions.star
 """
 
 [tasks.plate]
@@ -32,6 +34,10 @@ run = "scripts/build_remaining_plate.sh"
 [tasks.spacer-plate]
 description = "Rebuild the H2S plate of one-piece spacers for the arm and the sear (blue, AMS slot 2): project and Studio-sliced .gcode.3mf"
 run = "scripts/build_remaining_plate.sh print_spacers.star mtc180_spacers_h2s 2"
+
+[tasks.stanchion-plate]
+description = "Rebuild the H2S plate of the two stanchions alone (blue, AMS slot 2): project and Studio-sliced .gcode.3mf"
+run = "scripts/build_remaining_plate.sh print_stanchions.star mtc180_stanchions_h2s 2"
 
 [tasks.plate-check]
 description = "Check the sliced remaining-parts plate's settings and print order, and print its time and filament"

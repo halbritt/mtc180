@@ -19,8 +19,10 @@ anything but the cup, and all of the spring uncertainty that `cam_launch_sim.py`
     mise run hornsim -- --notch 5     # another notch
 """
 import argparse
+import ast
 import math
 import pathlib
+import re
 import sys
 
 import numpy as np
@@ -314,11 +316,18 @@ def flight(x, z, vx, vz, cd=0.0):
     return dict(land_x=land, carry=land - x, beyond=land - FRONT_EDGE_X, apex=apex)
 
 
-# The stop: a sleeve on bolt D that the arm's top edge runs into. From cad/stanchion_trigger.star and
-# cad/throwing_arm.star, in mm: the three printed holes as (X, height above the board), the circle they lie on
-# about the arm pivot, the arm edge that meets the sleeve (arm frame), and the sleeve's radius with its rubber.
-STOP_HOLES = {"front": (-120.9, 134.1), "middle": (-131.8, 129.8), "rear": (-142.0, 124.1)}
-STOP_CIRCLE_R = 83.85
+# The stop: a sleeve on bolt D that the arm's top edge runs into. The stanchions' stop holes are read from
+# cad/stanchion_trigger.star as {name: (X, height above the board)} in mm, front hole first; the name is the arm
+# angle the hole is meant to stop the arm at. The first stanchions had only 48, 40 and 32.
+# From cad/throwing_arm.star: the arm edge that meets the sleeve (arm frame). The sleeve is 14.4 mm across bare
+# and 20 mm with its rubber.
+def _stop_holes():
+    src = (base.ROOT / "cad/stanchion_trigger.star").read_text()
+    return ast.literal_eval(re.search(r"^STOP_HOLES\s*=\s*(\{[^}]*\})", src, re.M).group(1))
+
+
+STOP_HOLES = _stop_holes()
+STOP_CIRCLE_R = base._const("cad/stanchion_trigger.star", "STOP_CIRCLE_R")
 ARM_TOP_EDGE = ((-118.0, 4.0), (-52.0, 35.0))
 SLEEVE_R, SLEEVE_BARE_R = 10.0, 7.2
 
@@ -376,9 +385,6 @@ def describe(r):
         r["psi_last"], r["t_last"], r["speed"], r["elev"], r["beyond"], r["carry"])
 
 
-RECOMMENDED_STOP = 57.0     # past the ball's own release at dead centre, short of the horn tip reaching the board
-
-
 def at_stops(model, angles):
     """Results for a list of stop angles (any order, need not be whole degrees), from one unstopped run."""
     free = model.run(marks=sorted(set(angles)))
@@ -427,47 +433,47 @@ def main():
     print()
     print("stops you can build (sleeve on bolt D; the arm's top edge runs into it):")
     print("  hole and sleeve                                  arm stops   lands past front edge   arm hits stop   peak cord")
-    front = STOP_HOLES["front"]
-    new = stop_hole(RECOMMENDED_STOP)
-    builds = [("rear hole, rubber to 20 mm", STOP_HOLES["rear"], SLEEVE_R), ("middle hole, rubber to 20 mm", STOP_HOLES["middle"], SLEEVE_R),
-              ("front hole, rubber to 20 mm (as designed)", front, SLEEVE_R), ("front hole, one turn of tape, 16 mm", front, 8.0),
-              ("front hole, bare sleeve, 14.4 mm", front, SLEEVE_BARE_R), ("new hole, rubber to 20 mm", new, SLEEVE_R)]
+    names = sorted(STOP_HOLES, reverse=True)
+    builds = [("hole %d, rubber to 20 mm" % n, STOP_HOLES[n], SLEEVE_R) for n in names]
+    if 48 in STOP_HOLES:        # ways to stop the arm later without the front hole, for the first stanchions
+        builds += [("hole 48, one turn of tape, 16 mm", STOP_HOLES[48], 8.0), ("hole 48, bare sleeve, 14.4 mm", STOP_HOLES[48], SLEEVE_BARE_R)]
     angles = [stop_angle(hole, rad) for _, hole, rad in builds]
     for (label, hole, rad), ang, r in zip(builds, angles, at_stops(m, angles)):
         if r is None:
             print("  %-46s  %5.1f deg   the arm does not get that far from this notch" % (label, ang))
             continue
         print("  %-46s  %5.1f deg        %5.2f m              %4.2f J        %3.0f N" % (label, ang, r["beyond"], r["arm_hit_j"], r["cord_peak"]))
-    print("  new hole: X %.1f mm, %.1f mm above the board; %.1f mm from the arm pivot hole, %.1f mm from the front stop hole" % (
-        new[0], new[1], STOP_CIRCLE_R, math.hypot(new[0] - front[0], new[1] - front[1])))
+    for n in names:
+        hole = STOP_HOLES[n]
+        print("  hole %d: X %.1f mm, %.1f mm above the board, %.2f mm from the arm pivot" % (
+            n, hole[0], hole[1], math.hypot(hole[0] - base.XP, hole[1] + base.T_BOARD - base.ZP)))
     if a.quick:
         return
 
+    hole_angles = [stop_angle(STOP_HOLES[n]) for n in names]
     print()
     print("every notch, metres past the front edge (speed m/s, angle up):")
-    print("  notch   front hole as designed      new hole")
-    two = [stop_angle(front), stop_angle(new)]
+    print("  notch   " + "".join("hole %-19d" % n for n in names))
     for notch in range(6, 0, -1):
-        got = at_stops(Model(notch=notch, mu=a.mu), two)
-        print("    %d     %s     %s" % (notch, *["%5.2f (%4.2f, %4.1f)" % (g["beyond"], g["speed"], g["elev"]) if g else "      not reached  " for g in got]))
+        got = at_stops(Model(notch=notch, mu=a.mu), hole_angles)
+        print("    %d     %s" % (notch, "    ".join("%5.2f (%4.2f, %4.1f)" % (g["beyond"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
 
     print()
-    print("sensitivity: earliest best stop, and what each build gives (metres past the front edge)")
-    print("  case                      best stop    there   front as designed   new hole   middle   rear")
+    print("sensitivity: earliest best stop, and what each hole gives (metres past the front edge)")
+    print("  case                      best stop    there   " + "".join("hole %-5d" % n for n in names))
     cases = [("as above", {}), ("no friction", dict(mu=0.0)), ("friction 0.6", dict(mu=0.6)),
              ("springs -20%", dict(e=base.E_SPRING * 0.8)), ("springs +20%", dict(e=base.E_SPRING * 1.2)),
              ("rest/cocked torque 0.3", dict(ratio=0.3)), ("rest/cocked torque 0.7", dict(ratio=0.7)),
              ("softer contact (k/5)", dict(k=2.0e5)), ("bouncier contact", dict(zeta=0.1)),
              ("cord 2 mm long", dict(cord_extra=2.0))]
-    four = [stop_angle(front), stop_angle(new), stop_angle(STOP_HOLES["middle"]), stop_angle(STOP_HOLES["rear"])]
     for label, kw in cases:
         mm_ = Model(notch=a.notch, **dict(dict(mu=a.mu), **kw))
         _, rr = sweep(mm_, stops)
         got = {s_: r_ for s_, r_ in zip(stops, rr) if r_ is not None}
         top = max(r_["beyond"] for r_ in got.values())
         bs = min(q for q in got if got[q]["beyond"] > top - 0.005)
-        f = [g["beyond"] if g else float("nan") for g in at_stops(mm_, four)]
-        print("  %-24s   %5.0f     %6.2f        %6.2f          %6.2f    %6.2f   %6.2f" % (label, bs, got[bs]["beyond"], f[0], f[1], f[2], f[3]))
+        f = [g["beyond"] if g else float("nan") for g in at_stops(mm_, hole_angles)]
+        print("  %-24s   %5.0f     %6.2f    %s" % (label, bs, got[bs]["beyond"], "".join("%6.2f    " % x for x in f)))
 
 
 if __name__ == "__main__":

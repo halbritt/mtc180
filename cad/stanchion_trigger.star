@@ -1,5 +1,13 @@
 # MTC-180 v5.1 (Floor-Flush): Left/Right Pivot & CoP-Stop Stanchions + Stop Sleeve + M4 Roller + Gravity Ratchet Sear
 # Zero rubber bands, 100% M4 hardware, zero supports on Bambu Lab H2S.
+#
+# Stanchions, second version (2026-11-30). Same outline, feet and bolt positions as the first, so they fit a board
+# drilled for the first and take the same arm, roller, sear and sleeve. Two changes:
+#   - Bolt holes are 4.6 mm. The first version's 4.2 mm holes printed too tight for an M4 bolt.
+#   - A fourth stop hole, in front of the other three, stops the arm at 56 deg, past the horn's dead centre
+#     (53 deg). analysis/horn_ball_sim.py: the throw is longest when nothing stops the arm before dead centre;
+#     there the cord starts to brake the arm and the ball leaves on its own. The first version's front hole
+#     (48 deg) stopped the arm 5 deg early.
 
 XP = -96.0
 ZP = 72.0
@@ -9,8 +17,17 @@ XS = -116.0
 ZS = 33.0
 T_BOARD = 18.0
 Y_CHEEK = 10.20   # 20.4 mm inner gap between stanchions clears the 12 mm arm + through-bolted M4 nut & washer
-# Quick-pin CoP stop holes by launch elevation (42/50/58 deg; horn reaches dead centre at 53.5 deg arm / 36.5 deg elev)
-STOP_HOLES = {42: (-120.9, 134.1), 50: (-131.8, 129.8), 58: (-142.0, 124.1)}
+BOLT_HOLE_D = 4.60   # M4 clearance as printed; 4.2 mm came out too tight
+# Stop holes for bolt D and its sleeve, 8 deg apart on a circle of radius STOP_CIRCLE_R about the arm pivot, as
+# (X, height above the board). The key is the arm angle, in whole degrees, at which the 20 mm rubber-wrapped sleeve
+# stops the arm's top edge; STOP_ARM_DEG has the exact angles. The horn's dead centre is at arm 53.0 deg and its
+# tip reaches the board at 63.7 deg. 48, 40 and 32 are the first version's holes (labelled 42, 50 and 58 there,
+# after 90 deg minus the arm angle).
+STOP_CIRCLE_R = 83.85
+STOP_HOLES = {56: (-109.5, 136.8), 48: (-120.9, 134.1), 40: (-131.8, 129.8), 32: (-142.0, 124.1)}
+STOP_ARM_DEG = {56: 56.4, 48: 48.4, 40: 40.3, 32: 32.4}
+STOP_SLEEVE_R = 10.0
+GUIDE_HOLE = (-150.0, 27.0)   # bolt E, the pull-string guide: (X, height above the board)
 
 
 def _teardrop_yz(sk, cy, cz, r):
@@ -35,13 +52,13 @@ def build_stanchion_cheek(side=1, name="stanchion_cheek"):
     sk = (
         sketch(XY, name=name + "_sk")
         .polygon(poly).polygon(w1).polygon(w2).polygon(w3)
-        .circle(2.10, center=(s * XP, ZP - T_BOARD))
-        .circle(2.10, center=(s * XR, ZR - T_BOARD))
-        .circle(2.10, center=(s * XS, ZS - T_BOARD))
-        .circle(2.20, center=(s * -150.0, 27.0))
+        .circle(BOLT_HOLE_D / 2.0, center=(s * XP, ZP - T_BOARD))
+        .circle(BOLT_HOLE_D / 2.0, center=(s * XR, ZR - T_BOARD))
+        .circle(BOLT_HOLE_D / 2.0, center=(s * XS, ZS - T_BOARD))
+        .circle(BOLT_HOLE_D / 2.0, center=(s * GUIDE_HOLE[0], GUIDE_HOLE[1]))
     )
     for hx, hz in STOP_HOLES.values():
-        sk = sk.circle(2.10, center=(s * hx, hz))
+        sk = sk.circle(BOLT_HOLE_D / 2.0, center=(s * hx, hz))
     plate = extrude(sk, 9.0, name=name + "_plate")
     flange = box(216.0, 5.5, 22.0, at=(-158.0 if s > 0 else -58.0, 0.0, 0.0), name=name + "_flange")
     cuts = [

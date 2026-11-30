@@ -4,22 +4,24 @@
 #   2. All 3 Victor mousetraps lay DEAD FLAT (0.00 deg) right-side up on the floor-flush base; springs unaltered.
 #   3. Exact IMG_4479.jpg black torsion-spring legs (X = 0..25.7 mm) clear the X >= 28.5 mm bail coupler by > 2.0 mm.
 #   4. Cocked golf ball bottom sits < 3.00" across Notches 6, 5, and 4 (1.09", 2.02", 2.96") in an open 45-deg V-cup.
-#   5. Through-bolted M4 cord horn (dead centre +5.5 deg past 42 deg stop): taut cord 171 -> 32 deg, > 5.1 m carry.
+#   5. Through-bolted M4 cord horn, dead centre at arm 53 deg. The front stop hole (56 deg) lets the arm cross it,
+#      so the cord brakes the arm and the ball leaves on its own (analysis/horn_ball_sim.py); the other three
+#      holes (48, 40, 32 deg) stop the arm before dead centre for shorter, steeper throws.
 #   6. Zero rubber bands: gravity-counterweighted ratchet sear verified across all 6 range notches + rear pull-string.
 
 load("bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "R_PULL", "X_M4", "M4_YS")
 load("throwing_arm.star", "build_throwing_arm", "L_BALL", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H", "NOTCH_PSIS")
 load("linkage.star", "XH", "R_ROLL_EFF", "TH_REST", "TH_COCK_FULL", "cord_path", "bail_angle")
-load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES")
+load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R")
 
-launch_deg = param("launch_deg", 42, min=42, max=58, step=8, doc="Pin-indexed launch elevation hole (42, 50, or 58 deg)")
+stop_deg = param("stop_deg", 56, min=32, max=56, step=8, doc="Stop hole, named by the arm angle at which the sleeve stops the arm (56 = front, longest throw; 48, 40, 32)")
 notch = param("notch", 6, min=1, max=6, step=1, doc="Ratchet sear range notch (6 = max throw, 1 = short; see `mise run camsim`)")
 stroke = param("stroke", -0.20, min=-0.20, max=1.40, step=0.02)
 
 ZH = T_BOARD + 8.0 + 3.50
 NOTCH_LIST = list(reversed(NOTCH_PSIS))
 psi_cock = NOTCH_LIST[notch - 1]
-psi_stop = 90.0 - launch_deg
+psi_stop = 1.0 * stop_deg      # whole degrees: the arm's top edge is then 0.3 to 0.4 mm short of the rubber sleeve
 sweep_t = math.clamp(stroke, 0.0, 1.0)
 psi_arm = psi_cock + (psi_stop - psi_cock) * sweep_t
 
@@ -91,7 +93,7 @@ st_r = build_stanchion_cheek(side=1, name="str_raw").rotate(90.0, axis=(1.0, 0.0
 st_l = build_stanchion_cheek(side=-1, name="stl_raw").rotate(90.0, axis=(1.0, 0.0, 0.0)).rotate(180.0, axis=(0.0, 0.0, 1.0)).translate((0.0, Y_CHEEK, T_BOARD + 0.01), name="stanchion_left_posed")
 
 stop_sl, roller_raw, pawl_raw = build_trigger_and_rollers(prefix="assy")
-shx, shz = STOP_HOLES[launch_deg]
+shx, shz = STOP_HOLES[stop_deg]
 stop_posed = stop_sl.translate((0.0, 0.0, -9.9)).rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((shx, 0.0, T_BOARD + shz), name="stop_sleeve_posed")
 stop_rubber = cylinder(10.0, 19.2, name="srb").translate((0.0, 0.0, -9.6)).rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((shx, 0.0, T_BOARD + shz), name="stop_rubber_sleeve")
 stop_rubber = subtract([stop_rubber, cylinder(7.25, 20.4, at=(0.0, 0.0, -10.2)).rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((shx, 0.0, T_BOARD + shz))], kernel=kernel.mesh, name="stop_rubber_wrap")
@@ -124,7 +126,11 @@ pull_handle.material(preset=preset.petg_glossy, color="#D6001C")
 bx0 = XP + (-L_BALL - 1.30) * math.cos(psi_arm) + 1.30 * math.sin(psi_arm)
 bz0 = ZP + (L_BALL + 1.30) * math.sin(psi_arm) + 1.30 * math.cos(psi_arm)
 ft = math.clamp((stroke - 1.0) * 0.12, 0.0, 0.05)
-v0 = 6930.0 if launch_deg == 42 else (6200.0 if launch_deg == 50 else 5760.0)
+# Ball speed (mm/s) and direction (deg above horizontal) as it leaves, at full cock, from `mise run hornsim`.
+# With the front stop the ball leaves at arm 53.4 deg, 3 deg before the arm reaches its stop; the animation keeps it
+# in the cup until the stop.
+FLIGHT = {56: (7530.0, 44.1), 48: (7170.0, 46.7), 40: (6410.0, 53.1), 32: (5870.0, 59.3)}
+v0, launch_deg = FLIGHT[stop_deg]
 ball = sphere(21.335, center=(bx0 + v0 * math.cos(launch_deg) * ft, 0.0, bz0 + v0 * math.sin(launch_deg) * ft - 0.5 * 9806.65 * ft * ft), name="regulation_golf_ball")
 ball.material(preset=preset.abs, color="#f5f6fa", roughness=0.24, texture="dots", scale=4.2)
 
@@ -140,11 +146,10 @@ animation("floor_flush_catapult_launch", [
 def verify_floor_flush_rubric_and_clearances():
     assert_solid(coupler_posed)
     assert_solid(arm_posed)
-    # Linkage: full cock holds bails at TH_COCK_FULL, cord stays taut through stroke, and horn has >= 5 deg dead-centre margin past stop
+    # Linkage: full cock holds bails at TH_COCK_FULL and the cord stays taut through the stroke
     if stroke <= 0.0 and notch == 6:
         assert_true(abs(theta_bail - TH_COCK_FULL) < 0.2, msg="Full-cock bail angle %s, expected %s" % (theta_bail, TH_COCK_FULL))
     assert_true(theta_bail > TH_REST + 5.0, msg="Cord goes slack at stroke=%s" % stroke)
-    assert_true(cord_path(TH_REST, psi_stop + 4.8, LINK)[0] < cord_path(TH_REST, psi_stop, LINK)[0], msg="Horn dead-centre margin < 4.8 deg past stop")
     for cord in [dc1, dc2]:
         for obs in [arm_posed, coupler_posed, base_board, st_r, st_l, stop_rubber] + traps_wood + springs_fixed:
             dco = distance(cord, obs)
@@ -179,5 +184,46 @@ def verify_floor_flush_rubric_and_clearances():
     return arm_posed.volume()
 
 
+def _dead_centre():
+    # Arm angle at which the cord post, the arm pivot and the roller line up: the cord's path from the roller to
+    # the post is then at its shortest, and past it the cord pulls the arm back instead of forward.
+    best, shortest = 0.0, 1.0e9
+    for i in range(400, 700):
+        length = cord_path(TH_REST, i / 10.0, LINK)[0]
+        if length < shortest:
+            best, shortest = i / 10.0, length
+    return best
+
+
+PSI_DEAD = _dead_centre()
+PSI_BOARD = HORN_A + math.asin((ZP - T_BOARD - 8.8) / HORN_R)      # the horn tip (8.8 mm about the cord post) on the board
+
+
+def verify_stop_holes():
+    # Front hole: the arm must cross dead centre before it meets the stop, by enough that the ball has gone
+    # (it leaves 0.4 deg past dead centre), and must stop well short of the horn tip reaching the board.
+    # The other holes stop the arm before dead centre, as the first stanchions' front hole did.
+    stop_at = STOP_ARM_DEG[stop_deg]
+    if stop_deg == 56:
+        assert_true(stop_at >= PSI_DEAD + 2.5, msg="front stop at %s deg is less than 2.5 deg past dead centre (%s)" % (stop_at, PSI_DEAD))
+        assert_true(stop_at <= PSI_BOARD - 5.0, msg="front stop at %s deg is less than 5 deg short of the horn reaching the board (%s)" % (stop_at, PSI_BOARD))
+    else:
+        assert_true(stop_at <= PSI_DEAD - 4.0, msg="stop at %s deg is less than 4 deg before dead centre (%s)" % (stop_at, PSI_DEAD))
+    # The hole's position must agree with its name: one degree before the stop the arm is clear of the rubber
+    # sleeve, and at the whole-degree pose it is within 0.6 mm of touching.
+    if stroke >= 1.0:
+        gap = distance(arm_posed, stop_rubber)
+        assert_true(not gap.overlap and gap.distance < 0.6, msg="arm at %s deg is %s mm from the %s deg stop sleeve (overlap %s)" % (psi_arm, gap.distance, stop_deg, gap.overlap))
+        for obs in [base_board, st_r, st_l, roller_posed] + traps_wood:
+            assert_true(not distance(arm_posed, obs).overlap, msg="arm on the %s deg stop hits %s" % (stop_deg, obs.name))
+        assert_true(not distance(post_screw, st_r).overlap and not distance(post_screw, st_l).overlap, msg="cord post bolt hits a stanchion on the %s deg stop" % stop_deg)
+        assert_true(not distance(ball, stop_rubber).overlap, msg="ball in the cup touches the %s deg stop sleeve" % stop_deg)
+    for hx, hz in STOP_HOLES.values():
+        r = math.sqrt((hx - XP) * (hx - XP) + (hz + T_BOARD - ZP) * (hz + T_BOARD - ZP))
+        assert_true(abs(r - 83.85) < 0.1, msg="stop hole at %s, %s is %s mm from the arm pivot" % (hx, hz, r))
+    return PSI_DEAD, PSI_BOARD
+
+
 test("floor-flush rubric compliance + IMG_4479 spring clearance (>2mm) + 8-pose sweep", verify_floor_flush_rubric_and_clearances, sweep={"stroke": [-0.20, -0.02, 0.06, 0.25, 0.50, 0.75, 0.98, 1.30]})
 test("all 6 ratchet quadrant notches engage gravity sear cleanly + Notches 4-6 < 3 in", verify_floor_flush_rubric_and_clearances, sweep={"notch": [1, 2, 3, 4, 5, 6]})
+test("each stop hole stops the arm where its name says; the front one past dead centre, short of the board", verify_stop_holes, sweep={"stop_deg": [32, 40, 48, 56], "stroke": [1.0]})

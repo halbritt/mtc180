@@ -16,7 +16,7 @@ plate_images("mtc180_stanchion_kit_h2s.3mf", background="studio")
 
 dwg = drawing(
     kit, view="three-view", sheet="A3", hidden="dashed", units="mm",
-    title="MTC-180 v5.1 Floor-Flush Stanchions (42/50/58 deg CoP Holes), Stop Sleeve, M4 Roller & Gravity Ratchet Sear",
+    title="MTC-180 v5.1 Floor-Flush Stanchions (Stop Holes at Arm 56/48/40/32 deg), Stop Sleeve, M4 Roller & Gravity Ratchet Sear",
     name="stanchion_kit_sheet",
 )
 export_pdf(dwg, "mtc180_stanchion_kit_drawing.pdf")
