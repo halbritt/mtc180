@@ -35,6 +35,10 @@ run = "python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.
 description = "Rewrite docs/build_sheet.html, the printable assembly sheet, from the CAD dimensions"
 run = "uv run --with pillow python3 scripts/make_build_sheet.py"
 
+[tasks.drill-template]
+description = "Rewrite docs/drill_template.pdf, the full-size paper template for the board's screw holes"
+run = "uv run --with reportlab python3 scripts/make_drill_template.py"
+
 [tasks.animate]
 description = "Render and tight-crop the 64-frame floor-flush catapult + rear trigger + golf-ball launch animated GIF"
 run = """

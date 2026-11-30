@@ -124,7 +124,7 @@ Bambu Studio 02.09.01.70 estimates **4 h 22 min and 194 g** for the plate. Filam
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
-**Building it:** print the [build sheet](https://artifact.harm.org/8ugm6r/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/8ugm6r/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts.
+**Building it:** print the [build sheet](https://artifact.harm.org/8ugm6r/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/8ugm6r/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`docs/drill_template.pdf`, written by `scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
 
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).
