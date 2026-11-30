@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTC-180 shopping list</title>
+<style>
+:root { --bg: #fbfaf7; --ink: #1c1b19; --dim: #5f5b54; --line: #d9d4ca; --card: #ffffff; --accent: #c2410c; --done: #8a857c; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #171614; --ink: #ece8e1; --dim: #a8a297; --line: #38352f; --card: #201f1c; --accent: #fb923c; --done: #77726a; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 1.5rem; margin: 0 0 4px; }
+.sub { color: var(--dim); margin: 0 0 20px; }
+h2 { font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin: 26px 0 8px; }
+ul { list-style: none; margin: 0; padding: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+li { border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+label { display: grid; grid-template-columns: 28px 1fr; gap: 10px; padding: 12px 14px; cursor: pointer; }
+input { width: 22px; height: 22px; margin: 2px 0 0; accent-color: var(--accent); }
+.item { font-weight: 600; }
+.buy { display: inline-block; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.why { display: block; color: var(--dim); font-size: 0.92rem; margin-top: 2px; }
+input:checked + span .item, input:checked + span .buy { color: var(--done); text-decoration: line-through; }
+.note { color: var(--dim); font-size: 0.92rem; margin: 10px 2px 0; }
+@media print { body { background: #fff; } ul { border-color: #999; } li { border-color: #bbb; } }
+</style>
+</head>
+<body>
+<main>
+<h1>MTC-180 shopping list</h1>
+<p class="sub">Home Depot. Sizes come from the CAD model. Roughly $30 without the last section.</p>
+
+<h2>Fasteners aisle: metric drawers</h2>
+<ul>
+<li><label><input type="checkbox"><span><span class="item">M4-0.7 &#215; 45 mm machine screws, pan head</span> &nbsp;<span class="buy">need 5: 3 bags of 2</span>
+<span class="why">The five bolts through both stanchions. 50 mm is just as good. 40 mm is too short to take a nut.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">M4-0.7 &#215; 16 mm machine screw, pan head</span> &nbsp;<span class="buy">need 1: 1 bag</span>
+<span class="why">Cord post on the arm.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">M4-0.7 &#215; 6 mm machine screws, pan head</span> &nbsp;<span class="buy">need 6: 2 bags of 3</span>
+<span class="why">Hold the trap wires in the orange coupler. 8 mm works too; it pokes 3 mm out the underside.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">M4 flat washers, the small ones (9 mm across)</span> &nbsp;<span class="buy">need 6: 2 bags of 4</span>
+<span class="why">Coupler only. Its printed seats take 9.5 mm at most, so not fender washers.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">M4 nylon lock nuts</span> &nbsp;<span class="buy">need 3: 2 bags of 2</span>
+<span class="why">Arm, roller and sear bolts. Those nuts stay a little loose so the parts turn, and a lock nut will not shake off. On a 45 mm bolt use a washer under the head only, or the lock nut runs out of thread. If there are none, buy two more bags of plain nuts.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">M4 hex nuts, plain</span> &nbsp;<span class="buy">need 3: 2 bags of 2</span>
+<span class="why">Stop-sleeve bolt, string bolt, cord post. The cord post must have a plain nut: a lock nut is too tall and rubs the stanchion.</span></span></label></li>
+</ul>
+
+<h2>Fasteners aisle: ordinary</h2>
+<ul>
+<li><label><input type="checkbox"><span><span class="item">#8 flat washers (7/16 in across)</span> &nbsp;<span class="buy">need about 20: 1 bag</span>
+<span class="why">Spacers either side of the arm (three or four a side), one on the cord post, the rest under bolt heads, nuts and foot screws.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">#6 &#215; 3/4 in screws, pan head (sheet-metal type)</span> &nbsp;<span class="buy">need 6</span>
+<span class="why">Stanchion feet. Not countersunk: those wedge the printed feet apart. Not longer: 1 in comes out under the board.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">#6 &#215; 3/4 in wood screws, flat head</span> &nbsp;<span class="buy">need 6</span>
+<span class="why">Two per trap, driven flush.</span></span></label></li>
+</ul>
+
+<h2>Electrical aisle</h2>
+<ul>
+<li><label><input type="checkbox"><span><span class="item">3M Temflex rubber splicing tape, 3/4 in &#215; 22 ft (model 2155)</span> &nbsp;<span class="buy">1 roll</span>
+<span class="why">The bumper. Wind it round the blue stop sleeve until it is 20 mm (3/4 in) across. The tape is as wide as the sleeve and fuses to itself into solid rubber. Leftover goes on the traps where the bails land.</span></span></label></li>
+</ul>
+<p class="note">Second choice for the bumper: clear vinyl tubing, 5/8 in inside &#215; 7/8 in outside, sold by the foot in plumbing. Cut a 20 mm ring and slip it over the sleeve with a few turns of tape underneath.</p>
+
+<h2>Rope aisle, only if there is no braided fishing line at home</h2>
+<ul>
+<li><label><input type="checkbox"><span><span class="item">#18 braided mason line</span> &nbsp;<span class="buy">1 small spool</span>
+<span class="why">Polyester if they have it, otherwise nylon. Braided, not twisted. Nylon stretches: after the first few shots, check the cord length again and re-tie. Braided fishing line of 50 lb or more is better than anything in this aisle.</span></span></label></li>
+</ul>
+
+<h2>Only if you do not already have them</h2>
+<ul>
+<li><label><input type="checkbox"><span><span class="item">3/4 in plywood, at least 18&#189; &#215; 8 in</span>
+<span class="why">A 2 ft &#215; 2 ft project panel is enough.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">3 Victor wooden mousetraps</span>
+<span class="why">The same kind the coupler was measured from.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">Drill bits: 5/64 in and 11/64 in</span>
+<span class="why">5/64 for pilot holes in the board and traps. 11/64 to open any printed hole a bolt binds in.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">A small clamp that opens 2 in</span>
+<span class="why">Holds the trap bails down while the drive cord is tied.</span></span></label></li>
+<li><label><input type="checkbox"><span><span class="item">Safety glasses</span>
+<span class="why">Three traps fire together.</span></span></label></li>
+</ul>
+
+<p class="note">If the M4 drawer is empty: #8-32 &#215; 2 in machine screws with #8-32 nuts can stand in for the long bolts, but they are slightly fatter than M4, so run the 11/64 in bit through every printed hole they pass through. The coupler screws and the cord post still want M4.</p>
+</main>
+<script>
+(function () {
+  var boxes = document.querySelectorAll('input[type="checkbox"]');
+  var key = 'mtc180-shopping';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) { saved = {}; }
+  boxes.forEach(function (box, i) {
+    box.checked = !!saved[i];
+    box.addEventListener('change', function () {
+      saved[i] = box.checked;
+      try { localStorage.setItem(key, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+})();
+</script>
+</body>
+</html>

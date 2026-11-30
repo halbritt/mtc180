@@ -124,13 +124,13 @@ Bambu Studio 02.09.01.70 estimates **4 h 22 min and 194 g** for the plate. Filam
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
-**Building it:** print the [build sheet](https://artifact.harm.org/2h7pdb/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. It also lists two things this BOM leaves out: a fifth `M4 × 45` bolt for the pull string to run over, and spacers either side of the arm on its pivot bolt.
+**Building it:** print the [build sheet](https://artifact.harm.org/8ugm6r/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/8ugm6r/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts.
 
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).
-- **3-Bail Coupler Locks:** `6×` `M4 × 6–8 mm` screws + `6×` `M4` fender washers (`9–12 mm` OD) into the self-tapping `Ø3.5 mm` bosses.
-- **Through-Bolted Cord Post:** `1×` `M4 × 16 mm` bolt + `1×` `M4` fender washer (`≤ 12 mm` OD) + `1×` `M4` hex nut clamping across the horn tip (`cord loop turns on the Ø7.6 mm printed collar centered on Y = 0`).
-- **Stanchion Axles & Mounting:** `4×` `M4 × 45 mm` bolts/pins (arm pivot, front cord roller, gravity sear pivot, and quick-pin CoP stop sleeve across the `20.4 mm` stanchion gap) + `6×` `M4` or `#6` wood screws through the outboard stanchion L-flanges into the plywood base.
+- **3-Bail Coupler Locks:** `6×` `M4 × 6 mm` screws (`8 mm` also fits) + `6×` standard `M4` flat washers (`9 mm` OD) into the self-tapping `Ø3.5 mm` bosses. The printed washer seats take at most `9.5 mm`; a wider washer rides up on the seat's rear lip.
+- **Through-Bolted Cord Post:** `1×` `M4 × 16 mm` bolt + `1×` wide washer (`11–12 mm` OD: an `M4` fender or a `#8` flat washer) + `1×` plain `M4` hex nut (a lock nut is taller than the `4.2 mm` side gap) clamping across the horn tip (`cord loop turns on the Ø7.6 mm printed collar centered on Y = 0`).
+- **Stanchion Axles & Mounting:** `5×` `M4 × 45 mm` bolts/pins (arm pivot, front cord roller, gravity sear pivot, quick-pin CoP stop sleeve, and the pull-string guide in the small rear holes) across the `20.4 mm` stanchion gap; `50 mm` also works, `40 mm` is too short for a nut. About `4 mm` of washers either side of the arm on its pivot bolt keep it centred. `6×` `#6 × 3/4 in` pan-head screws with washers through the outboard stanchion L-flanges into the plywood base, and `6×` `#6 × 3/4 in` flat-head wood screws for the traps.
 - **Cord & Cushioning:** Non-stretch braided Dacron/nylon cord (`~260 mm` drive cord + `~300 mm` rear trigger string) and `2.8–3 mm` adhesive rubber/foam strip on the CoP stop sleeve and front bail landing pad.
 
 ## Browser shot telemetry
