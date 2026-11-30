@@ -253,7 +253,7 @@ def main():
 </ul><ul>
 <li>About 20 #8 washers, 11 mm across: six to eight as spacers on bolt A, one on the cord post, the rest under bolt heads, nuts and foot screws</li>
 <li>6 pan-head screws, #6 &#215; &#190; in, with washers, for the stanchion feet. 6 flat-head wood screws, #6 &#215; &#190; in, for the traps. Longer screws come out under the board</li>
-<li>Cord that does not stretch: braided fishing line, Dacron or Kevlar. About 300 mm for the drive cord and 400 mm for the pull string</li>
+<li>Cord that does not stretch and breaks at 100 lb or more: braided fishing line (80 lb at least), Dacron or Kevlar. About 300 mm for the drive cord and 400 mm for the pull string</li>
 <li>Rubber about 3 mm thick for the stop sleeve. Rubber splicing tape &#190; in wide, wound on, is the easy way</li>
 </ul></div>
 
