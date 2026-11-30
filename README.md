@@ -52,6 +52,7 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 - `cad/linkage.star` — Exact drive-cord kinematics (eye → roller → horn post) shared by the assembly.
 - `cad/installed_floorflush.star` — Full 8-pose launch + 6-notch sear, `< 3"` rubric, cord-path & `IMG_4479` spring-clearance test suite + 64-frame launch animation.
 - `analysis/cam_launch_sim.py` — Launch model for the cord linkage (taut/slack cord, bail and arm inertia); prints the range table.
+- `analysis/horn_ball_sim.py` — The same linkage with the ball free in its cup and the cord followed past dead centre; finds the best stop angle (see [below](#best-stop-angle-model-mise-run-hornsim)).
 - `cad/direct_arm.star`, `cad/direct_trigger.star`, `cad/installed_direct.star`, `analysis/direct_arm_sim.py` — Direct-drive rail-arm alternative (arm bolted to the coupler) and its launch model.
 - `fea/run_floorflush_fea.py` — CalculiX 2.23 `C3D8I` two-phase FDM (`PETG_SHELL` + `PETG_GYROID15`) solver.
 
@@ -61,6 +62,7 @@ mise run export     # Rebuild exports/*.stl, *.3mf, *.pdf, *.svg (and exports/di
 mise run animate    # Rebuild both 64-frame floor-flush and direct-drive animated launch GIFs
 mise run fea        # Run CalculiX 2.23 C3D8I two-phase FDM stress & inertia study
 mise run camsim     # Cord-linkage launch model: range table and sensitivities (--cam 96.5 --th-cock 156 = the old cam)
+mise run hornsim    # The same linkage with the ball free in its cup: best stop angle, buildable stops, every notch
 mise run sim        # Direct-drive 2-DOF rolling/sliding rail launch model across all 20 backstop positions
 ```
 
@@ -88,6 +90,27 @@ mise run sim        # Direct-drive 2-DOF rolling/sliding rail launch model acros
 - These are model numbers (`2.12 J` assumed for three traps over `180°`). With springs `20%` weaker, full-cock carry is `4.1 m`; `20%` stronger, `6.1 m`. Calibrate on the real machine before Day 2.
 - **Strict `< 3"` Day 2 mode:** Notches **#6, #5, and #4** all hold the cocked golf ball strictly within `3.00"` of the floor (`1.08"`, `2.02"`, `2.96"`). Combining Notches `#6/#5/#4` with the `42° / 50° / 58°` quick-pin stop holes covers **`1.7 m` to `5.1 m`** without ever exceeding `3.00"` ball height.
 - **Tying the cord:** push the arm down into Notch #6 (`-8.2°`) and tie the non-stretch loop onto the `Ø7.6 mm` horn collar so the bails sit `~2°` off flat back (`171°`); tighten the `M4 × 16` bolt + washer + rear hex nut (`1–2 mm` longer cord only shifts carry by `0.16–0.28 m`).
+
+### Best stop angle (model, `mise run hornsim`)
+
+`analysis/horn_ball_sim.py` drops the range table's assumption that the ball is fixed to the arm until the stop. The ball is free in the cup and held only by contact; the linkage is followed past the horn's dead centre, where the cord brakes the arm instead of driving it. With an outer wall added to the cup it reproduces `camsim` (`6.91` against `6.93 m/s` at the front hole, same `84 N` cord peak).
+
+- **The ball stays in the cup, but not seated.** From about arm `24°` it rides up the cup's `6.3 mm` outer lip, and it leaves moving outward as well as forward, about `5°` to `7°` steeper than `90° − stop angle`.
+- **Distance rises until the horn's dead centre at arm `53°`.** There the cord starts to brake the arm and the ball leaves by itself (`53.4°`, `7.5 m/s`, `44°` up). A stop anywhere from `53°` to the `63.7°` at which the horn tip reaches the board gives the same throw; without a stop the horn hits the board with `0.21 J`.
+- **The printed front hole stops the arm at `48.4°`**, `5°` early. The design put it there on purpose, to keep the arm from crossing dead centre. In the model that costs `0.6 m` at full cock.
+
+| Stop at full cock (notch 6) | Arm stops at | Lands past the board's front edge | Arm meets the stop with | Peak cord load |
+| --- | --- | --- | --- | --- |
+| Rear hole, rubber to `20 mm` | `32.4°` | `2.77 m` | `0.43 J` | `34 N` |
+| Middle hole, rubber to `20 mm` | `40.3°` | `3.76 m` | `0.49 J` | `34 N` |
+| Front hole, rubber to `20 mm` (as designed) | `48.4°` | `5.04 m` | `0.42 J` | `91 N` |
+| Front hole, one turn of rubber tape (`16 mm`) | `50.4°` | `5.40 m` | `0.37 J` | `124 N` |
+| Front hole, bare sleeve (`14.4 mm`) | `51.3°` | `5.51 m` | `0.35 J` | `134 N` |
+| New hole `12.6 mm` in front of the front hole, rubber to `20 mm` | `57.0°` | `5.63 m` | `0.31 J` | `140 N` |
+
+The new hole is at `X = −108.6 mm`, `136.9 mm` above the board: on the printed holes' arc, `83.85 mm` from the arm pivot hole, with `6.3 mm` of plate left to the stanchion's top edge. The CAD does not have it; `STOP_HOLES` in `cad/stanchion_trigger.star` is unchanged.
+
+Distances here are measured from the board's front edge. The ball leaves the cup about `0.36 m` behind it, so the range table's carries, measured from the release point, are that much longer. Air drag takes off about `4%`. The best stop is `53°` or later in every case tried (friction `0` to `0.6`, springs `±20%`, a softer or bouncier contact, a `2 mm` longer cord); the distance itself moves with the assumed spring energy, from `4.4 m` to `6.9 m` at the new hole. The model treats the stop as instant and is two-dimensional: once the ball is up on the lip nothing centres it sideways. None of it is checked against a real shot.
 
 ## Bambu Lab H2S Print Plates (PETG, Supports OFF, Arachne ON, 15% Gyroid)
 

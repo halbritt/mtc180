@@ -1,0 +1,474 @@
+"""Launch model of the v5.1 cord-and-horn catapult with the ball free to move in its cup.
+
+`cam_launch_sim.py` treats the ball as fixed to the arm until the arm meets its stop. This model drops that
+assumption. The ball is a rigid sphere that rests in the arm's cup and touches it only through contact forces:
+the floor that pushes it, the inner wall on the pivot side, and the low lip on the outer side (6.3 mm high,
+meeting the ball about 45 degrees below its equator). The ball can slide, roll, climb the lip and leave the
+cup at any time. The cord, horn and bails are the same linkage as in `cam_launch_sim.py`, here followed past
+the horn's dead centre, where the cord starts to brake the arm instead of driving it.
+
+Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
+pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
+
+What the model leaves out: air drag (see --drag), the arm's stop taking a finite distance, the ball touching
+anything but the cup, and all of the spring uncertainty that `cam_launch_sim.py` describes. The spring energy
+(2.12 J for three traps) is ASSUMED, not measured. Nothing here has been checked against a real shot.
+
+    mise run hornsim                  # stop-angle sweep at full cock, with the sensitivity cases
+    mise run hornsim -- --retain      # check: a cup the ball cannot leave reproduces cam_launch_sim.py
+    mise run hornsim -- --notch 5     # another notch
+"""
+import argparse
+import math
+import pathlib
+import sys
+
+import numpy as np
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import cam_launch_sim as base  # noqa: E402
+
+MM = 1e-3
+G = base.G
+R_BALL = 21.335 * MM
+M_BALL = base.M_BALL
+I_BALL = 0.4 * M_BALL * R_BALL ** 2          # solid sphere
+PX, PZ = base.XP * MM, base.ZP * MM          # arm pivot
+L_BALL = base.L_BALL                         # mm, pivot to the cup's origin
+FRONT_EDGE_X = 178.0 * MM                    # cad/installed_floorflush.star: the board spans X -292 .. 178
+T_BOARD = base.T_BOARD * MM
+M_ARM, I_ARM, CG_ARM = base.ARM_HORN         # arm without the ball: kg, kg m^2 about the pivot, c.g. in mm
+I_BAIL = base.I_BAIL
+
+# The cup, from cad/throwing_arm.star, in mm relative to the cup's origin (-L_BALL, 0) in the arm frame
+# (x along the arm toward the pivot, y toward the side the ball leaves from).
+# The floor and the inner wall carry a 45 degree V groove 5.2 mm wide; the ball rides on the groove's two edges,
+# 2.6 mm either side of the arm's mid-plane, so the surface the ball's centre "sees" sits a little below them.
+GROOVE_HALF = 2.6
+SEAT = math.sqrt(21.335 ** 2 - GROOVE_HALF ** 2) - 20.3      # ball centre is this far off the origin on x and y
+EFF = 21.335 - SEAT                                          # effective floor depth / wall distance
+WALL_TOP, LIP_FOOT_X, LIP_TOP_X, LIP_TOP_Y, ARM_END_X, ARM_BOTTOM = 17.0, -16.5, -18.8, -14.0, -21.0, -23.8
+
+
+def cup_outline(retain=False):
+    """Polyline of the cup surfaces the ball can touch, in mm in the arm frame."""
+    pts = [(24.8, 4.0), (24.8, WALL_TOP), (EFF, WALL_TOP), (EFF, -EFF)]
+    if retain:      # check case: an outer wall as tall as the inner one, touching the seated ball
+        pts += [(-SEAT - 21.335, -EFF), (-SEAT - 21.335, WALL_TOP)]
+    else:
+        pts += [(LIP_FOOT_X, -EFF), (LIP_TOP_X, LIP_TOP_Y), (ARM_END_X, LIP_TOP_Y), (ARM_END_X, ARM_BOTTOM)]
+    return [((x - L_BALL) * MM, y * MM) for x, y in pts]
+
+
+class Kinematics:
+    """Bail angle against arm angle for a taut cord, through and past the horn's dead centre."""
+
+    D_PSI = 0.02
+
+    def __init__(self, psi_cock, th_cock=base.TH_COCK_FULL, cord=None, psi_hi=64.0):
+        self.cord = cord if cord is not None else base.cord_len(th_cock, base.NOTCH_PSIS[5])
+        ths = np.arange(base.TH_REST, base.TH_MAX + 1e-9, 0.02)
+        lb = np.array([base.cord_len(t, 0.0) for t in ths])                    # falls as th rises
+        assert np.all(np.diff(lb) < 0), "bail-side cord length is not monotone"
+        self.psi0 = psi_cock
+        self.psis = np.arange(psi_cock, psi_hi + 1e-9, self.D_PSI)
+        need = self.cord - (np.array([base.cord_len(base.TH_REST, p) for p in self.psis]) - lb[0])
+        self.reachable = need[0] >= lb[-1] - 1e-9
+        th = np.interp(need, lb[::-1], ths[::-1])
+        self.loose = need > lb[0]            # bails on their pad and the cord still slack
+        self.jam = need < lb[-1]             # the cord is too short for the arm to be here
+        lev_h = np.array([base.horn_side(p)[2] for p in self.psis])
+        lev_b = np.array([base.bail_side(t)[2] for t in th])
+        self.th = th
+        self.lev_b = lev_b * MM
+        self.h1 = -lev_h / lev_b                                          # d th / d psi
+        self.h2 = np.gradient(self.h1, np.radians(self.psis))
+        sign = np.where(np.diff(np.sign(lev_h)) != 0)[0]
+        self.psi_dead = float(self.psis[sign[0]]) if len(sign) else float("nan")
+        self._tab = [x.tolist() for x in (self.th, self.h1, self.h2, self.lev_b)]
+        self._loose = self.loose.tolist()
+        self.n = len(self.psis)
+
+    def at(self, psi_deg):
+        """(th, h1, h2, lev_b, loose) at an arm angle in degrees, by linear interpolation."""
+        f = (psi_deg - self.psi0) / self.D_PSI
+        i = int(f)
+        if i < 0:
+            i, f = 0, 0.0
+        elif i >= self.n - 1:
+            i, f = self.n - 2, float(self.n - 1)
+        u = f - i
+        t = self._tab
+        return (t[0][i] + u * (t[0][i + 1] - t[0][i]), t[1][i] + u * (t[1][i + 1] - t[1][i]),
+                t[2][i] + u * (t[2][i + 1] - t[2][i]), t[3][i] + u * (t[3][i + 1] - t[3][i]), self._loose[i])
+
+
+class Model:
+    def __init__(self, notch=6, mu=0.3, e=base.E_SPRING, ratio=base.RATIO, retain=False, k=1.0e6, zeta=0.3,
+                 cord_extra=0.0):
+        self.psi_cock = base.NOTCH_PSIS[notch - 1]
+        cord = base.cord_len(base.TH_COCK_FULL, base.NOTCH_PSIS[5]) + cord_extra
+        self.kin = Kinematics(self.psi_cock, cord=cord)
+        self.mu, self.e, self.ratio = mu, e, ratio
+        self.k, self.c = k, 2.0 * zeta * math.sqrt(k * M_BALL)
+        self.cup = cup_outline(retain)
+        # The horn tip (8.8 mm radius about the cord post) meets the board here: the last possible stop.
+        self.psi_board = base.HORN_A + math.degrees(math.asin((base.ZP - base.T_BOARD - 8.8) / base.HORN_R))
+
+    # -- pieces of the equations of motion ---------------------------------------------------------------
+    def spring(self, th_deg):
+        return base.spring_torque(th_deg, self.e, self.ratio) if th_deg > base.TH_REST else 0.0
+
+    @staticmethod
+    def arm_gravity(psi):
+        """Torque of the bare arm's weight about the pivot; positive raises the ball end."""
+        return M_ARM * G * (CG_ARM[0] * math.cos(psi) + CG_ARM[1] * math.sin(psi)) * MM
+
+    def contact(self, psi, w, bx, bz, bvx, bvz, spin):
+        """Force on the ball, torque on its spin, torque on the arm and the largest normal force, from the cup."""
+        c, s = math.cos(psi), math.sin(psi)
+        pts = [(PX + x * c + y * s, PZ - x * s + y * c) for x, y in self.cup]
+        fx = fz = t_spin = t_arm = n_max = 0.0
+        seen = None
+        r2 = R_BALL * R_BALL
+        for i in range(len(pts) - 1):
+            ax, az = pts[i]
+            ex, ez = pts[i + 1][0] - ax, pts[i + 1][1] - az
+            u = ((bx - ax) * ex + (bz - az) * ez) / (ex * ex + ez * ez)
+            key = None
+            if u <= 0.0:
+                u, key = 0.0, i
+            elif u >= 1.0:
+                u, key = 1.0, i + 1
+            qx, qz = ax + u * ex, az + u * ez
+            dx, dz = bx - qx, bz - qz
+            d2 = dx * dx + dz * dz
+            if d2 >= r2:
+                continue
+            if key is not None:                  # a corner belongs to two segments: count it once
+                if seen is None:
+                    seen = set()
+                if key in seen:
+                    continue
+                seen.add(key)
+            d = math.sqrt(d2)
+            nx, nz = dx / d, dz / d
+            ox, oz = -R_BALL * nx, -R_BALL * nz              # contact point from the ball's centre
+            rx, rz = qx - PX, qz - PZ                        # contact point from the pivot
+            rvx = bvx + oz * spin - rz * w                   # ball surface relative to the cup surface
+            rvz = bvz - ox * spin + rx * w
+            vn = rvx * nx + rvz * nz
+            n = self.k * (R_BALL - d) - self.c * vn
+            if n <= 0.0:
+                continue
+            vt = -rvx * nz + rvz * nx
+            ft = -self.mu * n * math.tanh(vt / 0.02)
+            px, pz = n * nx - ft * nz, n * nz + ft * nx
+            fx += px
+            fz += pz
+            t_spin += px * oz - pz * ox
+            t_arm -= px * rz - pz * rx
+            n_max = max(n_max, n)
+        return fx, fz, t_spin, t_arm, n_max
+
+    def seat(self):
+        """Ball at rest in the cup with the arm latched at its notch: (x, z) of its centre."""
+        psi = math.radians(self.psi_cock)
+        x, y = (-L_BALL - SEAT) * MM, SEAT * MM
+        bx = PX + x * math.cos(psi) + y * math.sin(psi)
+        bz = PZ - x * math.sin(psi) + y * math.cos(psi)
+        bvx = bvz = spin = 0.0
+        dt = 2e-6
+        for step in range(100000):
+            fx, fz, ts, _, _ = self.contact(psi, 0.0, bx, bz, bvx, bvz, spin)
+            bvx = (bvx + fx / M_BALL * dt) * 0.9998           # extra damping: only the rest position matters
+            bvz = (bvz + (fz / M_BALL - G) * dt) * 0.9998
+            spin = (spin + ts / I_BALL * dt) * 0.9998
+            bx += bvx * dt
+            bz += bvz * dt
+        return bx, bz
+
+    def arm_step(self, s, t_arm, dt):
+        """Advance the arm, cord and bails by dt. `s` is [psi, w, th, wb, taut]; returns the cord tension."""
+        psi, w, th, wb, taut = s
+        kin = self.kin
+        th_c, h1, h2, lev_b, loose = kin.at(math.degrees(psi))
+        tension = 0.0
+        if taut:
+            tq = self.spring(th_c)
+            acc = (-h1 * tq + self.arm_gravity(psi) - I_BAIL * h1 * h2 * w * w + t_arm) / (I_ARM + I_BAIL * h1 * h1)
+            tension = (tq + I_BAIL * (h1 * acc + h2 * w * w)) / lev_b
+            if tension < 0.0 or loose:
+                taut, th, wb, tension = False, th_c, h1 * w, 0.0
+            else:
+                w += acc * dt
+                psi += w * dt
+                th, wb = th_c, h1 * w
+        if not taut:
+            w += (self.arm_gravity(psi) + t_arm) / I_ARM * dt
+            psi += w * dt
+            if th > base.TH_REST:
+                wb -= self.spring(th) / I_BAIL * dt
+                th += math.degrees(wb * dt)
+                if th <= base.TH_REST:
+                    th, wb = base.TH_REST, 0.0
+            th_c, h1, h2, lev_b, loose = kin.at(math.degrees(psi))
+            if not loose and th <= th_c:               # the bails take up the slack: the cord snaps taut
+                w = (I_ARM * w + I_BAIL * h1 * wb) / (I_ARM + I_BAIL * h1 * h1)
+                th, wb, taut = th_c, h1 * w, True
+        s[0], s[1], s[2], s[3], s[4] = psi, w, th, wb, taut
+        return tension
+
+    def run(self, stop=None, marks=(), start=None, dt=1e-6, t_max=0.5):
+        """Integrate from the cocked rest (or from a state saved at one of `marks`) until the ball is clear.
+
+        `stop` is the arm angle in degrees at which the arm halts dead. `marks` are arm angles at which the full
+        state is saved (returned under "marks"), so one unstopped run can be continued with a stop at each.
+        After the ball has gone the bare arm is followed on to its stop, to the board, or to where the cord
+        turns it back.
+        """
+        if start is None:
+            bx, bz = self.seat()
+            st = dict(t=0.0, arm=[math.radians(self.psi_cock), 0.0, self.kin.at(self.psi_cock)[0], 0.0, True],
+                      bx=bx, bz=bz, bvx=0.0, bvz=0.0, spin=0.0, t_last=0.0, n_peak=0.0, cord_peak=0.0)
+        else:
+            st = dict(start)
+        t, s = st["t"], list(st["arm"])
+        bx, bz, bvx, bvz, spin = st["bx"], st["bz"], st["bvx"], st["bvz"], st["spin"]
+        t_last, n_peak, cord_peak = st["t_last"], st["n_peak"], st["cord_peak"]
+        last = dict(psi=math.degrees(s[0]), w=s[1])
+        saved = {}
+        todo = sorted(m for m in marks if m > math.degrees(s[0]))
+        stop_rad = math.radians(stop) if stop is not None else None
+        board_rad = math.radians(self.psi_board)
+        hit = None                                         # (what the arm met, its kinetic energy then)
+
+        def arm(t_arm):
+            nonlocal cord_peak, hit
+            cord_peak = max(cord_peak, self.arm_step(s, t_arm, dt))
+            for limit, what in ((stop_rad, "stop"), (board_rad, "board")):
+                if limit is not None and s[0] >= limit:
+                    hit = (what, 0.5 * (I_ARM + I_BAIL * self.kin.at(math.degrees(limit))[1] ** 2) * s[1] ** 2)
+                    s[0], s[1], s[3] = limit, 0.0, 0.0
+                    return
+
+        while t < t_max:
+            fx, fz, ts, t_arm, n_now = self.contact(s[0], s[1], bx, bz, bvx, bvz, spin)
+            if n_now > 0.0:
+                t_last = t
+                last = dict(psi=math.degrees(s[0]), w=s[1])
+                n_peak = max(n_peak, n_now)
+            if hit is None:
+                arm(t_arm)
+                if todo and math.degrees(s[0]) >= todo[0]:
+                    saved[todo.pop(0)] = dict(t=t, arm=list(s), bx=bx, bz=bz, bvx=bvx, bvz=bvz, spin=spin,
+                                              t_last=t_last, n_peak=n_peak, cord_peak=cord_peak)
+            bvx += fx / M_BALL * dt
+            bvz += (fz / M_BALL - G) * dt
+            spin += ts / I_BALL * dt
+            bx += bvx * dt
+            bz += bvz * dt
+            t += dt
+            if t - t_last > 3e-3 and not todo:             # out of contact for 3 ms: the ball is on its own
+                break
+            if bz < R_BALL:                                # on the floor without ever leaving cleanly
+                break
+        free = t - t_last > 3e-3
+        cord_peak_ball = cord_peak
+        psi_max = math.degrees(s[0])
+        t_arm_end = t
+        while hit is None and t_arm_end < t + 0.3:         # the bare arm, until something turns or stops it
+            arm(0.0)
+            psi_max = max(psi_max, math.degrees(s[0]))
+            t_arm_end += dt
+            if s[1] <= 0.0:
+                break
+        out = dict(marks=saved, stop=stop, psi_last=last["psi"], t_last=t_last * 1e3, arm_rate=last["w"],
+                   speed=math.hypot(bvx, bvz), elev=math.degrees(math.atan2(bvz, bvx)), spin=spin, x=bx, z=bz,
+                   vx=bvx, vz=bvz, n_peak=n_peak, cord_peak=cord_peak, cord_peak_ball=cord_peak_ball, free=free,
+                   arm_end=hit[0] if hit else "cord", arm_hit_j=hit[1] if hit else 0.0, psi_max=psi_max)
+        out.update(flight(bx, bz, bvx, bvz))
+        return out
+
+
+def flight(x, z, vx, vz, cd=0.0):
+    """Landing of a ball thrown from (x, z) at (vx, vz): where its centre comes down to one ball radius."""
+    if cd <= 0.0:
+        disc = vz * vz + 2.0 * G * (z - R_BALL)
+        if disc < 0.0:
+            return dict(land_x=float("nan"), carry=float("nan"), beyond=float("nan"), apex=float("nan"))
+        t = (vz + math.sqrt(disc)) / G
+        land = x + vx * t
+        apex = z + max(vz, 0.0) ** 2 / (2.0 * G)
+    else:
+        kq = 0.5 * 1.20 * cd * math.pi * R_BALL ** 2 / M_BALL
+        x0, dt, apex = x, 1e-4, z
+        while z > R_BALL:
+            v = math.hypot(vx, vz)
+            vx -= kq * v * vx * dt
+            vz -= (G + kq * v * vz) * dt
+            x += vx * dt
+            z += vz * dt
+            apex = max(apex, z)
+        land, x = x, x0
+    return dict(land_x=land, carry=land - x, beyond=land - FRONT_EDGE_X, apex=apex)
+
+
+# The stop: a sleeve on bolt D that the arm's top edge runs into. From cad/stanchion_trigger.star and
+# cad/throwing_arm.star, in mm: the three printed holes as (X, height above the board), the circle they lie on
+# about the arm pivot, the arm edge that meets the sleeve (arm frame), and the sleeve's radius with its rubber.
+STOP_HOLES = {"front": (-120.9, 134.1), "middle": (-131.8, 129.8), "rear": (-142.0, 124.1)}
+STOP_CIRCLE_R = 83.85
+ARM_TOP_EDGE = ((-118.0, 4.0), (-52.0, 35.0))
+SLEEVE_R, SLEEVE_BARE_R = 10.0, 7.2
+
+
+def _edge_gap(hole, psi_deg):
+    """Distance from a stop hole's centre to the arm's top edge with the arm at psi, in mm."""
+    c, s = math.cos(math.radians(psi_deg)), math.sin(math.radians(psi_deg))
+    dx, dz = hole[0] - base.XP, hole[1] + base.T_BOARD - base.ZP
+    x, y = dx * c - dz * s, dx * s + dz * c                 # the hole in the arm's frame
+    (x0, y0), (x1, y1) = ARM_TOP_EDGE
+    ex, ey = x1 - x0, y1 - y0
+    length = math.hypot(ex, ey)
+    return ((x - x0) * -ey + (y - y0) * ex) / length
+
+
+def stop_angle(hole, radius=SLEEVE_R):
+    """Arm angle at which the arm's top edge meets a stop of this radius in this hole."""
+    lo, hi = 0.0, 80.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        if _edge_gap(hole, mid) > radius:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def stop_hole(psi_stop, radius=SLEEVE_R):
+    """Hole on the printed holes' circle that stops the arm at psi_stop: (X, height above the board) in mm."""
+    lo, hi = 60.0, 160.0                                    # polar angle of the hole about the arm pivot
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        hole = (base.XP + STOP_CIRCLE_R * math.cos(math.radians(mid)),
+                base.ZP - base.T_BOARD + STOP_CIRCLE_R * math.sin(math.radians(mid)))
+        if stop_angle(hole, radius) > psi_stop:
+            lo = mid
+        else:
+            hi = mid
+    return hole
+
+
+def sweep(model, stops):
+    free = model.run(marks=stops)
+    rows = []
+    for s in stops:
+        if s in free["marks"]:
+            rows.append(model.run(stop=s, start=free["marks"][s]))
+        else:                       # the arm never gets this far
+            rows.append(None)
+    return free, rows
+
+
+def describe(r):
+    return "ball leaves at arm %5.1f deg, %5.1f ms: %5.2f m/s at %5.1f deg up, lands %5.2f m past the front edge (carry %5.2f m)" % (
+        r["psi_last"], r["t_last"], r["speed"], r["elev"], r["beyond"], r["carry"])
+
+
+RECOMMENDED_STOP = 57.0     # past the ball's own release at dead centre, short of the horn tip reaching the board
+
+
+def at_stops(model, angles):
+    """Results for a list of stop angles (any order, need not be whole degrees), from one unstopped run."""
+    free = model.run(marks=sorted(set(angles)))
+    return [model.run(stop=s, start=free["marks"][s]) if s in free["marks"] else None for s in angles]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--notch", type=int, default=6)
+    ap.add_argument("--mu", type=float, default=0.3, help="friction between ball and cup")
+    ap.add_argument("--retain", action="store_true", help="check case: give the cup an outer wall the ball cannot climb")
+    ap.add_argument("--drag", type=float, default=0.45, help="drag coefficient used for the with-air figures")
+    ap.add_argument("--quick", action="store_true", help="only the stop-angle sweep")
+    a = ap.parse_args()
+
+    m = Model(notch=a.notch, mu=a.mu, retain=a.retain)
+    lo = int(math.ceil(max(m.psi_cock + 6.0, 10.0)))
+    stops = [float(s) for s in range(lo, int(m.psi_board) + 1)]
+    free, rows = sweep(m, stops)
+    print("notch %d: arm latched at %+.1f deg, bails at %.1f deg; horn dead centre at arm %.1f deg; horn tip on the board at %.1f deg" % (
+        a.notch, m.psi_cock, m.kin.at(m.psi_cock)[0], m.kin.psi_dead, m.psi_board))
+    print("cup: %s; friction %.2f; spring energy %.2f J (assumed)" % ("outer wall added, ball cannot leave (check case)" if a.retain else "as drawn, 6.3 mm outer lip", a.mu, m.e))
+    print("no stop: " + describe(free))
+    print("         the bare arm then runs on to %.1f deg and is turned back by the %s%s" % (
+        free["psi_max"], free["arm_end"], " with %.2f J left" % free["arm_hit_j"] if free["arm_end"] != "cord" else ""))
+    print()
+    print("  arm stop   ball leaves at         speed   angle up   lands past     carry   with air    arm hits   peak cord")
+    print("     deg     arm deg   ms            m/s      deg     front edge m      m     (Cd %.2f) m   stop, J       N" % a.drag)
+    best = None
+    for s, r in zip(stops, rows):
+        if r is None:
+            continue
+        air = flight(r["x"], r["z"], r["vx"], r["vz"], cd=a.drag)["beyond"]
+        early = "" if r["psi_last"] > s - 0.3 else "   ball gone before the stop"
+        print("   %5.1f     %6.1f  %6.1f        %6.2f   %6.1f      %6.2f      %6.2f     %6.2f       %5.2f      %4.0f%s" % (
+            s, r["psi_last"], r["t_last"], r["speed"], r["elev"], r["beyond"], r["carry"], air,
+            r["arm_hit_j"] if r["arm_end"] == "stop" else float("nan"), r["cord_peak"], early))
+        if best is None or r["beyond"] > best[1]["beyond"] + 0.005:      # the earliest stop within 5 mm of the best
+            best = (s, r)
+    s, r = best
+    print()
+    print("best stop: arm %.0f deg or later. %s" % (s, describe(r)))
+    if a.retain:
+        return
+
+    print()
+    print("stops you can build (sleeve on bolt D; the arm's top edge runs into it):")
+    print("  hole and sleeve                                  arm stops   lands past front edge   arm hits stop   peak cord")
+    front = STOP_HOLES["front"]
+    new = stop_hole(RECOMMENDED_STOP)
+    builds = [("rear hole, rubber to 20 mm", STOP_HOLES["rear"], SLEEVE_R), ("middle hole, rubber to 20 mm", STOP_HOLES["middle"], SLEEVE_R),
+              ("front hole, rubber to 20 mm (as designed)", front, SLEEVE_R), ("front hole, one turn of tape, 16 mm", front, 8.0),
+              ("front hole, bare sleeve, 14.4 mm", front, SLEEVE_BARE_R), ("new hole, rubber to 20 mm", new, SLEEVE_R)]
+    angles = [stop_angle(hole, rad) for _, hole, rad in builds]
+    for (label, hole, rad), ang, r in zip(builds, angles, at_stops(m, angles)):
+        if r is None:
+            print("  %-46s  %5.1f deg   the arm does not get that far from this notch" % (label, ang))
+            continue
+        print("  %-46s  %5.1f deg        %5.2f m              %4.2f J        %3.0f N" % (label, ang, r["beyond"], r["arm_hit_j"], r["cord_peak"]))
+    print("  new hole: X %.1f mm, %.1f mm above the board; %.1f mm from the arm pivot hole, %.1f mm from the front stop hole" % (
+        new[0], new[1], STOP_CIRCLE_R, math.hypot(new[0] - front[0], new[1] - front[1])))
+    if a.quick:
+        return
+
+    print()
+    print("every notch, metres past the front edge (speed m/s, angle up):")
+    print("  notch   front hole as designed      new hole")
+    two = [stop_angle(front), stop_angle(new)]
+    for notch in range(6, 0, -1):
+        got = at_stops(Model(notch=notch, mu=a.mu), two)
+        print("    %d     %s     %s" % (notch, *["%5.2f (%4.2f, %4.1f)" % (g["beyond"], g["speed"], g["elev"]) if g else "      not reached  " for g in got]))
+
+    print()
+    print("sensitivity: earliest best stop, and what each build gives (metres past the front edge)")
+    print("  case                      best stop    there   front as designed   new hole   middle   rear")
+    cases = [("as above", {}), ("no friction", dict(mu=0.0)), ("friction 0.6", dict(mu=0.6)),
+             ("springs -20%", dict(e=base.E_SPRING * 0.8)), ("springs +20%", dict(e=base.E_SPRING * 1.2)),
+             ("rest/cocked torque 0.3", dict(ratio=0.3)), ("rest/cocked torque 0.7", dict(ratio=0.7)),
+             ("softer contact (k/5)", dict(k=2.0e5)), ("bouncier contact", dict(zeta=0.1)),
+             ("cord 2 mm long", dict(cord_extra=2.0))]
+    four = [stop_angle(front), stop_angle(new), stop_angle(STOP_HOLES["middle"]), stop_angle(STOP_HOLES["rear"])]
+    for label, kw in cases:
+        mm_ = Model(notch=a.notch, **dict(dict(mu=a.mu), **kw))
+        _, rr = sweep(mm_, stops)
+        got = {s_: r_ for s_, r_ in zip(stops, rr) if r_ is not None}
+        top = max(r_["beyond"] for r_ in got.values())
+        bs = min(q for q in got if got[q]["beyond"] > top - 0.005)
+        f = [g["beyond"] if g else float("nan") for g in at_stops(mm_, four)]
+        print("  %-24s   %5.0f     %6.2f        %6.2f          %6.2f    %6.2f   %6.2f" % (label, bs, got[bs]["beyond"], f[0], f[1], f[2], f[3]))
+
+
+if __name__ == "__main__":
+    main()

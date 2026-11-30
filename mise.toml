@@ -66,3 +66,7 @@ run = "uv run --with numpy --with scipy python3 analysis/direct_arm_sim.py"
 [tasks.camsim]
 description = "Run the cord-linkage launch model (exact cord path, taut/slack cord) and print the notch range table for the v5 arm"
 run = "uv run --with numpy python3 analysis/cam_launch_sim.py"
+
+[tasks.hornsim]
+description = "Cord-and-horn launch model with the ball free in its cup: stop-angle sweep, buildable stops, every notch, sensitivities"
+run = "uv run --with numpy python3 analysis/horn_ball_sim.py"
