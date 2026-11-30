@@ -5,8 +5,8 @@
 # layer. Bambu Studio only accepts that sequence when the convex hulls of the objects stay
 # `extruder_clearance_max_radius` (81 mm on the H2S) apart, which is why the small parts sit in the corners.
 #
-# Filament slots follow the AMS as loaded on 2026-11-30 (Bambu PETG Basic, except slot 1, Bambu PETG Matte):
-#   1 black #000000  -> pull handle
+# Filament slots follow the AMS as loaded on 2026-11-29 (all Bambu PETG Basic):
+#   1 red #D6001C    -> pull handle
 #   2 blue #0086D6   -> both stanchions + stop sleeve
 #   3 yellow #FCE300 -> cord roller + gravity sear
 #   4 orange #FF671F -> 3-bail coupler
@@ -14,7 +14,7 @@
 load("bail_coupler.star", "build_bail_coupler")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers")
 
-SLOT_BLACK = 1
+SLOT_RED = 1
 SLOT_BLUE = 2
 SLOT_YELLOW = 3
 SLOT_ORANGE = 4
@@ -51,7 +51,7 @@ def build_pull_handle(name="mtc180_pull_handle"):
     bar = extrude(section, HANDLE_LEN, name=name + "_bar")
     hole = cylinder(HANDLE_CORD_D / 2.0, w + 0.4, at=(HANDLE_LEN / 2.0, w / 2.0, -0.2), name=name + "_cord_hole")
     handle = subtract([bar, hole], kernel=kernel.mesh, name=name)
-    handle.material(preset=preset.petg_glossy, color="#000000", roughness=0.6)
+    handle.material(preset=preset.petg_glossy, color="#D6001C", roughness=0.34)
     return handle
 
 
@@ -72,7 +72,7 @@ def place_parts(prefix="mtc180"):
         "blue": [cheek_l, cheek_r, sleeve],
         "yellow": [roller_pl, sear],
         "orange": [coupler],
-        "black": [handle],
+        "red": [handle],
     }
 
 
@@ -88,13 +88,13 @@ export(groups["yellow"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="yellow
        extruder=SLOT_YELLOW, template=TEMPLATE, tolerance=0.01)
 export(groups["orange"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="orange_bail_coupler",
        extruder=SLOT_ORANGE, template=TEMPLATE, tolerance=0.01)
-export(groups["black"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="black_pull_handle",
-       extruder=SLOT_BLACK, template=TEMPLATE, tolerance=0.01)
+export(groups["red"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="red_pull_handle",
+       extruder=SLOT_RED, template=TEMPLATE, tolerance=0.01)
 plate_images(PROJECT, background="studio")
 
 
 def _all_parts(g):
-    return g["blue"] + g["yellow"] + g["orange"] + g["black"]
+    return g["blue"] + g["yellow"] + g["orange"] + g["red"]
 
 
 def verify_parts_print_and_fit():
@@ -123,7 +123,7 @@ def verify_by_object_clearance():
     # hulls themselves must stay a full clearance apart. Every part stands on the bed, so the 3D hulls
     # measure the same gap as their plan outlines.
     g = place_parts(prefix="hul")
-    names = ["blue", "yellow", "orange", "black"]
+    names = ["blue", "yellow", "orange", "red"]
     hulls = [hull(g[n], name="hull_" + n) for n in names]
     worst = 1000.0
     for i in range(len(hulls)):

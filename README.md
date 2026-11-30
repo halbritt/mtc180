@@ -117,31 +117,31 @@ The best stop is `53°` or later in every case tried (friction `0` to `0.6`, spr
 
 ## Bambu Lab H2S Print Plates (PETG, Supports OFF, Arachne ON, 15% Gyroid)
 
-- **Download Bundle (`th99qf`):** [`bundle.zip`](https://artifact.harm.org/th99qf/_artifact/bundle.zip) · [Browse All Exports](https://artifact.harm.org/th99qf/_artifact/) · [Floor-Flush Launch GIF](https://artifact.harm.org/th99qf/mtc180_floorflush_launch.gif) · [Direct-Drive Launch GIF](https://artifact.harm.org/th99qf/direct/mtc180_direct_launch.gif)
+- **Download Bundle (`3nj6r5`):** [`bundle.zip`](https://artifact.harm.org/3nj6r5/_artifact/bundle.zip) · [Browse All Exports](https://artifact.harm.org/3nj6r5/_artifact/) · [Floor-Flush Launch GIF](https://artifact.harm.org/3nj6r5/mtc180_floorflush_launch.gif) · [Direct-Drive Launch GIF](https://artifact.harm.org/3nj6r5/direct/mtc180_direct_launch.gif)
 - **Interactive 3D Viewer (`v5.1`):** [Full Assembly](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/zbhr5x/mtc180_floorflush_assembly_v5_1.glb) · [3-Bail Coupler](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/wvysq5/mtc180_bail_coupler_v5_1.glb) · [`12 mm` Cord-Horn Arm](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/ru6n18/mtc180_throwing_arm_v5_1.glb) · [Stanchions + Sear Kit](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/9dvtq1/mtc180_stanchion_kit_v5_1.glb)
 
 | Plate (`exports/*_h2s.3mf`) | Recommended Nozzle | Layer × Width | PETG Mass | Extrusion Time |
 | --- | --- | --- | --- | --- |
-| **1. [`mtc180_bail_coupler`](https://artifact.harm.org/th99qf/mtc180_bail_coupler_h2s.3mf?download=1) (`16.3 cm³` — Print & Test-Fit First)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~12 g`** | **`~5.5 min`** |
-| **2. [`mtc180_throwing_arm`](https://artifact.harm.org/th99qf/mtc180_throwing_arm_h2s.3mf?download=1) (`84.8 cm³` — 12 mm Truss + Through-Bolted Horn)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` / `3` walls) | **`~49–55 g`** | **`~22 min`** |
-| **3. [`mtc180_stanchion_kit`](https://artifact.harm.org/th99qf/mtc180_stanchion_kit_h2s.3mf?download=1) (`309.3 cm³` — 5 Parts, Centered Plate)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~165 g`** | **`~70 min`** |
+| **1. [`mtc180_bail_coupler`](https://artifact.harm.org/3nj6r5/mtc180_bail_coupler_h2s.3mf?download=1) (`16.3 cm³` — Print & Test-Fit First)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~12 g`** | **`~5.5 min`** |
+| **2. [`mtc180_throwing_arm`](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`84.8 cm³` — 12 mm Truss + Through-Bolted Horn)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` / `3` walls) | **`~49–55 g`** | **`~22 min`** |
+| **3. [`mtc180_stanchion_kit`](https://artifact.harm.org/3nj6r5/mtc180_stanchion_kit_h2s.3mf?download=1) (`309.3 cm³` — 5 Parts, Centered Plate)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~165 g`** | **`~70 min`** |
 
 ### One plate for everything but the arm (4 AMS colours)
 
-[Sliced plate, ready to print](https://artifact.harm.org/th99qf/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/th99qf/mtc180_remaining_plate_h2s.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.3mf`)
 
 ![The plate: blue stanchions and stop sleeve on the left, yellow sear and roller at the back right, orange coupler along the right edge, red pull handle at the front](exports/mtc180_remaining_plate_h2s_plate_1_MTC_180_v5_1_Remaining_Parts_4_Colours_By_Object_H2S.png)
 
-Bambu Studio 02.09.01.70 estimates **4 h 25 min and 195 g** for the plate. Filament slots match the AMS as loaded on 2026-11-30: Bambu PETG Basic, except slot 1, which holds Bambu PETG Matte. The two print alike on this nozzle, so any PETG can be mapped to a slot when the print is sent:
+Bambu Studio 02.09.01.70 estimates **4 h 24 min and 195 g** for the plate. Filament slots match the AMS as loaded on 2026-11-29, all Bambu PETG Basic:
 
 | AMS slot | Colour | Parts | Filament |
 | --- | --- | --- | ---: |
-| 1 | Black `#000000` | Pull handle | 2.1 g |
+| 1 | Red `#D6001C` | Pull handle | 1.9 g |
 | 2 | Blue `#0086D6` | Both stanchions, stop sleeve | 168.3 g |
 | 3 | Yellow `#FCE300` | Gravity sear, cord roller | 8.9 g |
 | 4 | Orange `#FF671F` | 3-bail coupler | 15.6 g |
 
-- **One colour at a time.** The project uses Bambu Studio's **Print sequence: By object**. Each colour group is one object and prints to full height before the next starts: blue, yellow, orange, black. That is **3 filament changes**. Sliced layer by layer, the same plate needs 150 changes, 7 h 51 min and 275 g, about 80 g of it purged.
+- **One colour at a time.** The project uses Bambu Studio's **Print sequence: By object**. Each colour group is one object and prints to full height before the next starts: blue, yellow, orange, red. That is **3 filament changes**. Sliced layer by layer, the same plate needs 150 changes, 7 h 51 min and 275 g, about 80 g of it purged.
 - **Do not move the parts in Bambu Studio.** By-object printing needs 81 mm between the outlines of separately printed objects on the H2S, and the layout keeps at least 85 mm. Bambu Studio refuses to slice a closer layout.
 - **Strength settings.** 4 walls (1.8 mm, the shell the FEA assumes), 15% infill, 5 top and 4 bottom layers, at the stock PETG Basic temperature and flow limit for the 0.4 mm High Flow nozzle (245 °C, 21 mm³/s), on the Textured PEI plate. No supports and no brim.
 - **Speed settings.** 0.24 mm layers, the thickest stock H2S profile for this nozzle, and cubic infill in place of gyroid, which saves 38 min at the same density. 0.28 mm layers would save another 18 min at some cost in layer bonding.
@@ -151,25 +151,25 @@ Bambu Studio 02.09.01.70 estimates **4 h 25 min and 195 g** for the plate. Filam
 
 ### A complete set
 
-Three prints, about 5 h 50 min in all, with the filaments above and no spool changes:
+Three prints, about 5 h 50 min in all:
 
 | Order | Plate | Time | Filament |
 | --- | --- | --- | --- |
 | 1 | [Spacers](#spacers-for-the-arm-and-the-sear) | 11 min | Blue, `1.7 g` |
-| 2 | [Throwing arm](#throwing-arm) | 1 h 11 min | Orange, `52 g` |
+| 2 | [Throwing arm](#throwing-arm) | 1 h 11 min | Green, `52 g` |
 | 3 | [Everything else](#one-plate-for-everything-but-the-arm-4-ams-colours) | 4 h 25 min | Four colours, `195 g` |
 
 The spacers go first because they are also a test of the hole allowance: an `M4` bolt should drop through them. Bolt holes are drawn `4.6 mm` in the stanchions and the arm, `4.8 mm` in the roller, sear, stop sleeve and spacers, and the coupler's six self-tapped pilot holes `3.7 mm`. They were `4.2–4.3 mm` and `3.5 mm` before 2026-11-30, and the owner's test fit found an `M4` bolt would not pass.
 
 ### Throwing arm
 
-[Sliced plate, ready to print](https://artifact.harm.org/th99qf/mtc180_throwing_arm_h2s.gcode.3mf?download=1) (`exports/mtc180_throwing_arm_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/th99qf/mtc180_throwing_arm_h2s.3mf?download=1) (`exports/mtc180_throwing_arm_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.gcode.3mf?download=1) (`exports/mtc180_throwing_arm_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`exports/mtc180_throwing_arm_h2s.3mf`)
 
-Orange PETG Basic from AMS slot 4, **1 h 11 min and 52 g**, same settings as the plate above. PETG Basic rather than the black PETG Matte in slot 1: Matte is `10%` denser (`1.37` against `1.25 g/cm³`), and a heavier arm throws less far. The cord-post collar is `8.0 mm` across, up from `7.6 mm`, so its wall stays `1.7 mm` around the larger bolt hole. `mise run arm-plate` rebuilds it.
+Green PETG Basic, **1 h 11 min and 52 g**, same settings as the plate above. The cord-post collar is `8.0 mm` across, up from `7.6 mm`, so its wall stays `1.7 mm` around the larger bolt hole. `mise run arm-plate` rebuilds it.
 
 ### Stanchions alone (second version)
 
-[Sliced plate, ready to print](https://artifact.harm.org/th99qf/mtc180_stanchions_h2s.gcode.3mf?download=1) (`exports/mtc180_stanchions_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/th99qf/mtc180_stanchions_h2s.3mf?download=1) (`exports/mtc180_stanchions_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.gcode.3mf?download=1) (`exports/mtc180_stanchions_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.3mf?download=1) (`exports/mtc180_stanchions_h2s.3mf`)
 
 ![The two stanchions base to base in the middle of the bed, each with a row of four stop holes at its top](exports/mtc180_stanchions_h2s_plate_1_MTC_180_v5_1_Stanchions_Second_Version_H2S.png)
 
@@ -182,7 +182,7 @@ The outline, the feet and their screw holes, and every other bolt position are u
 
 ### Spacers for the arm and the sear
 
-[Sliced plate, ready to print](https://artifact.harm.org/th99qf/mtc180_spacers_h2s.gcode.3mf?download=1) (`exports/mtc180_spacers_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/th99qf/mtc180_spacers_h2s.3mf?download=1) (`exports/mtc180_spacers_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_spacers_h2s.gcode.3mf?download=1) (`exports/mtc180_spacers_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_spacers_h2s.3mf?download=1) (`exports/mtc180_spacers_h2s.3mf`)
 
 The `12 mm` arm and the `14 mm` sear are narrower than the `20.4 mm` gap between the stanchions, so each takes one printed spacer per side on its bolt. The two kinds differ in diameter so they cannot be mixed up:
 
@@ -195,7 +195,7 @@ The play depends on how far the stop sleeve's nut pulls the stanchion tops in (`
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
-**Building it:** print the [build sheet](https://artifact.harm.org/p2r1wy/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/p2r1wy/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`docs/drill_template.pdf`, written by `scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
+**Building it:** print the [build sheet](https://artifact.harm.org/fgfrk3/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/fgfrk3/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`docs/drill_template.pdf`, written by `scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
 
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).

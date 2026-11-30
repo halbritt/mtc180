@@ -2,9 +2,10 @@
 # Rebuild a plate for the H2S: the settings template, the Bambu Studio project and the sliced file.
 # Bambu Studio itself does the slicing, in the headless GUI job the 3d-printing repository provides.
 #
-#   build_remaining_plate.sh [STAR [STEM [SLOTS]]]
+#   build_remaining_plate.sh [STAR [STEM [SLOTS [COLOURS]]]]
 #
 # STAR is the model in cad/, STEM the name of its exported project, SLOTS the AMS slots in print order.
+# COLOURS, where given, are the colours those slots must carry when a part's design colour is not the template's.
 # With no arguments it builds the plate of every part but the arm.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
@@ -13,6 +14,7 @@ printing=${PRINTING_SCRIPTS:-$HOME/git/3d-printing/scripts}
 star=${1:-print_remaining_plate.star}
 stem=${2:-mtc180_remaining_plate_h2s}
 slots=${3:-2,3,4,1}
+colours=${4:-}
 
 "$skill/.venv/bin/python" "$repo/scripts/make_plate_template.py"
 cadpole test "$repo/cad/$star" 2>&1 | grep -E '^(PASS|FAIL)|passed'
@@ -35,4 +37,4 @@ for attempt in 1 2 3; do
 done
 [[ -n "$sliced" ]] || { echo 'Bambu Studio did not slice the plate.' >&2; exit 1; }
 cp "$sliced" "$repo/exports/$stem.gcode.3mf"
-python3 "$repo/scripts/check_sliced_plate.py" --slots "$slots" "$repo/exports/$stem.gcode.3mf"
+python3 "$repo/scripts/check_sliced_plate.py" --slots "$slots" ${colours:+--colours "$colours"} "$repo/exports/$stem.gcode.3mf"

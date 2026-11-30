@@ -40,8 +40,8 @@ description = "Rebuild the H2S plate of the two stanchions alone (blue, AMS slot
 run = "scripts/build_remaining_plate.sh print_stanchions.star mtc180_stanchions_h2s 2"
 
 [tasks.arm-plate]
-description = "Rebuild the H2S plate of the throwing arm (orange, AMS slot 4): project and Studio-sliced .gcode.3mf"
-run = "scripts/build_remaining_plate.sh print_throwing_arm.star mtc180_throwing_arm_h2s 4"
+description = "Rebuild the H2S plate of the throwing arm (green, as filament 1): project and Studio-sliced .gcode.3mf"
+run = "scripts/build_remaining_plate.sh print_throwing_arm.star mtc180_throwing_arm_h2s 1 '#009639'"
 
 [tasks.plate-check]
 description = "Check the sliced remaining-parts plate's settings and print order, and print its time and filament"

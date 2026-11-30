@@ -241,7 +241,7 @@ def main():
 
 <div class="warn"><strong>Three traps pull together and hit hard.</strong> Once the arm is latched, keep hands out of the arm's swing and away from the bails, and keep faces out of the line of fire. Fire only with everyone behind the launcher.</div>
 
-<figure class="photo"><img alt="The finished launcher, cocked: three traps at the front of the board, orange coupler across their bails, cord running under the yellow roller and up to the arm's horn, blue stanchions either side of the arm, ball in the cup at the back" src="data:image/jpeg;base64,{render_jpeg()}">
+<figure class="photo"><img alt="The finished launcher, cocked: three traps at the front of the board, orange coupler across their bails, cord running under the yellow roller and up to the green arm's horn, blue stanchions either side of the arm, ball in the cup at the back" src="data:image/jpeg;base64,{render_jpeg()}">
 <figcaption>Finished and cocked. Front of the board is at the right.</figcaption></figure>
 
 <h2>Have this before you start</h2>
@@ -268,7 +268,7 @@ def main():
 <figcaption>Side view, cocked in the last notch. The near stanchion is drawn solid; the arm, sear, roller and sleeve sit between the two.</figcaption></figure>
 <table>
 <tr><th></th><th>Bolt</th><th>Hole</th><th>What rides on it</th></tr>
-<tr><td class="k">A</td><td>M4 &#215; 45</td><td>{ZP - T:.0f} mm above the board, {d(XP):.0f} mm from the front edge</td><td>The arm, cup to the back. Spacers each side.</td></tr>
+<tr><td class="k">A</td><td>M4 &#215; 45</td><td>{ZP - T:.0f} mm above the board, {d(XP):.0f} mm from the front edge</td><td>Green arm, cup to the back. Spacers each side.</td></tr>
 <tr><td class="k">B</td><td>M4 &#215; 45</td><td>{ZR - T:.0f} mm above the board, front hole</td><td>Yellow roller. It must spin freely.</td></tr>
 <tr><td class="k">C</td><td>M4 &#215; 45</td><td>{ZS - T:.0f} mm above the board, behind A</td><td>Yellow sear. Pointed nose forward, heavy tail back. It must swing freely.</td></tr>
 <tr><td class="k">D</td><td>M4 &#215; 45</td><td>The front one of the four top holes</td><td>Blue stop sleeve, wrapped in rubber. Front hole throws farthest.</td></tr>
@@ -288,7 +288,7 @@ def main():
 <li><b>Screw the tower down.</b> Centred on the board, front of the feet on the {d(58.0):.0f} mm line. Check {XH - 58:.0f} mm from the feet to the traps' spring line. Six pan-head screws through the feet, a washer under each head. Countersunk screws would wedge the printed feet apart.</li>
 <li><b>Hang the arm on bolt A</b>, cup to the back, horn up and forward. Fit the M4 &#215; 16 bolt loosely through the horn tip: head and one of the wide washers on the stepped side, nut on the flat side. Put a {ARM_SPACER_D:.0f} mm printed spacer on bolt A each side of the arm to fill the {SIDE_PLAY:.1f} mm gaps: the arm must not slide sideways but must still swing freely. Leave the nuts on bolts A, B and C just short of tight, so the arm, roller and sear turn freely.</li>
 <li><b>Hang the sear on bolt C</b> with a {SEAR_SPACER_D:.0f} mm printed spacer each side of it, so it sits in the middle, under the arm. Let go of it: the tail must drop and the nose rise by its own weight. If it sticks, leave one spacer out. Push the cup down and listen for it clicking into the arm's notches.</li>
-<li><b>Fit bolt E and the pull string.</b> Tie the string to the hole in the sear's tail. Lead it up and over bolt E, then back along the board, under the arm, and out past the rear edge to the pull handle. Leave it slack, so its weight does not lift the sear.</li>
+<li><b>Fit bolt E and the pull string.</b> Tie the string to the hole in the sear's tail. Lead it up and over bolt E, then back along the board, under the arm, and out past the rear edge to the red handle. Leave it slack, so its weight does not lift the sear.</li>
 <li><b>Wrap the stop sleeve</b> with the rubber strip until it is about 20 mm across.</li>
 <li><b>Tie the drive cord.</b> Tie a fat knot in one end. Feed the cord through the coupler's centre hole from the smooth face, so the knot ends up on that face. Latch the arm in the <b>last</b> notch (six clicks). Fold the bails back toward the tower as far as they go and hold them there with a clamp or a strap round the board, or have a helper press on the coupler with a block of wood. Keep fingers off the bails. Lead the cord under the roller, loop it round the collar under the horn bolt's washer, pull it snug, tie it and tighten the nut. Let the bails up slowly until the cord takes the load. The working length is about {CORD_LEN:.0f} mm from the coupler hole to the horn bolt. <b>The launcher is now loaded.</b></li>
 </ol>
