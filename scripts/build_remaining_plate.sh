@@ -1,15 +1,22 @@
 #!/bin/bash
-# Rebuild the remaining-parts plate for the H2S: the settings template, the Bambu Studio project and the sliced
-# file. Bambu Studio itself does the slicing, in the headless GUI job the 3d-printing repository provides.
+# Rebuild a plate for the H2S: the settings template, the Bambu Studio project and the sliced file.
+# Bambu Studio itself does the slicing, in the headless GUI job the 3d-printing repository provides.
+#
+#   build_remaining_plate.sh [STAR [STEM [SLOTS]]]
+#
+# STAR is the model in cad/, STEM the name of its exported project, SLOTS the AMS slots in print order.
+# With no arguments it builds the plate of every part but the arm.
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
 skill=${BAMBU_STUDIO_AI:-$HOME/git/bambu-studio-ai}
 printing=${PRINTING_SCRIPTS:-$HOME/git/3d-printing/scripts}
-stem=mtc180_remaining_plate_h2s
+star=${1:-print_remaining_plate.star}
+stem=${2:-mtc180_remaining_plate_h2s}
+slots=${3:-2,3,4,1}
 
 "$skill/.venv/bin/python" "$repo/scripts/make_plate_template.py"
-cadpole test "$repo/cad/print_remaining_plate.star" 2>&1 | grep -E '^(PASS|FAIL)|passed'
-cadpole export --run-exports --out-dir "$repo/exports" "$repo/cad/print_remaining_plate.star" 2>&1 | grep -E '^wrote|^warning|^error' || true
+cadpole test "$repo/cad/$star" 2>&1 | grep -E '^(PASS|FAIL)|passed'
+cadpole export --run-exports --out-dir "$repo/exports" "$repo/cad/$star" 2>&1 | grep -E '^wrote|^warning|^error' || true
 
 # The GUI job drives Bambu Studio's windows and now and then loses a race with one of them, so try it a few
 # times, each in a fresh directory.
@@ -28,4 +35,4 @@ for attempt in 1 2 3; do
 done
 [[ -n "$sliced" ]] || { echo 'Bambu Studio did not slice the plate.' >&2; exit 1; }
 cp "$sliced" "$repo/exports/$stem.gcode.3mf"
-python3 "$repo/scripts/check_sliced_plate.py" "$repo/exports/$stem.gcode.3mf"
+python3 "$repo/scripts/check_sliced_plate.py" --slots "$slots" "$repo/exports/$stem.gcode.3mf"

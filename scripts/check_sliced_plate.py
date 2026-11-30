@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
-"""Check a sliced Bambu plate (.gcode.3mf) against what cad/print_remaining_plate.star promises, and print its totals.
+"""Check a sliced Bambu plate (.gcode.3mf) against the settings the plate models promise, and print its totals.
 
     python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.gcode.3mf
+    python3 scripts/check_sliced_plate.py --slots 2 exports/mtc180_spacers_h2s.gcode.3mf
+
+--slots gives the AMS slots in the order the plate loads them. The default is the remaining-parts plate's.
 """
 import re
 import sys
@@ -22,32 +25,50 @@ EXPECT = {
     "bottom_shell_layers": "4",
     "enable_support": "0",
     "curr_bed_type": "Textured PEI Plate",
-    "filament_colour": "#D6001C;#0086D6;#FCE300;#FF671F",
-    "filament_settings_id": ";".join(['"Bambu PETG Basic @BBL H2S"'] * 4),
-    "filament_max_volumetric_speed": "21,21,21,21",
 }
-# Print order of the colour groups and the three changes between them, as AMS slot numbers.
-EXPECT_SLOTS = [2, 3, 4, 1]
+# The template's four filaments, AMS slots 1-4. A project lists filaments only up to the highest slot it uses,
+# and gives a slot it does not use a placeholder colour.
+FILAMENT = '"Bambu PETG Basic @BBL H2S"'
+COLOURS = ["#D6001C", "#0086D6", "#FCE300", "#FF671F"]
+NAMES = ["red", "blue", "yellow", "orange"]
+MAX_FLOW = "21"
+# Print order of the remaining-parts plate's colour groups and the three changes between them, as AMS slot numbers.
+DEFAULT_SLOTS = [2, 3, 4, 1]
 
 
-def main(path):
+def main(path, expect_slots):
     with zipfile.ZipFile(path) as archive:
         gcode = archive.read("Metadata/plate_1.gcode").decode("utf-8", "replace")
     header = dict(re.findall(r"^; ([a-z0-9_]+) = (.*)$", gcode, re.MULTILINE))
     bad = [f"{k}: {header.get(k)!r}, expected {v!r}" for k, v in EXPECT.items() if header.get(k) != v]
     loads = [int(s) + 1 for s in re.findall(r"^M620 S(\d+)A", gcode, re.MULTILINE)]
-    if loads != EXPECT_SLOTS:
-        bad.append(f"filament loads in order {loads}, expected {EXPECT_SLOTS}")
+    colours = header.get("filament_colour", "").split(";")
+    for slot in sorted(set(expect_slots)):
+        got = colours[slot - 1] if slot <= len(colours) else None
+        if got != COLOURS[slot - 1]:
+            bad.append(f"filament {slot} is {got!r}, expected {NAMES[slot - 1]} {COLOURS[slot - 1]!r}")
+    for key, want, sep in (("filament_settings_id", FILAMENT, ";"), ("filament_max_volumetric_speed", MAX_FLOW, ",")):
+        got = header.get(key, "").split(sep)
+        if len(got) != len(colours) or any(g != want for g in got):
+            bad.append(f"{key}: {header.get(key)!r}, expected {want!r} for each of {len(colours)} filaments")
+    if loads != expect_slots:
+        bad.append(f"filament loads in order {loads}, expected {expect_slots}")
     time = re.search(r"total estimated time: (.+)", gcode).group(1).strip()
     grams = [float(g) for g in re.search(r"total filament weight \[g\] : (.+)", gcode).group(1).split(",")]
     layers = re.search(r"total layer number: (\d+)", gcode).group(1)
-    print(f"{path}: {time}, {sum(grams):.1f} g "
-          f"(red {grams[0]:.1f}, blue {grams[1]:.1f}, yellow {grams[2]:.1f}, orange {grams[3]:.1f}), "
-          f"{len(loads) - 1} filament changes, {layers} layers over the four objects")
+    used = sorted(set(loads))
+    split = ", ".join(f"{NAMES[s - 1]} {g:.1f}" for s, g in zip(used, grams)) if len(used) == len(grams) else str(grams)
+    print(f"{path}: {time}, {sum(grams):.1f} g ({split}), "
+          f"{len(loads) - 1} filament changes, {layers} layers over {len(loads)} object(s)")
     if bad:
         raise SystemExit("sliced plate does not match:\n  " + "\n  ".join(bad))
     print("settings and print order match")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    args = sys.argv[1:]
+    slots = DEFAULT_SLOTS
+    if args[:1] == ["--slots"]:
+        slots = [int(s) for s in args[1].split(",")]
+        args = args[2:]
+    main(args[0], slots)

@@ -48,6 +48,7 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 - `cad/throwing_arm.star` & `cad/print_throwing_arm.star` — `12 mm` monolithic throwing arm (through-bolted `M4 × 16` cord horn + `6-notch` sear quadrant + self-centering `45°` V-cup + centrifugal backstop).
 - `cad/stanchion_trigger.star` & `cad/print_stanchion_kit.star` — Left/right mirrored A-frame stanchions (`42°/50°/58°` CoP stop holes), stop sleeve, `M4` V-roller, and counterweighted gravity sear pawl.
 - `cad/print_remaining_plate.star` — One H2S plate for every printed part except the arm, in four AMS colours, laid out to print one colour at a time (see [below](#one-plate-for-everything-but-the-arm-4-ams-colours)).
+- `cad/print_spacers.star` — One-piece spacers that centre the arm and the sear between the stanchions (see [below](#spacers-for-the-arm-and-the-sear)).
 - `cad/linkage.star` — Exact drive-cord kinematics (eye → roller → horn post) shared by the assembly.
 - `cad/installed_floorflush.star` — Full 8-pose launch + 6-notch sear, `< 3"` rubric, cord-path & `IMG_4479` spring-clearance test suite + 64-frame launch animation.
 - `analysis/cam_launch_sim.py` — Launch model for the cord linkage (taut/slack cord, bail and arm inertia); prints the range table.
@@ -122,15 +123,28 @@ Bambu Studio 02.09.01.70 estimates **4 h 22 min and 194 g** for the plate. Filam
 
 `mise run plate` rebuilds the settings template (`cad/assets/h2s_hf_petg_basic_4color.3mf`), the project and the sliced file. It needs the Bambu Studio install and the headless Studio job scripts on `proximal`. `mise run plate-check` rechecks the sliced file's settings and print order.
 
+### Spacers for the arm and the sear
+
+[Sliced plate, ready to print](https://artifact.harm.org/qfgkg8/mtc180_spacers_h2s.gcode.3mf?download=1) (`exports/mtc180_spacers_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/qfgkg8/mtc180_spacers_h2s.3mf?download=1) (`exports/mtc180_spacers_h2s.3mf`)
+
+The `12 mm` arm and the `14 mm` sear are narrower than the `20.4 mm` gap between the stanchions, so each takes one printed spacer per side on its bolt. The two kinds differ in diameter so they cannot be mixed up:
+
+| Spacer | Across | Thick | Goes on | Side play left, in total |
+|---|---|---|---|---|
+| Arm | `12 mm` | `3.8 mm` | Bolt A, one each side of the arm | `0.2` to `0.8 mm` |
+| Sear | `9 mm` | `2.6 mm` | Bolt C, one each side of the sear | `0.6` to `1.2 mm` |
+
+The play depends on how far the stop sleeve's nut pulls the stanchion tops in (`19.8 mm` at the tightest). The plate carries three of each, one a spare: blue PETG from AMS slot 2, `10 min 37 s`, `1.7 g`. The bore is `4.8 mm`, because the `4.2 mm` holes of the other parts printed too tight for an `M4` bolt. `mise run spacer-plate` rebuilds it.
+
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
-**Building it:** print the [build sheet](https://artifact.harm.org/4yw79b/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/4yw79b/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`docs/drill_template.pdf`, written by `scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
+**Building it:** print the [build sheet](https://artifact.harm.org/v33hcz/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/v33hcz/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`docs/drill_template.pdf`, written by `scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
 
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).
 - **3-Bail Coupler Locks:** `6×` `M4 × 6 mm` screws (`8 mm` also fits) + `6×` standard `M4` flat washers (`9 mm` OD) into the self-tapping `Ø3.5 mm` bosses. The printed washer seats take at most `9.5 mm`; a wider washer rides up on the seat's rear lip.
 - **Through-Bolted Cord Post:** `1×` `M4 × 16 mm` bolt + `1×` wide washer (`11–12 mm` OD: an `M4` fender or a `#8` flat washer) + `1×` plain `M4` hex nut (a lock nut is taller than the `4.2 mm` side gap) clamping across the horn tip (`cord loop turns on the Ø7.6 mm printed collar centered on Y = 0`).
-- **Stanchion Axles & Mounting:** `5×` `M4 × 45 mm` bolts/pins (arm pivot, front cord roller, gravity sear pivot, quick-pin CoP stop sleeve, and the pull-string guide in the small rear holes) across the `20.4 mm` stanchion gap; `50 mm` also works, `40 mm` is too short for a nut. The bolt holes are drawn at `Ø4.2–4.3 mm` and print too tight for `M4` (the owner's test fit): run an `11/64 in` (`4.4 mm`) bit through them before assembly, but not through the coupler's six `Ø3.5 mm` pilot holes. About `4 mm` of washers either side of the `12 mm` arm on its pivot bolt and about `2.5 mm` either side of the `14 mm` sear keep them centred in the `20.4 mm` gap; the `19.4 mm` roller and `19.8 mm` stop sleeve fill it and need none. `6×` `#6 × 3/4 in` pan-head screws with washers through the outboard stanchion L-flanges into the plywood base, and `6×` `#6 × 3/4 in` flat-head wood screws for the traps.
+- **Stanchion Axles & Mounting:** `5×` `M4 × 45 mm` bolts/pins (arm pivot, front cord roller, gravity sear pivot, quick-pin CoP stop sleeve, and the pull-string guide in the small rear holes) across the `20.4 mm` stanchion gap; `50 mm` also works, `40 mm` is too short for a nut. The bolt holes are drawn at `Ø4.2–4.3 mm` and print too tight for `M4` (the owner's test fit): run an `11/64 in` (`4.4 mm`) bit through them before assembly, but not through the coupler's six `Ø3.5 mm` pilot holes. One [printed spacer](#spacers-for-the-arm-and-the-sear) either side of the `12 mm` arm on its pivot bolt and either side of the `14 mm` sear keeps them centred in the `20.4 mm` gap (without them, about `4 mm` of washers a side for the arm and `2.5 mm` for the sear); the `19.4 mm` roller and `19.8 mm` stop sleeve fill the gap and need none. `6×` `#6 × 3/4 in` pan-head screws with washers through the outboard stanchion L-flanges into the plywood base, and `6×` `#6 × 3/4 in` flat-head wood screws for the traps.
 - **Cord & Cushioning:** Non-stretch braided Dacron/nylon cord with a breaking strength of `100 lb` (`450 N`) or more (`~260 mm` drive cord + `~300 mm` rear trigger string; the model puts `84 N` on the drive cord at full cock, about `170 N` if it is tied short enough for the bails to lie flat back, and a knot costs about half a line's strength) and `2.8–3 mm` adhesive rubber/foam strip on the CoP stop sleeve and front bail landing pad.
 
 ## Browser shot telemetry
