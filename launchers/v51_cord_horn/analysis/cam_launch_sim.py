@@ -25,18 +25,19 @@ import re
 
 import numpy as np
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The launcher's directory, launchers/v51_cord_horn: CAD paths below are relative to it.
+LAUNCHER = pathlib.Path(__file__).resolve().parent.parent
 
 
 def _const(path, name):
-    m = re.search(r"^%s\s*=\s*(?:param\([^,]+,\s*)?(-?[0-9.]+)" % name, (ROOT / path).read_text(), re.M)
+    m = re.search(r"^%s\s*=\s*(?:param\([^,]+,\s*)?(-?[0-9.]+)" % name, (LAUNCHER / path).read_text(), re.M)
     return float(m.group(1))
 
 
 # Geometry, read from the CAD sources so the two cannot drift apart.
 T_BOARD = _const("cad/stanchion_trigger.star", "T_BOARD")
 XH, ZH = _const("cad/linkage.star", "XH"), T_BOARD + 8.0 + 3.5
-R_PULL = _const("cad/bail_coupler.star", "R_PULL")
+R_PULL = _const("../shared/cad/bail_coupler.star", "R_PULL")
 XP, ZP = _const("cad/stanchion_trigger.star", "XP"), _const("cad/stanchion_trigger.star", "ZP")
 XR, ZR = _const("cad/stanchion_trigger.star", "XR"), _const("cad/stanchion_trigger.star", "ZR")
 HORN_R, HORN_A = _const("cad/throwing_arm.star", "HORN_R"), _const("cad/throwing_arm.star", "HORN_A")
@@ -44,7 +45,7 @@ L_BALL = _const("cad/throwing_arm.star", "L_BALL")
 R_ROLL_EFF = _const("cad/linkage.star", "R_ROLL_EFF")
 TH_COCK_FULL = _const("cad/linkage.star", "TH_COCK_FULL")
 TH_REST, TH_MAX = _const("cad/linkage.star", "TH_REST"), _const("cad/linkage.star", "TH_MAX")
-NOTCH_PSIS = [float(x) for x in re.search(r"^NOTCH_PSIS\s*=\s*\[([^\]]+)\]", (ROOT / "cad/throwing_arm.star").read_text(), re.M).group(1).split(",")][::-1]
+NOTCH_PSIS = [float(x) for x in re.search(r"^NOTCH_PSIS\s*=\s*\[([^\]]+)\]", (LAUNCHER / "cad/throwing_arm.star").read_text(), re.M).group(1).split(",")][::-1]
 
 M_BALL = 0.04593
 R_BALL_PIVOT = math.hypot(L_BALL + 1.30, 1.30) * 1e-3    # ball centre from the arm pivot

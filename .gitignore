@@ -1,5 +1,5 @@
 # Temporary solver & build workspaces
-fea/jobs/
+launchers/v51_cord_horn/fea/jobs/
 build/
 __pycache__/
 *.pyc

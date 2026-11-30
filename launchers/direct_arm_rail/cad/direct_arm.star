@@ -10,7 +10,7 @@
 #   Z = 0 is the bed face, which seats on the coupler's flat Z = 0 driven face; +Z is the LEADING side (ball side).
 #   The bail-wire plane is therefore at Z = -Z_WIRE (inside the coupler).
 
-load("bail_coupler.star", "X_MIN", "X_M4", "M4_YS", "Z_WIRE")
+load("../../shared/cad/bail_coupler.star", "X_MIN", "X_M4", "M4_YS", "Z_WIRE")
 
 BALL_R = 21.335
 L_TIP = 200.0        # rail tip (ball leaves here)

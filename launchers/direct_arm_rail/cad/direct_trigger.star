@@ -5,7 +5,7 @@
 # almost through the pivot with a small closing bias; a rearward pull on the string slides the nose off the ridge.
 # Nothing is left in the arm's path.
 
-load("bail_coupler.star", "Z_WIRE")
+load("../../shared/cad/bail_coupler.star", "Z_WIRE")
 load("direct_arm.star", "rail_top", "rail_crest", "TONGUE_T", "X_LATCH", "RIDGE_R")
 
 R_ARC = 22.0          # nose arc radius

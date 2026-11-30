@@ -8,7 +8,7 @@ from the cocked value to `ratio` times that at rest; total spring energy over 18
 ASSUMPTIONS THAT ARE NOT MEASURED: E = 2.12 J for three traps (the repo's working figure) and
 ratio = 0.5. Measure the traps (pull the bail with a luggage scale at 0/90/180 deg) and rerun.
 
-    uv run --with numpy --with scipy python3 analysis/direct_arm_sim.py
+    uv run --with numpy --with scipy python3 launchers/direct_arm_rail/analysis/direct_arm_sim.py
 """
 import numpy as np
 from scipy.integrate import solve_ivp

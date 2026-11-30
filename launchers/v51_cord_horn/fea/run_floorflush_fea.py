@@ -5,16 +5,17 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 FEA_DIR = Path(__file__).resolve().parent
-REPO_ROOT = FEA_DIR.parent
+LAUNCHER = FEA_DIR.parent   # launchers/v51_cord_horn
+SHARED = LAUNCHER.parent / "shared"
 sys.path.insert(0, str(FEA_DIR))
-sys.path.insert(0, str(REPO_ROOT / "analysis"))
+sys.path.insert(0, str(LAUNCHER / "analysis"))
 
 from mesh_c3d8i import stl_to_c3d8i
 from fea_model import E_PETG, NU_PETG, TRAP_PITCH, WIRE_HALF_CC, M_BALL_KG
 from parse_frd import parse_frd, parse_dat_totals
 from cam_launch_sim import HORN_R, HORN_A, Linkage, carry, release_height
 import re
-W_ARM = float(re.search(r"^W_ARM\s*=\s*([0-9.]+)", (REPO_ROOT / "cad/throwing_arm.star").read_text(), re.M).group(1))
+W_ARM = float(re.search(r"^W_ARM\s*=\s*([0-9.]+)", (LAUNCHER / "cad/throwing_arm.star").read_text(), re.M).group(1))
 
 
 def _write_set(f, kw, name, idx0):
@@ -144,8 +145,8 @@ def solve_arm(stl_path: str, job_dir: str):
 
 def main():
     t0 = time.time()
-    c_stl = REPO_ROOT / "exports" / "mtc180_bail_coupler.stl"
-    a_stl = REPO_ROOT / "exports" / "mtc180_throwing_arm.stl"
+    c_stl = SHARED / "exports" / "mtc180_bail_coupler.stl"
+    a_stl = LAUNCHER / "exports" / "mtc180_throwing_arm.stl"
     nc, vc, mc, Ib, uc, vmc = solve_coupler(str(c_stl), str(FEA_DIR / "jobs" / "v5_coupler"))
     na, va, ma, Ia, steps, tots, free, fx, fy = solve_arm(str(a_stl), str(FEA_DIR / "jobs" / "v5_arm"))
     # Launch speed from the cord-linkage model with this arm's sliced mass and inertia (+4.0 g through-bolted M4 x 16 + washer + nut)

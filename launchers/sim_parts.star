@@ -1,9 +1,9 @@
 # Named rigid sub-assemblies for WebGL/Three.js runtime animation (units: mm -> GLB metres, +Y up).
-load("bail_coupler.star", "build_bail_coupler", "WIRE_HALF_CC", "Z_WIRE", "X_M4", "M4_YS")
-load("throwing_arm.star", "build_throwing_arm", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H")
-load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "T_BOARD", "Y_CHEEK")
-load("direct_arm.star", "build_direct_arm", "build_ball_backstop", "FLOOR_T", "BLOCK_HOLE_OFF")
-load("direct_trigger.star", "build_sear_hook", "build_sear_bracket", "build_stop_wedge", "stop_wedge_dims", "SEAR_T", "STOP_W", "PAD_T")
+load("shared/cad/bail_coupler.star", "build_bail_coupler", "WIRE_HALF_CC", "Z_WIRE", "X_M4", "M4_YS")
+load("v51_cord_horn/cad/throwing_arm.star", "build_throwing_arm", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H")
+load("v51_cord_horn/cad/stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "T_BOARD", "Y_CHEEK")
+load("direct_arm_rail/cad/direct_arm.star", "build_direct_arm", "build_ball_backstop", "FLOOR_T", "BLOCK_HOLE_OFF")
+load("direct_arm_rail/cad/direct_trigger.star", "build_sear_hook", "build_sear_bracket", "build_stop_wedge", "stop_wedge_dims", "SEAR_T", "STOP_W", "PAD_T")
 
 # 1) v5.1 Throwing arm + M4 horn post hardware centered at arm pivot (0, 0, 0)
 v51_arm_body = build_throwing_arm(name="v51_arm_raw").translate((0.0, 0.0, -W_ARM / 2.0)).rotate(90.0, axis=(1.0, 0.0, 0.0), name="v51_arm_body")

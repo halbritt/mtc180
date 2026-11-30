@@ -13,7 +13,7 @@ the values in PROCESS_SETTINGS on top. The printer and filament presets are stoc
 
 Run it with a Python that can import the bambu-studio-ai skill's package (its .venv works):
 
-    ~/git/bambu-studio-ai/.venv/bin/python scripts/make_plate_template.py
+    ~/git/bambu-studio-ai/.venv/bin/python launchers/v51_cord_horn/scripts/make_plate_template.py
 
 Environment: BAMBU_STUDIO_ROOT is the unpacked Bambu Studio AppImage (bin/bambu-studio and resources/profiles);
 BAMBU_STUDIO_AI is the bambu-studio-ai checkout.
@@ -26,8 +26,9 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-REPO = Path(__file__).resolve().parent.parent
-OUT = REPO / "cad" / "assets" / "h2s_hf_petg_basic_4color.3mf"
+LAUNCHER = Path(__file__).resolve().parent.parent   # launchers/v51_cord_horn
+REPO = LAUNCHER.parent.parent
+OUT = LAUNCHER / "cad" / "assets" / "h2s_hf_petg_basic_4color.3mf"
 STUDIO_ROOT = Path(os.environ.get("BAMBU_STUDIO_ROOT", Path.home() / ".cache/bambu-bow-job/studio/squashfs-root"))
 SKILL = Path(os.environ.get("BAMBU_STUDIO_AI", Path.home() / "git/bambu-studio-ai"))
 

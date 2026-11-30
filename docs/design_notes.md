@@ -13,17 +13,17 @@
     - **Step 3 — 4-Part Wood-Board Trigger + CoP Stop-Block Kit (`29.22 cm³` CAD):** Bambu H2S 3MF [`mtc180_trigger_kit_h2s.3mf`](https://artifact.harm.org/5n7ry9/mtc180_trigger_kit_h2s.3mf?download=1) · STL [`mtc180_trigger_kit.stl`](https://artifact.harm.org/5n7ry9/mtc180_trigger_kit.stl?download=1) · 1:1 A3 [`PDF`](https://artifact.harm.org/5n7ry9/mtc180_trigger_kit_drawing.pdf)
 
 ````carousel
-![Complete Floor-Flush Launch Sequence (v5): Rear Pull-String -> Gravity Sear -> 166° Bail Stroke -> 42° CoP Stop & Golf Ball Trajectory](images/mtc180_floorflush_launch.gif)
+![Complete Floor-Flush Launch Sequence (v5): Rear Pull-String -> Gravity Sear -> 166° Bail Stroke -> 42° CoP Stop & Golf Ball Trajectory](../launchers/v51_cord_horn/docs/images/mtc180_floorflush_launch.gif)
 <!-- slide -->
-![Cocked Floor-Flush Assembly (v5) — 3 Flat Victor Traps, X>=28.5mm Spring-Cleared Coupler, R=98mm Cam & 1.21" Open Gravity Cup](images/assy_cocked.png)
+![Cocked Floor-Flush Assembly (v5) — 3 Flat Victor Traps, X>=28.5mm Spring-Cleared Coupler, R=98mm Cam & 1.21" Open Gravity Cup](../launchers/v51_cord_horn/docs/images/assy_cocked.png)
 <!-- slide -->
-![At 42° Center-of-Percussion Stop Sleeve — Full Bail Stroke Absorbed & Tangential Golf-Ball Release](images/assy_stop.png)
+![At 42° Center-of-Percussion Stop Sleeve — Full Bail Stroke Absorbed & Tangential Golf-Ball Release](../launchers/v51_cord_horn/docs/images/assy_stop.png)
 <!-- slide -->
-![Spring-Cleared 3-Bail Coupler (X = 28.5..56.5 mm, 6x M4 Washer Locks, ~13 g PETG, ~6 min Print)](images/coupler_hero.png)
+![Spring-Cleared 3-Bail Coupler (X = 28.5..56.5 mm, 6x M4 Washer Locks, ~13 g PETG, ~6 min Print)](../launchers/shared/docs/images/coupler_hero.png)
 <!-- slide -->
-![Monolithic Throwing Arm (R=98mm V-Grooved Cam + 6-Notch Sear Quadrant + Self-Centering V-Cup)](images/arm_hero.png)
+![Monolithic Throwing Arm (R=98mm V-Grooved Cam + 6-Notch Sear Quadrant + Self-Centering V-Cup)](../launchers/v51_cord_horn/docs/images/arm_hero.png)
 <!-- slide -->
-![Floor-Flush Stanchions, 3-Angle CoP Stop Sleeve, M4 Cord Roller & Counterweighted Gravity Ratchet Sear](images/stanchion_kit_hero.png)
+![Floor-Flush Stanchions, 3-Angle CoP Stop Sleeve, M4 Cord Roller & Counterweighted Gravity Ratchet Sear](../launchers/v51_cord_horn/docs/images/stanchion_kit_hero.png)
 ````
 
 ---

@@ -11,7 +11,7 @@
 #   3 yellow #FCE300 -> cord roller + gravity sear
 #   4 orange #FF671F -> 3-bail coupler
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
-load("bail_coupler.star", "build_bail_coupler")
+load("../../shared/cad/bail_coupler.star", "build_bail_coupler")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers")
 
 SLOT_RED = 1

@@ -322,7 +322,7 @@ def flight(x, z, vx, vz, cd=0.0):
 # From cad/throwing_arm.star: the arm edge that meets the sleeve (arm frame). The sleeve is 14.4 mm across bare
 # and 20 mm with its rubber.
 def _stop_holes():
-    src = (base.ROOT / "cad/stanchion_trigger.star").read_text()
+    src = (base.LAUNCHER / "cad/stanchion_trigger.star").read_text()
     return ast.literal_eval(re.search(r"^STOP_HOLES\s*=\s*(\{[^}]*\})", src, re.M).group(1))
 
 

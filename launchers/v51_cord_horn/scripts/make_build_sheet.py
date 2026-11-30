@@ -4,7 +4,7 @@
 Every dimension is taken from the CAD sources named beside it, so the sheet cannot drift from the model
 without this script changing. Run:
 
-    uv run --with pillow python3 scripts/make_build_sheet.py
+    uv run --with pillow python3 launchers/v51_cord_horn/scripts/make_build_sheet.py
 """
 import base64
 import io
@@ -13,8 +13,9 @@ from pathlib import Path
 
 from PIL import Image
 
-REPO = Path(__file__).resolve().parent.parent
-OUT = REPO / "docs" / "build_sheet.html"
+LAUNCHER = Path(__file__).resolve().parent.parent   # launchers/v51_cord_horn
+REPO = LAUNCHER.parent.parent
+OUT = LAUNCHER / "docs" / "build_sheet.html"
 
 # cad/installed_floorflush.star, cad/stanchion_trigger.star, cad/linkage.star, cad/throwing_arm.star (mm; X toward
 # the front of the board, Z up from the floor).
@@ -172,7 +173,7 @@ def side_view():
 
 
 def render_jpeg():
-    img = Image.open(REPO / "docs" / "images" / "assy_cocked.png").convert("RGB")
+    img = Image.open(LAUNCHER / "docs" / "images" / "assy_cocked.png").convert("RGB")
     img = img.crop((140, 300, 1290, 950))
     img = img.resize((920, int(920 * img.height / img.width)), Image.LANCZOS)
     buf = io.BytesIO()

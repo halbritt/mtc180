@@ -9,7 +9,7 @@
 #      holes (48, 40, 32 deg) stop the arm before dead centre for shorter, steeper throws.
 #   6. Zero rubber bands: gravity-counterweighted ratchet sear verified across all 6 range notches + rear pull-string.
 
-load("bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "R_PULL", "X_M4", "M4_YS")
+load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "R_PULL", "X_M4", "M4_YS")
 load("throwing_arm.star", "build_throwing_arm", "L_BALL", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H", "NOTCH_PSIS")
 load("linkage.star", "XH", "R_ROLL_EFF", "TH_REST", "TH_COCK_FULL", "cord_path", "bail_angle")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R")

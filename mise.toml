@@ -1,82 +1,82 @@
 [tasks.test]
 description = "Run Cadpole 3-nozzle Bambu H2S printability, IMG_4479 spring clearance, and 8-pose floor-flush rubric and cord-path tests"
 run = """
-cadpole test cad/print_bail_coupler.star
-cadpole test cad/print_throwing_arm.star
-cadpole test cad/print_stanchion_kit.star
-cadpole test cad/installed_floorflush.star
-cadpole test cad/print_direct_arm.star
-cadpole test cad/print_direct_kit.star
-cadpole test cad/installed_direct.star
-cadpole test cad/print_remaining_plate.star
-cadpole test cad/print_spacers.star
-cadpole test cad/print_stanchions.star
+cadpole test launchers/shared/cad/print_bail_coupler.star
+cadpole test launchers/v51_cord_horn/cad/print_throwing_arm.star
+cadpole test launchers/v51_cord_horn/cad/print_stanchion_kit.star
+cadpole test launchers/v51_cord_horn/cad/installed_floorflush.star
+cadpole test launchers/direct_arm_rail/cad/print_direct_arm.star
+cadpole test launchers/direct_arm_rail/cad/print_direct_kit.star
+cadpole test launchers/direct_arm_rail/cad/installed_direct.star
+cadpole test launchers/v51_cord_horn/cad/print_remaining_plate.star
+cadpole test launchers/v51_cord_horn/cad/print_spacers.star
+cadpole test launchers/v51_cord_horn/cad/print_stanchions.star
 """
 
 [tasks.export]
-description = "Regenerate STL, Bambu H2S 3MF, plate renders, and A3 PDF/SVG drawings into exports/"
+description = "Regenerate STL, Bambu H2S 3MF, plate renders, and A3 PDF/SVG drawings into each launcher's exports/"
 run = """
-mkdir -p exports exports/direct
-cadpole export --run-exports --out-dir exports cad/print_bail_coupler.star
-cadpole export --run-exports --out-dir exports cad/print_throwing_arm.star
-cadpole export --run-exports --out-dir exports cad/print_stanchion_kit.star
-cadpole export --run-exports --out-dir exports/direct cad/print_direct_arm.star
-cadpole export --run-exports --out-dir exports/direct cad/print_direct_kit.star
-cadpole export --run-exports --out-dir exports cad/print_remaining_plate.star
-cadpole export --run-exports --out-dir exports cad/print_spacers.star
-cadpole export --run-exports --out-dir exports cad/print_stanchions.star
+mkdir -p launchers/shared/exports launchers/v51_cord_horn/exports launchers/direct_arm_rail/exports
+cadpole export --run-exports --out-dir launchers/shared/exports launchers/shared/cad/print_bail_coupler.star
+cadpole export --run-exports --out-dir launchers/v51_cord_horn/exports launchers/v51_cord_horn/cad/print_throwing_arm.star
+cadpole export --run-exports --out-dir launchers/v51_cord_horn/exports launchers/v51_cord_horn/cad/print_stanchion_kit.star
+cadpole export --run-exports --out-dir launchers/direct_arm_rail/exports launchers/direct_arm_rail/cad/print_direct_arm.star
+cadpole export --run-exports --out-dir launchers/direct_arm_rail/exports launchers/direct_arm_rail/cad/print_direct_kit.star
+cadpole export --run-exports --out-dir launchers/v51_cord_horn/exports launchers/v51_cord_horn/cad/print_remaining_plate.star
+cadpole export --run-exports --out-dir launchers/v51_cord_horn/exports launchers/v51_cord_horn/cad/print_spacers.star
+cadpole export --run-exports --out-dir launchers/v51_cord_horn/exports launchers/v51_cord_horn/cad/print_stanchions.star
 """
 
 [tasks.plate]
 description = "Rebuild the H2S plate of every part but the arm (4 AMS colours, printed one colour at a time): settings template, Bambu Studio project and the Studio-sliced .gcode.3mf"
-run = "scripts/build_remaining_plate.sh"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh"
 
 [tasks.spacer-plate]
 description = "Rebuild the H2S plate of one-piece spacers for the arm and the sear (blue, AMS slot 2): project and Studio-sliced .gcode.3mf"
-run = "scripts/build_remaining_plate.sh print_spacers.star mtc180_spacers_h2s 2"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_spacers.star mtc180_spacers_h2s 2"
 
 [tasks.stanchion-plate]
 description = "Rebuild the H2S plate of the two stanchions alone (blue, AMS slot 2): project and Studio-sliced .gcode.3mf"
-run = "scripts/build_remaining_plate.sh print_stanchions.star mtc180_stanchions_h2s 2"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_stanchions.star mtc180_stanchions_h2s 2"
 
 [tasks.arm-plate]
 description = "Rebuild the H2S plate of the throwing arm (green, as filament 1): project and Studio-sliced .gcode.3mf"
-run = "scripts/build_remaining_plate.sh print_throwing_arm.star mtc180_throwing_arm_h2s 1 '#009639'"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_throwing_arm.star mtc180_throwing_arm_h2s 1 '#009639'"
 
 [tasks.plate-check]
 description = "Check the sliced remaining-parts plate's settings and print order, and print its time and filament"
-run = "python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.gcode.3mf"
+run = "python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.gcode.3mf"
 
 [tasks.build-sheet]
-description = "Rewrite docs/build_sheet.html, the printable assembly sheet, from the CAD dimensions"
-run = "uv run --with pillow python3 scripts/make_build_sheet.py"
+description = "Rewrite launchers/v51_cord_horn/docs/build_sheet.html, the printable assembly sheet, from the CAD dimensions"
+run = "uv run --with pillow python3 launchers/v51_cord_horn/scripts/make_build_sheet.py"
 
 [tasks.drill-template]
-description = "Rewrite docs/drill_template.pdf, the full-size paper template for the board's screw holes"
-run = "uv run --with reportlab python3 scripts/make_drill_template.py"
+description = "Rewrite launchers/v51_cord_horn/docs/drill_template.pdf, the full-size paper template for the board's screw holes"
+run = "uv run --with reportlab python3 launchers/v51_cord_horn/scripts/make_drill_template.py"
 
 [tasks.animate]
 description = "Render and tight-crop the 64-frame floor-flush catapult + rear trigger + golf-ball launch animated GIF"
 run = """
-mkdir -p exports exports/direct docs/images
-cadpole animate cad/installed_floorflush.star --frames 64 --size 1080x780 --view az=-14,el=10 --lighting product --backdrop studio --no-grid -o exports/mtc180_floorflush_launch.gif
-uv run --with pillow --with numpy python3 scripts/crop_gif.py exports/mtc180_floorflush_launch.gif docs/images/mtc180_floorflush_launch.gif
-cadpole animate cad/installed_direct.star --frames 64 --size 1080x780 --view product --lighting product --backdrop studio --no-grid -o exports/direct/mtc180_direct_launch.gif
-uv run --with pillow --with numpy python3 scripts/crop_gif.py exports/direct/mtc180_direct_launch.gif docs/images/mtc180_direct_launch.gif
+mkdir -p launchers/v51_cord_horn/exports launchers/v51_cord_horn/docs/images launchers/direct_arm_rail/exports launchers/direct_arm_rail/docs/images
+cadpole animate launchers/v51_cord_horn/cad/installed_floorflush.star --frames 64 --size 1080x780 --view az=-14,el=10 --lighting product --backdrop studio --no-grid -o launchers/v51_cord_horn/exports/mtc180_floorflush_launch.gif
+uv run --with pillow --with numpy python3 launchers/shared/scripts/crop_gif.py launchers/v51_cord_horn/exports/mtc180_floorflush_launch.gif launchers/v51_cord_horn/docs/images/mtc180_floorflush_launch.gif
+cadpole animate launchers/direct_arm_rail/cad/installed_direct.star --frames 64 --size 1080x780 --view product --lighting product --backdrop studio --no-grid -o launchers/direct_arm_rail/exports/mtc180_direct_launch.gif
+uv run --with pillow --with numpy python3 launchers/shared/scripts/crop_gif.py launchers/direct_arm_rail/exports/mtc180_direct_launch.gif launchers/direct_arm_rail/docs/images/mtc180_direct_launch.gif
 """
 
 [tasks.fea]
 description = "Run CalculiX 2.23 C3D8I two-phase FDM PETG (solid shell + 15% gyroid) FEA on v5 bail coupler & throwing arm"
-run = "uv run --with numpy --with scipy --with trimesh python3 fea/run_floorflush_fea.py"
+run = "uv run --with numpy --with scipy --with trimesh python3 launchers/v51_cord_horn/fea/run_floorflush_fea.py"
 
 [tasks.sim]
 description = "Run the 2-DOF launch model (arm swing + ball rolling on the rails) for every backstop position of the direct-drive arm"
-run = "uv run --with numpy --with scipy python3 analysis/direct_arm_sim.py"
+run = "uv run --with numpy --with scipy python3 launchers/direct_arm_rail/analysis/direct_arm_sim.py"
 
 [tasks.camsim]
 description = "Run the cord-linkage launch model (exact cord path, taut/slack cord) and print the notch range table for the v5 arm"
-run = "uv run --with numpy python3 analysis/cam_launch_sim.py"
+run = "uv run --with numpy python3 launchers/v51_cord_horn/analysis/cam_launch_sim.py"
 
 [tasks.hornsim]
 description = "Cord-and-horn launch model with the ball free in its cup: stop-angle sweep, buildable stops, every notch, sensitivities"
-run = "uv run --with numpy python3 analysis/horn_ball_sim.py"
+run = "uv run --with numpy python3 launchers/v51_cord_horn/analysis/horn_ball_sim.py"

@@ -6,7 +6,7 @@
 #     foam stop at 14 deg. The ball rolls out along the rails and leaves the tip near 88 deg (arm about vertical).
 #   - Ball motion along the rail is the rolling solution from analysis/direct_arm_sim.py for hole 1A.
 
-load("bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "X_M4", "M4_YS")
+load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "X_M4", "M4_YS")
 load("direct_arm.star", "build_direct_arm", "build_ball_backstop", "rail_top", "ball_start_x", "BALL_R", "L_TIP", "RIDE_H",
      "PEG_X0", "PEG_PITCH", "PEG_COUNT", "BLOCK_LEN", "BLOCK_HOLE_OFF", "FLOOR_T", "X_RISE1", "HZ_ROOT", "HZ_TIP")
 load("direct_trigger.star", "build_sear_hook", "build_sear_bracket", "build_stop_wedge", "stop_wedge_dims", "sear_pivot",

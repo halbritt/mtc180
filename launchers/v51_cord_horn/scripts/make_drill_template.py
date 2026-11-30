@@ -5,7 +5,7 @@ Two US Letter pages at 1:1. Page 1 runs from the board's front edge to a join li
 from there. Tape them together, lay them on the board (front edge and centre line), punch the twelve targets
 through the paper and drill. Dimensions are the CAD's, as in scripts/make_build_sheet.py. Run:
 
-    uv run --with reportlab python3 scripts/make_drill_template.py
+    uv run --with reportlab python3 launchers/v51_cord_horn/scripts/make_drill_template.py
 """
 from pathlib import Path
 
@@ -14,8 +14,9 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import simpleSplit
 from reportlab.pdfgen import canvas
 
-REPO = Path(__file__).resolve().parent.parent
-OUT = REPO / "docs" / "drill_template.pdf"
+LAUNCHER = Path(__file__).resolve().parent.parent   # launchers/v51_cord_horn
+REPO = LAUNCHER.parent.parent
+OUT = LAUNCHER / "docs" / "drill_template.pdf"
 
 # cad/installed_floorflush.star and cad/stanchion_trigger.star (mm; X toward the front of the board).
 BOARD_X0, BOARD_X1, BOARD_W = -292.0, 178.0, 204.0

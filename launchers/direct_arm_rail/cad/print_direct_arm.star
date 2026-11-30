@@ -1,5 +1,5 @@
 # Bambu Lab H2S print plate + checks for the MTC-180 direct-drive rail arm (bolts onto mtc180_bail_coupler)
-load("bail_coupler.star", "build_bail_coupler", "X_MIN", "X_M4", "M4_YS")
+load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "X_MIN", "X_M4", "M4_YS")
 load("direct_arm.star", "build_direct_arm", "L_TIP", "PEG_X0", "PEG_PITCH", "PEG_COUNT", "FLOOR_T", "BOSS_H")
 
 arm = build_direct_arm(name="mtc180_direct_arm")

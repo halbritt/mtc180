@@ -450,7 +450,7 @@ function buildDirectRailTopology(
   seatedBall.position.set(xStartM, -yStartM, 0)
   armPivot.add(seatedBall)
 
-  // Hook sear + clevis bracket + foam stop wedge (coordinates from cad/direct_trigger.star)
+  // Hook sear + clevis bracket + foam stop wedge (coordinates from launchers/direct_arm_rail/cad/direct_trigger.star)
   const searPivotX = -0.2054
   const searPivotY = 0.0504
   const bracketCad = hasCad ? cloneCadPart('direct_sear_bracket') : undefined

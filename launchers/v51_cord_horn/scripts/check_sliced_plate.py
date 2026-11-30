@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Check a sliced Bambu plate (.gcode.3mf) against the settings the plate models promise, and print its totals.
 
-    python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.gcode.3mf
-    python3 scripts/check_sliced_plate.py --slots 2 exports/mtc180_spacers_h2s.gcode.3mf
-    python3 scripts/check_sliced_plate.py --slots 1 --colours '#009639' exports/mtc180_throwing_arm_h2s.gcode.3mf
+    python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.gcode.3mf
+    python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py --slots 2 launchers/v51_cord_horn/exports/mtc180_spacers_h2s.gcode.3mf
+    python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py --slots 1 --colours '#009639' launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.gcode.3mf
 
 --slots gives the AMS slots in the order the plate loads them. The default is the remaining-parts plate's.
 --colours gives the colour each of those slots must carry, in the same order, where a part's design colour is not

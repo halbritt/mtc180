@@ -2,24 +2,24 @@
 
 **Live Simulator & Rubric Evaluator:** [https://mtc180.harm.org/](https://mtc180.harm.org/)
 
-![Complete Floor-Flush Launch Sequence: Rear Pull-String -> Gravity Sear -> Bail Stroke -> 42° CoP Stop & Golf Ball Trajectory](docs/images/mtc180_floorflush_launch.gif)
+![Complete Floor-Flush Launch Sequence: Rear Pull-String -> Gravity Sear -> Bail Stroke -> 42° CoP Stop & Golf Ball Trajectory](launchers/v51_cord_horn/docs/images/mtc180_floorflush_launch.gif)
 
 Parametric [Cadpole](https://github.com/halbritt/cadpole) CAD and [CalculiX 2.23](http://www.dhondt.de/) `C3D8I` two-phase FDM PETG finite-element model engineered for strict compliance with *The Mousetrap Catapult* rubric (`Design #1–#7`, `Materials #1–#2`) and verified against `IMG_4479.jpg` physical spring-clearance photometry:
 
 1. **100% Floor-Flush Flat Base (`Design #4` & `#5`):** Single `470 × 204 × 18.0 mm` (`18.5" × 8.0" × 0.71"`, **`≤ 1"`**) plywood board sitting dead flush on the floor inside the **`2' × 2'`** launch box (`20.2"` diagonal << `3 ft` max diameter). All three stripped Victor mousetraps screw **right-side up and dead flat (`0.00°`)** onto the base (`springs 100% unaltered`).
-2. **Photometry-Verified Torsion-Spring Clearance (`IMG_4479.jpg`):** Calibrated at `21.64 px/mm`, each Victor trap's black torsion-spring moving leg crosses over the left copper bail wire (`Y = yc - 19.35 mm`) and terminates at **`X = 25.7 mm, Y = yc - 21.2 mm`**. Starting `cad/bail_coupler.star` at **`X_MIN = 28.50 mm`** provides **`> 2.8 mm` axial clearance** on all three traps (`assert_true(ds.distance > 2.0)` across all poses) while keeping solid `1.52 mm` driven-side PETG floors under all six `38.70 mm` C-to-C wires.
+2. **Photometry-Verified Torsion-Spring Clearance (`IMG_4479.jpg`):** Calibrated at `21.64 px/mm`, each Victor trap's black torsion-spring moving leg crosses over the left copper bail wire (`Y = yc - 19.35 mm`) and terminates at **`X = 25.7 mm, Y = yc - 21.2 mm`**. Starting `launchers/shared/cad/bail_coupler.star` at **`X_MIN = 28.50 mm`** provides **`> 2.8 mm` axial clearance** on all three traps (`assert_true(ds.distance > 2.0)` across all poses) while keeping solid `1.52 mm` driven-side PETG floors under all six `38.70 mm` C-to-C wires.
 3. **Through-Bolted Cord-and-Horn Linkage (`5.6 m` Model Throw, Front Stop Past Dead Centre) + `< 3"` Ball Height:** A braided non-stretch cord runs from the `16.3 cm³` 3-bail coupler (`R_PULL = 50.8 mm`, `XH = 124.0 mm`) under a free-spinning `M4` V-roller (`(48, 43) mm`) to a **through-bolted `M4 × 16` cord post** (`washer + hex nut` on a `Ø8.0 mm` collar centered on `Y = 0`) on the `12 mm`-wide throwing arm's horn (`108 mm` at `39.0°` from pivot `(-96, 72) mm`, `L_BALL = 170.0 mm`). The horn reaches dead centre at `53.0°`. **The front stop hole (`56°`) lets the arm cross it**: the cord then brakes the arm and the ball leaves on its own at `7.5 m/s`, landing **`5.6 m` past the board's front edge** in the model, with a `140 N` peak cord load. The first stanchions' front hole (`48°`, now the second hole) stopped the arm `5°` before dead centre: `91 N` peak cord and `5.0 m` ([why](#why-the-front-stop-hole-is-past-dead-centre)).
    - **Why not a cam:** the earlier `R = 98 mm` circular cam needed constant cord payout while the bail lever arm collapsed late in the stroke, going slack at `53°` (`5.2 m/s`, `2.9 m`).
    - **Cocked ball bottom height (`< 3.00"` across Notches 6, 5, and 4):** **`27.6 mm` (`1.09"`)** at Notch 6, **`51.4 mm` (`2.02"`)** at Notch 5, and **`75.1 mm` (`2.96"`)** at Notch 4 in an open top-loading `45°` V-cradle (`~0.5 s` drop-in reload for `6–8 balls` in `< 90 s`).
    - **Center-of-Percussion Stop Sleeve (four quick-pin holes, named by the arm angle they stop the arm at: `56° / 48° / 40° / 32°`):** `Ø14.4 mm` PETG core wrapped with `2.8 mm` rubber (`Ø20.0 mm` OD) catches the upper truss chord near its center of percussion; combining Notches `6/5/4` with the four stop holes covers `1.3–5.6 m` while keeping ball start height `< 3.0"` on every shot.
-4. **Zero Rubber Bands — 6-Notch Range Quadrant + Gravity Ratchet Sear (`Design #6`, Day 2 Accuracy):** A counterweighted 1-piece PETG sear pawl (`cad/stanchion_trigger.star`) pivots on an `M4` bolt (`(-116, 33) mm`) with **gravity alone** tipping its tooth into **6 CAD-verified range notches** (`a_lock = -89.25° + ψ_cock`, verified `< 0.85 mm` engagement across all 6 notches in `cadpole test`), tripped from behind by a braided pull-string (`~84 N` tooth compression in self-locking geometry).
+4. **Zero Rubber Bands — 6-Notch Range Quadrant + Gravity Ratchet Sear (`Design #6`, Day 2 Accuracy):** A counterweighted 1-piece PETG sear pawl (`launchers/v51_cord_horn/cad/stanchion_trigger.star`) pivots on an `M4` bolt (`(-116, 33) mm`) with **gravity alone** tipping its tooth into **6 CAD-verified range notches** (`a_lock = -89.25° + ψ_cock`, verified `< 0.85 mm` engagement across all 6 notches in `cadpole test`), tripped from behind by a braided pull-string (`~84 N` tooth compression in self-locking geometry).
 5. **100% `M4` Hardware (`Zero M3 Needed`):** Uses `6×` `M4 × 6–8 mm` screws + `M4` washers on the 3-bail coupler, `1×` `M4 × 16 mm` bolt + `M4` washer + `M4` hex nut through the horn's cord post, `4×` `M4 × 45 mm` bolts/pins through the stanchion bores (`20.4 mm` inner gap), and `#6` / `M4` wood screws into the `3/4"` plywood board.
 
 ## Alternative: Direct-Drive Rail Arm (arm bolted straight to the three traps)
 
-![Direct-drive launch: hook sear released, ball rolls out along the rails and leaves the tip, bare arm lands on the foam stop](docs/images/mtc180_direct_launch.gif)
+![Direct-drive launch: hook sear released, ball rolls out along the rails and leaves the tip, bare arm lands on the foam stop](launchers/direct_arm_rail/docs/images/mtc180_direct_launch.gif)
 
-A second, simpler build that shares the same base, flat traps and `mtc180_bail_coupler`: instead of the cord, horn arm, pivot and stanchions, a 32 g rail arm (`cad/direct_arm.star`) bolts directly onto the coupler's flat driven face with the same six `M4` screws (use `M4 × 10` instead of `× 6–8`).
+A second, simpler build that shares the same base, flat traps and `mtc180_bail_coupler`: instead of the cord, horn arm, pivot and stanchions, a 32 g rail arm (`launchers/direct_arm_rail/cad/direct_arm.star`) bolts directly onto the coupler's flat driven face with the same six `M4` screws (use `M4 × 10` instead of `× 6–8`).
 
 **Why it is not a cup.** With the traps flat on a floor-flush base the arm can only swing in the half-plane above the floor. A ball held rigidly on such an arm is moving *upward* only while the arm is behind vertical, so it must be released in roughly the first 60° of the 166° stroke; in the model that tops out near 2.3 m. This arm instead lets the ball **roll outward along two rails** while the bails swing. The outward speed adds to the tangential speed, so the ball leaves the tip heading about 34° upward when the arm is vertical, after about 85° of stroke. In the models the ball gets about 0.8 J here against about 1.1 J from the cord-and-horn arm, so expect roughly 70% of that design's `~5.1 m` carry.
 
@@ -37,14 +37,31 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 - **Rail faces:** the ball rides on a 3 mm wide flat face on top of each rail, tilted 20° to lie tangent to the ball, with the contact lines 14.9 mm apart. A dimple at the contact point bears on the face, where a sharp edge would drop into it. The faces do not raise friction; they add 2.4 g to the arm, which costs about 2% of carry in the model.
 - **Day 2 adjustment:** the ball rests against a small backstop block between the rails. Ten holes at 10 mm pitch, and the block's off-centre screw gives 5 mm half-steps when turned round ("A"/"B"), so each step moves the landing point by about 0.1–0.2 m. Moving the ball outward shortens and steepens the throw.
 - **Loading:** cock the arm back flat (173°), swing the hook sear over the tongue ridge, then drop the ball on the rails; they slope 3° toward the hinge when cocked, so the ball seats itself against the backstop. Cocked ball bottom is about 55 mm (2.2") off the floor, inside the 3" rule.
-- **Trigger (`cad/direct_trigger.star`):** a C-hook on an `M4` bolt in a clevis bracket screwed to the base under the arm tip. Latch load is about 4.5 N and passes almost through the pivot; pull the string rearward to fire.
+- **Trigger (`launchers/direct_arm_rail/cad/direct_trigger.star`):** a C-hook on an `M4` bolt in a clevis bracket screwed to the base under the arm tip. Latch load is about 4.5 N and passes almost through the pivot; pull the string rearward to fire.
 - **Stop:** after the ball leaves, the bare arm keeps accelerating and reaches the stop with about 0.9 J (tip speed around 14 m/s). It lands at 14° on a printed wedge carrying a **10 mm soft foam pad** near the arm's centre of percussion. Keep fingers out of the arc.
-- **Parts:** `exports/direct/mtc180_direct_arm_h2s.3mf` (arm, 25.5 cm³) and `exports/direct/mtc180_direct_kit_h2s.3mf` (backstop, hook, bracket, stop wedge, 26.7 cm³), plus the existing bail coupler. Extra hardware: `6× M4 × 10` (coupler + arm), `1× M4 × 10` (backstop), `1× M4 × 25` bolt + nut (sear pivot), `6×` wood screws.
-- **Checks:** `cad/print_direct_arm.star`, `cad/print_direct_kit.star` and `cad/installed_direct.star` (10-pose rubric, spring-clearance, sear, stop and ball-path sweep) run under `mise run test`.
+- **Parts:** `launchers/direct_arm_rail/exports/mtc180_direct_arm_h2s.3mf` (arm, 25.5 cm³) and `launchers/direct_arm_rail/exports/mtc180_direct_kit_h2s.3mf` (backstop, hook, bracket, stop wedge, 26.7 cm³), plus the existing bail coupler. Extra hardware: `6× M4 × 10` (coupler + arm), `1× M4 × 10` (backstop), `1× M4 × 25` bolt + nut (sear pivot), `6×` wood screws.
+- **Checks:** `launchers/direct_arm_rail/cad/print_direct_arm.star`, `launchers/direct_arm_rail/cad/print_direct_kit.star` and `launchers/direct_arm_rail/cad/installed_direct.star` (10-pose rubric, spring-clearance, sear, stop and ball-path sweep) run under `mise run test`.
 
 ## Repository Layout & Verification Commands
 
+Each launcher has its own tree under `launchers/`, laid out the same way inside: `cad/` (with `assets/`), `analysis/`, `fea/`, `scripts/`, `docs/` (with `images/`) and `exports/`. Parts both launchers use live once in `launchers/shared/`. Paths written inside a launcher's files are relative to that launcher's directory; `mise` tasks run from the repository root.
+
+| Tree | What is in it |
+| --- | --- |
+| `launchers/v51_cord_horn/` | The `v5.1` floor-flush cord-and-horn launcher: CAD, launch models, FEA, build sheet, shopping list, drill template, H2S plates and the plate tooling |
+| `launchers/direct_arm_rail/` | The direct-drive rail-arm alternative: CAD, launch model, H2S plates |
+| `launchers/shared/` | Used by both launchers: the 3-bail coupler and its plate, and the GIF cropper for the launch animations |
+| `launchers/sim_parts.star` | The browser simulator's meshes of both launchers (`public/models/mtc180_parts.glb`) |
+| `docs/design_notes.md` | Design provenance: the `v5.1` launcher and the earlier `v2–v4.1` carriers |
+| `src/`, `public/`, `tests/`, `index.html`, `package.json` | The browser simulator |
+
+**`launchers/shared/`**
+
 - `cad/bail_coupler.star` & `cad/print_bail_coupler.star` — Spring-cleared (`X >= 28.5 mm`) driven-side 3-bail coupler (`16.28 cm³` CAD, `6× M4` washer locks).
+- `scripts/crop_gif.py` — Tight-crops the launch GIFs that `mise run animate` renders.
+
+**`launchers/v51_cord_horn/`**
+
 - `cad/throwing_arm.star` & `cad/print_throwing_arm.star` — `12 mm` monolithic throwing arm (through-bolted `M4 × 16` cord horn + `6-notch` sear quadrant + self-centering `45°` V-cup + centrifugal backstop).
 - `cad/stanchion_trigger.star`, `cad/print_stanchion_kit.star` & `cad/print_stanchions.star` — Left/right mirrored A-frame stanchions (second version: `4.6 mm` bolt holes, stop holes at arm `56°/48°/40°/32°`), stop sleeve, `M4` V-roller, and counterweighted gravity sear pawl; the last file is a plate of the two stanchions alone.
 - `cad/print_remaining_plate.star` — One H2S plate for every printed part except the arm, in four AMS colours, laid out to print one colour at a time (see [below](#one-plate-for-everything-but-the-arm-4-ams-colours)).
@@ -53,12 +70,16 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 - `cad/installed_floorflush.star` — Full 8-pose launch + 6-notch sear, `< 3"` rubric, cord-path & `IMG_4479` spring-clearance test suite + 64-frame launch animation.
 - `analysis/cam_launch_sim.py` — Launch model for the cord linkage (taut/slack cord, bail and arm inertia); prints the range table.
 - `analysis/horn_ball_sim.py` — The same linkage with the ball free in its cup and the cord followed past dead centre; finds the best stop angle (see [below](#why-the-front-stop-hole-is-past-dead-centre)).
-- `cad/direct_arm.star`, `cad/direct_trigger.star`, `cad/installed_direct.star`, `analysis/direct_arm_sim.py` — Direct-drive rail-arm alternative (arm bolted to the coupler) and its launch model.
 - `fea/run_floorflush_fea.py` — CalculiX 2.23 `C3D8I` two-phase FDM (`PETG_SHELL` + `PETG_GYROID15`) solver.
+- `scripts/` — The H2S plate tooling (`build_remaining_plate.sh`, `make_plate_template.py`, `check_sliced_plate.py`) and the writers of the build sheet and drill template (`make_build_sheet.py`, `make_drill_template.py`).
+
+**`launchers/direct_arm_rail/`**
+
+- `cad/direct_arm.star`, `cad/direct_trigger.star`, `cad/installed_direct.star`, `analysis/direct_arm_sim.py` — Direct-drive rail-arm alternative (arm bolted to the coupler) and its launch model.
 
 ```sh
 mise run test       # Run all 32 Cadpole H2S 3-nozzle printability, 6-notch sear, spring-clearance (>2mm), plate-layout and rubric checks
-mise run export     # Rebuild exports/*.stl, *.3mf, *.pdf, *.svg (and exports/direct/*)
+mise run export     # Rebuild launchers/*/exports/*.stl, *.3mf, *.pdf, *.svg
 mise run animate    # Rebuild both 64-frame floor-flush and direct-drive animated launch GIFs
 mise run fea        # Run CalculiX 2.23 C3D8I two-phase FDM stress & inertia study
 mise run camsim     # Cord-linkage launch model: range table and sensitivities (--cam 96.5 --th-cock 156 = the old cam)
@@ -96,7 +117,7 @@ Metres past the board's front edge, and the ball's speed as it leaves. A stop ho
 
 ### Why the front stop hole is past dead centre
 
-`analysis/horn_ball_sim.py` drops the earlier model's assumption that the ball is fixed to the arm until the stop. The ball is free in the cup and held only by contact; the linkage is followed past the horn's dead centre, where the cord brakes the arm instead of driving it. With an outer wall added to the cup it reproduces `camsim` (`6.91` against `6.93 m/s` at hole `48`, same `84 N` cord peak).
+`launchers/v51_cord_horn/analysis/horn_ball_sim.py` drops the earlier model's assumption that the ball is fixed to the arm until the stop. The ball is free in the cup and held only by contact; the linkage is followed past the horn's dead centre, where the cord brakes the arm instead of driving it. With an outer wall added to the cup it reproduces `camsim` (`6.91` against `6.93 m/s` at hole `48`, same `84 N` cord peak).
 
 - **The ball stays in the cup, but not seated.** From about arm `24°` it rides up the cup's `6.3 mm` outer lip, and it leaves moving outward as well as forward, about `5°` to `7°` steeper than `90° − stop angle`.
 - **Distance rises until the horn's dead centre at arm `53°`.** There the cord starts to brake the arm and the ball leaves by itself (`53.4°`, `7.5 m/s`, `44°` up). A stop anywhere from `53°` to the `63.7°` at which the horn tip reaches the board gives the same throw; without a stop the horn hits the board with `0.21 J`.
@@ -120,7 +141,7 @@ The best stop is `53°` or later in every case tried (friction `0` to `0.6`, spr
 - **Download Bundle (`3nj6r5`):** [`bundle.zip`](https://artifact.harm.org/3nj6r5/_artifact/bundle.zip) · [Browse All Exports](https://artifact.harm.org/3nj6r5/_artifact/) · [Floor-Flush Launch GIF](https://artifact.harm.org/3nj6r5/mtc180_floorflush_launch.gif) · [Direct-Drive Launch GIF](https://artifact.harm.org/3nj6r5/direct/mtc180_direct_launch.gif)
 - **Interactive 3D Viewer (`v5.1`):** [Full Assembly](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/zbhr5x/mtc180_floorflush_assembly_v5_1.glb) · [3-Bail Coupler](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/wvysq5/mtc180_bail_coupler_v5_1.glb) · [`12 mm` Cord-Horn Arm](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/ru6n18/mtc180_throwing_arm_v5_1.glb) · [Stanchions + Sear Kit](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/9dvtq1/mtc180_stanchion_kit_v5_1.glb)
 
-| Plate (`exports/*_h2s.3mf`) | Recommended Nozzle | Layer × Width | PETG Mass | Extrusion Time |
+| Plate (`launchers/*/exports/*_h2s.3mf`) | Recommended Nozzle | Layer × Width | PETG Mass | Extrusion Time |
 | --- | --- | --- | --- | --- |
 | **1. [`mtc180_bail_coupler`](https://artifact.harm.org/3nj6r5/mtc180_bail_coupler_h2s.3mf?download=1) (`16.3 cm³` — Print & Test-Fit First)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~12 g`** | **`~5.5 min`** |
 | **2. [`mtc180_throwing_arm`](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`84.8 cm³` — 12 mm Truss + Through-Bolted Horn)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` / `3` walls) | **`~49–55 g`** | **`~22 min`** |
@@ -128,9 +149,9 @@ The best stop is `53°` or later in every case tried (friction `0` to `0.6`, spr
 
 ### One plate for everything but the arm (4 AMS colours)
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.3mf?download=1) (`exports/mtc180_remaining_plate_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.3mf`)
 
-![The plate: blue stanchions and stop sleeve on the left, yellow sear and roller at the back right, orange coupler along the right edge, red pull handle at the front](exports/mtc180_remaining_plate_h2s_plate_1_MTC_180_v5_1_Remaining_Parts_4_Colours_By_Object_H2S.png)
+![The plate: blue stanchions and stop sleeve on the left, yellow sear and roller at the back right, orange coupler along the right edge, red pull handle at the front](launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s_plate_1_MTC_180_v5_1_Remaining_Parts_4_Colours_By_Object_H2S.png)
 
 Bambu Studio 02.09.01.70 estimates **4 h 24 min and 195 g** for the plate. Filament slots match the AMS as loaded on 2026-11-29, all Bambu PETG Basic:
 
@@ -147,7 +168,7 @@ Bambu Studio 02.09.01.70 estimates **4 h 24 min and 195 g** for the plate. Filam
 - **Speed settings.** 0.24 mm layers, the thickest stock H2S profile for this nozzle, and cubic infill in place of gyroid, which saves 38 min at the same density. 0.28 mm layers would save another 18 min at some cost in layer bonding.
 - **The pull handle is new.** It is the assembly's 32 × 8.4 mm toggle, made printable: a chamfered bar with a 3.4 mm hole for the trigger string. It prints last. Skip that object on the printer if you do not want it.
 
-`mise run plate` rebuilds the settings template (`cad/assets/h2s_hf_petg_basic_4color.3mf`), the project and the sliced file. It needs the Bambu Studio install and the headless Studio job scripts on `proximal`. `mise run plate-check` rechecks the sliced file's settings and print order.
+`mise run plate` rebuilds the settings template (`launchers/v51_cord_horn/cad/assets/h2s_hf_petg_basic_4color.3mf`), the project and the sliced file. It needs the Bambu Studio install and the headless Studio job scripts on `proximal`. `mise run plate-check` rechecks the sliced file's settings and print order.
 
 ### A complete set
 
@@ -163,15 +184,15 @@ The spacers go first because they are also a test of the hole allowance: an `M4`
 
 ### Throwing arm
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.gcode.3mf?download=1) (`exports/mtc180_throwing_arm_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`exports/mtc180_throwing_arm_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.3mf`)
 
 Green PETG Basic, **1 h 11 min and 52 g**, same settings as the plate above. The cord-post collar is `8.0 mm` across, up from `7.6 mm`, so its wall stays `1.7 mm` around the larger bolt hole. `mise run arm-plate` rebuilds it.
 
 ### Stanchions alone (second version)
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.gcode.3mf?download=1) (`exports/mtc180_stanchions_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.3mf?download=1) (`exports/mtc180_stanchions_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_stanchions_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_stanchions_h2s.3mf`)
 
-![The two stanchions base to base in the middle of the bed, each with a row of four stop holes at its top](exports/mtc180_stanchions_h2s_plate_1_MTC_180_v5_1_Stanchions_Second_Version_H2S.png)
+![The two stanchions base to base in the middle of the bed, each with a row of four stop holes at its top](launchers/v51_cord_horn/exports/mtc180_stanchions_h2s_plate_1_MTC_180_v5_1_Stanchions_Second_Version_H2S.png)
 
 For reprinting the stanchions without the rest of the kit: blue PETG from AMS slot 2, **3 h 19 min and 166 g**, same settings as the plate above. The second version differs from the first in two ways:
 
@@ -182,7 +203,7 @@ The outline, the feet and their screw holes, and every other bolt position are u
 
 ### Spacers for the arm and the sear
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_spacers_h2s.gcode.3mf?download=1) (`exports/mtc180_spacers_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_spacers_h2s.3mf?download=1) (`exports/mtc180_spacers_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_spacers_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_spacers_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_spacers_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_spacers_h2s.3mf`)
 
 The `12 mm` arm and the `14 mm` sear are narrower than the `20.4 mm` gap between the stanchions, so each takes one printed spacer per side on its bolt. The two kinds differ in diameter so they cannot be mixed up:
 
@@ -195,7 +216,7 @@ The play depends on how far the stop sleeve's nut pulls the stanchion tops in (`
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
-**Building it:** print the [build sheet](https://artifact.harm.org/fgfrk3/build_sheet.html) (`docs/build_sheet.html`, written by `scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/fgfrk3/shopping_list.html) (`docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`docs/drill_template.pdf`, written by `scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
+**Building it:** print the [build sheet](https://artifact.harm.org/fgfrk3/build_sheet.html) (`launchers/v51_cord_horn/docs/build_sheet.html`, written by `launchers/v51_cord_horn/scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/fgfrk3/shopping_list.html) (`launchers/v51_cord_horn/docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`launchers/v51_cord_horn/docs/drill_template.pdf`, written by `launchers/v51_cord_horn/scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
 
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).
