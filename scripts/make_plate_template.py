@@ -9,7 +9,10 @@ the values in PROCESS_SETTINGS on top. The printer and filament presets are stoc
 
     printer   Bambu Lab H2S 0.4 nozzle, High Flow hotend (the printer reported nozzle HH01, 0.4 mm)
     process   0.24mm Standard @BBL H2S
-    filament  Bambu PETG Basic @BBL H2S, four of them in AMS order: red, blue, yellow, orange
+    filament  in AMS order: black Bambu PETG Matte, then blue, yellow and orange Bambu PETG Basic
+
+The file keeps its first name, from when all four were PETG Basic. The two presets print alike on this nozzle
+(245 C, 21 mm3/s); PETG Matte is denser, 1.37 against 1.25 g/cm3.
 
 Run it with a Python that can import the bambu-studio-ai skill's package (its .venv works):
 
@@ -33,9 +36,9 @@ SKILL = Path(os.environ.get("BAMBU_STUDIO_AI", Path.home() / "git/bambu-studio-a
 
 MACHINE = "Bambu Lab H2S 0.4 nozzle"
 PROCESS = "0.24mm Standard @BBL H2S"
-FILAMENT = "Bambu PETG Basic @BBL H2S"
-# AMS slots 1-4 as the printer reported them on 2026-11-29.
-COLOURS = ["#D6001C", "#0086D6", "#FCE300", "#FF671F"]
+# AMS slots 1-4 as the printer reported them on 2026-11-30: (preset, colour). Slot 1 held red PETG Basic until then.
+FILAMENTS = [("Bambu PETG Matte @BBL H2S", "#000000"), ("Bambu PETG Basic @BBL H2S", "#0086D6"),
+             ("Bambu PETG Basic @BBL H2S", "#FCE300"), ("Bambu PETG Basic @BBL H2S", "#FF671F")]
 
 # Every process value this plate depends on, and why. Some equal the stock preset; the script works out which
 # ones differ and records only those as edits.
@@ -92,7 +95,6 @@ def main():
     stock = dict(process)
     process.update(PROCESS_SETTINGS)
     process.update(PROJECT_VALUES)
-    filament = lib.flatten("filament", FILAMENT)
 
     env = dict(os.environ, LD_LIBRARY_PATH=str(STUDIO_ROOT / "bin"), LC_ALL="C")
     with tempfile.TemporaryDirectory(prefix="mtc180-template-") as tmp:
@@ -100,8 +102,8 @@ def main():
         (tmp / "machine.json").write_text(json.dumps(machine))
         (tmp / "process.json").write_text(json.dumps(process))
         names = []
-        for i, colour in enumerate(COLOURS, 1):
-            (tmp / f"filament{i}.json").write_text(json.dumps(dict(filament, filament_colour=[colour])))
+        for i, (preset, colour) in enumerate(FILAMENTS, 1):
+            (tmp / f"filament{i}.json").write_text(json.dumps(dict(lib.flatten("filament", preset), filament_colour=[colour])))
             names.append(str(tmp / f"filament{i}.json"))
         cube_stl(tmp / "cube.stl")
         done = subprocess.run(
@@ -122,7 +124,7 @@ def main():
         # Compare against what Bambu Studio wrote for an untouched preset key, so a value the stock preset
         # leaves to the program default (enable_support) is not listed as an edit.
         edited = sorted(k for k, v in PROCESS_SETTINGS.items() if k in stock and stock[k] != v)
-        diff = [";".join(edited)] + [""] * len(COLOURS) + [""]
+        diff = [";".join(edited)] + [""] * len(FILAMENTS) + [""]
         settings["different_settings_to_system"] = diff
         for key, value in {**PROCESS_SETTINGS, **PROJECT_VALUES}.items():
             if settings.get(key) != value:

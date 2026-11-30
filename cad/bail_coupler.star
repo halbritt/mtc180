@@ -9,6 +9,7 @@ WIRE_HALF_CC = param("wire_half_cc", 19.35, unit="mm", min=17.0, max=21.0, doc="
 
 X_MIN = 28.50       # 2.80 mm clear ahead of X = 25.70 mm torsion-spring leg tip (IMG_4479.jpg)
 Z_WIRE = 2.95       # Bail-wire center plane above Z = 0 solid driven print face (2.05 mm solid floor under Ø1.80 wire)
+M4_PILOT_D = 3.70   # printed pilot for the six M4 screws, which cut their own thread
 X_M4 = 35.00        # Radial station of the 6x M4 self-tapping washer-lock screws
 R_PULL = 50.80      # Radial station of central braided drive-cord eye (1.3 mm inside X=46.3 front beam)
 M4_YS = [-60.35, -31.95, -14.20, 14.20, 31.95, 60.35]
@@ -38,11 +39,13 @@ def build_bail_coupler(name="mtc180_bail_coupler", layer=None):
         loft([sketch(XY.offset(6.4), name=name + "_cc2").circle(2.1, center=(R_PULL, 0.0)), sketch(XY.offset(7.7), name=name + "_cc3").circle(3.3, center=(R_PULL, 0.0))], ruled=True, name=name + "_cord_ch_t"),
     ]
 
-    # 6x M4 self-tapping washer-lock seats (Ø3.50 mm vertical pilot + Z = 4.00 mm flat shelf for M4 fender washer)
+    # 6x M4 self-tapping washer-lock seats (Ø3.70 mm vertical pilot + Z = 4.00 mm flat shelf for an M4 washer).
+    # The pilot was 3.5 mm. Holes on this printer come out about 0.25 mm small, which put it at the M4 thread's
+    # 3.24 mm root: the screw would have had to displace a full thread of plastic.
     for idx_m, y_m in enumerate(M4_YS):
         wire_side = 1.0 if y_m in [60.35, 14.20, -31.95] else -1.0
         yw_m = y_m + wire_side * 5.15
-        cutters.append(cylinder(1.75, 6.0, at=(X_M4, y_m, -0.2), name=name + "_m4p_" + str(idx_m)))
+        cutters.append(cylinder(M4_PILOT_D / 2.0, 6.0, at=(X_M4, y_m, -0.2), name=name + "_m4p_" + str(idx_m)))
         cutters.append(box(13.0, 10.6, 1.80, at=(X_M4 - 4.8, min(y_m - wire_side * 5.4, yw_m), 4.00), name=name + "_m4w_" + str(idx_m)))
         cutters.append(box(15.6, 1.80, 2.85, at=(X_MIN - 0.5, min(yw_m + wire_side * 0.2, yw_m - wire_side * 1.60), 2.95), name=name + "_m4lip_" + str(idx_m)))
 

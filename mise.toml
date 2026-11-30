@@ -39,6 +39,10 @@ run = "scripts/build_remaining_plate.sh print_spacers.star mtc180_spacers_h2s 2"
 description = "Rebuild the H2S plate of the two stanchions alone (blue, AMS slot 2): project and Studio-sliced .gcode.3mf"
 run = "scripts/build_remaining_plate.sh print_stanchions.star mtc180_stanchions_h2s 2"
 
+[tasks.arm-plate]
+description = "Rebuild the H2S plate of the throwing arm (orange, AMS slot 4): project and Studio-sliced .gcode.3mf"
+run = "scripts/build_remaining_plate.sh print_throwing_arm.star mtc180_throwing_arm_h2s 4"
+
 [tasks.plate-check]
 description = "Check the sliced remaining-parts plate's settings and print order, and print its time and filament"
 run = "python3 scripts/check_sliced_plate.py exports/mtc180_remaining_plate_h2s.gcode.3mf"

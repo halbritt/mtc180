@@ -18,6 +18,7 @@ ZS = 33.0
 T_BOARD = 18.0
 Y_CHEEK = 10.20   # 20.4 mm inner gap between stanchions clears the 12 mm arm + through-bolted M4 nut & washer
 BOLT_HOLE_D = 4.60   # M4 clearance as printed; 4.2 mm came out too tight
+RUNNING_BORE_D = 4.80  # roller, sear and stop sleeve: these turn or slide on their bolt (were 4.2 to 4.3 mm, too tight)
 # Stop holes for bolt D and its sleeve, 8 deg apart on a circle of radius STOP_CIRCLE_R about the arm pivot, as
 # (X, height above the board). The key is the arm angle, in whole degrees, at which the 20 mm rubber-wrapped sleeve
 # stops the arm's top edge; STOP_ARM_DEG has the exact angles. The horn's dead centre is at arm 53.0 deg and its
@@ -72,15 +73,16 @@ def build_stanchion_cheek(side=1, name="stanchion_cheek"):
 
 def build_trigger_and_rollers(prefix="st"):
     # 1) Cylindrical CoP Stop Sleeve (Ø14.4 mm PETG core + 2.8 mm rubber wrap = Ø20.0 mm OD, 19.8 mm wide for 20.4 mm gap)
-    stop_sk = sketch(XY, name=prefix + "_ss_sk").circle(7.20).circle(2.15)
+    bore = RUNNING_BORE_D / 2.0
+    stop_sk = sketch(XY, name=prefix + "_ss_sk").circle(7.20).circle(bore)
     stop_sleeve = extrude(stop_sk, 19.8, name=prefix + "_stop_sleeve")
     stop_sleeve.material(preset=preset.petg_glossy, color="#0086D6", roughness=0.34)
 
     # 2) Free-spinning M4 Cord Roller Sheave (Ø14.4 mm rims, Ø11.8 mm 45-deg V-waist, 19.4 mm wide)
-    rl_b = loft([sketch(XY.offset(0.0), name=prefix + "_r0").circle(7.2).circle(2.15), sketch(XY.offset(8.4), name=prefix + "_r1").circle(7.2).circle(2.15)], ruled=True, name=prefix + "_rb")
-    rl_v1 = loft([sketch(XY.offset(8.4), name=prefix + "_r2").circle(7.2).circle(2.15), sketch(XY.offset(9.7), name=prefix + "_r3").circle(5.9).circle(2.15)], ruled=True, name=prefix + "_rv1")
-    rl_v2 = loft([sketch(XY.offset(9.7), name=prefix + "_r4").circle(5.9).circle(2.15), sketch(XY.offset(11.0), name=prefix + "_r5").circle(7.2).circle(2.15)], ruled=True, name=prefix + "_rv2")
-    rl_t = loft([sketch(XY.offset(11.0), name=prefix + "_r6").circle(7.2).circle(2.15), sketch(XY.offset(19.4), name=prefix + "_r7").circle(7.2).circle(2.15)], ruled=True, name=prefix + "_rt")
+    rl_b = loft([sketch(XY.offset(0.0), name=prefix + "_r0").circle(7.2).circle(bore), sketch(XY.offset(8.4), name=prefix + "_r1").circle(7.2).circle(bore)], ruled=True, name=prefix + "_rb")
+    rl_v1 = loft([sketch(XY.offset(8.4), name=prefix + "_r2").circle(7.2).circle(bore), sketch(XY.offset(9.7), name=prefix + "_r3").circle(5.9).circle(bore)], ruled=True, name=prefix + "_rv1")
+    rl_v2 = loft([sketch(XY.offset(9.7), name=prefix + "_r4").circle(5.9).circle(bore), sketch(XY.offset(11.0), name=prefix + "_r5").circle(7.2).circle(bore)], ruled=True, name=prefix + "_rv2")
+    rl_t = loft([sketch(XY.offset(11.0), name=prefix + "_r6").circle(7.2).circle(bore), sketch(XY.offset(19.4), name=prefix + "_r7").circle(7.2).circle(bore)], ruled=True, name=prefix + "_rt")
     roller = union([rl_b, rl_v1, rl_v2, rl_t], kernel=kernel.mesh, name=prefix + "_cord_roller")
     roller.material(preset=preset.petg_glossy, color="#FCE300", roughness=0.30)
 
@@ -91,7 +93,7 @@ def build_trigger_and_rollers(prefix="st"):
             (-34.0, -11.5), (-4.0, -11.5), (15.0, -2.5), (20.8, 0.5),
             (20.0, 4.4), (18.6, 4.2), (15.8, 0.6), (0.0, 4.8), (-10.0, 3.5), (-34.0, -2.5),
         ])
-        .circle(2.10, center=(0.0, 0.0))
+        .circle(bore, center=(0.0, 0.0))
         .circle(1.85, center=(-28.5, -6.5))
     )
     pawl = extrude(pawl_sk, 14.0, name=prefix + "_gravity_sear")
