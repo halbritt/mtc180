@@ -7,6 +7,7 @@ export {
   type CradleConfig,
   type CradleType,
   type CycleTimingConfig,
+  type FreeCupProfile,
   type LauncherModel,
   type LauncherTopology,
   type LinkageConfig,
@@ -30,7 +31,9 @@ export {
 
 export {
   V51_CORD_HORN,
+  V51_FREE_CUP_PROFILE,
   V51_NOTCH_PSIS_DEG,
+  V51_STOP_ARM_DEG,
   V51_STOP_HOLES_MM,
   V51_TH_COCK_FULL_DEG,
 } from './v51_cord_horn'

@@ -351,6 +351,29 @@ export function validateLauncherModel(model: LauncherModel): LauncherModel {
       ) {
         throw new RangeError(`${id}.linkage.cordTieNotchIndex out of range.`)
       }
+      if (lk.stopArmDegMap !== undefined) {
+        for (const [degKey, armDeg] of Object.entries(lk.stopArmDegMap)) {
+          assertFinite(armDeg, `${id}.linkage.stopArmDegMap[${degKey}]`)
+        }
+      }
+      if (lk.freeCupProfile !== undefined) {
+        const cup = lk.freeCupProfile
+        const cp = `${id}.linkage.freeCupProfile`
+        assertPositive(cup.grooveHalfWidthMm, `${cp}.grooveHalfWidthMm`)
+        assertPositive(cup.floorDepthMm, `${cp}.floorDepthMm`)
+        assertPositive(cup.lBallMm, `${cp}.lBallMm`)
+        assertFinite(cup.wallTopMm, `${cp}.wallTopMm`)
+        assertFinite(cup.lipFootXMm, `${cp}.lipFootXMm`)
+        assertFinite(cup.lipTopXMm, `${cp}.lipTopXMm`)
+        assertFinite(cup.lipTopYMm, `${cp}.lipTopYMm`)
+        assertFinite(cup.armEndXMm, `${cp}.armEndXMm`)
+        assertFinite(cup.armBottomMm, `${cp}.armBottomMm`)
+        assertNonNegative(cup.muCup, `${cp}.muCup`)
+        assertPositive(cup.contactStiffnessNpm, `${cp}.contactStiffnessNpm`)
+        assertNonNegative(cup.contactDampingRatio, `${cp}.contactDampingRatio`)
+        assertPositive(cup.hornTipRadiusMm, `${cp}.hornTipRadiusMm`)
+        assertPositive(cup.baseThicknessMm, `${cp}.baseThicknessMm`)
+      }
       break
     case 'circular_cam':
       assertPositive(lk.rPullMm, `${id}.linkage.rPullMm`)
@@ -453,11 +476,14 @@ export function validateLauncherModel(model: LauncherModel): LauncherModel {
 
   if (lk.kind === 'cord_horn' || lk.kind === 'circular_cam') {
     for (const adj of model.adjustments) {
-      if (adj.id === 'launchDeg' && adj.options) {
+      if (
+        (adj.id === 'launchDeg' || adj.id === 'stopDeg') &&
+        adj.options
+      ) {
         for (const opt of adj.options) {
           if (!lk.stopAnglesDeg.includes(opt)) {
             throw new RangeError(
-              `${id}.adjustments[launchDeg].options value ${opt} is not in linkage.stopAnglesDeg.`
+              `${id}.adjustments[${adj.id}].options value ${opt} is not in linkage.stopAnglesDeg.`
             )
           }
         }

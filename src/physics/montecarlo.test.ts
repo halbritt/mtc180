@@ -136,7 +136,7 @@ describe('montecarlo — Pure Monte Carlo Engine', () => {
     const [spread] = runMonteCarlo({
       jobId: 'cep-spread',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: { notch: 6, launchDeg: 42, yawDeg: 5 } },
+      adjustmentsByModel: { [v51.id]: { notch: 6, stopDeg: 56, yawDeg: 5 } },
       env: createNominalEnv({ energyVarianceJ: 0.1, energyDistribution: 'gaussian' }),
       rubricConfig: { task: 'day1_distance' },
       trialsPerModel: 300,
@@ -238,7 +238,7 @@ describe('montecarlo — Pure Monte Carlo Engine', () => {
 
   it('matches simulateShot under MAX_FLIGHT_TIME_S updraft cap, handles collinear CEP, and guards prototype keys', () => {
     const v51 = getLauncherModel('v51_cord_horn')
-    const adj = { notch: 6, launchDeg: 42, yawDeg: 0 }
+    const adj = { notch: 6, stopDeg: 56, yawDeg: 0 }
     const updraftEnv = createNominalEnv({
       windVecMps: [0, 0, 50],
       turfScatterSigmaRad: 0,

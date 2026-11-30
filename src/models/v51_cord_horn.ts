@@ -1,6 +1,7 @@
 import {
   NOMINAL_ENERGY_PER_TRAP_J,
   REGULATION_GOLF_BALL,
+  type FreeCupProfile,
   type LauncherModel,
 } from './types'
 
@@ -11,17 +12,42 @@ export const V51_NOTCH_PSIS_DEG = [
 ] as const
 
 export const V51_STOP_HOLES_MM = {
-  42: [-120.9, 134.1],
-  50: [-131.8, 129.8],
-  58: [-142.0, 124.1],
+  56: [-109.5, 136.8],
+  48: [-120.9, 134.1],
+  40: [-131.8, 129.8],
+  32: [-142.0, 124.1],
 } as const
+
+export const V51_STOP_ARM_DEG = {
+  56: 56.4,
+  48: 48.36,
+  40: 40.34,
+  32: 32.42,
+} as const
+
+export const V51_FREE_CUP_PROFILE: FreeCupProfile = {
+  grooveHalfWidthMm: 2.6,
+  floorDepthMm: 20.3,
+  lBallMm: 170.0,
+  wallTopMm: 17.0,
+  lipFootXMm: -16.5,
+  lipTopXMm: -18.8,
+  lipTopYMm: -14.0,
+  armEndXMm: -21.0,
+  armBottomMm: -23.8,
+  muCup: 0.3,
+  contactStiffnessNpm: 2.5e5,
+  contactDampingRatio: 0.3,
+  hornTipRadiusMm: 8.8,
+  baseThicknessMm: 18.0,
+}
 
 export const V51_CORD_HORN: LauncherModel = {
   id: 'v51_cord_horn',
   name: 'MTC-180 v5.1 Cord-and-Horn',
   version: '5.1',
   description:
-    'Floor-flush 3-trap catapult with M4 through-bolted cord horn (dead centre +5 deg past 42 deg stop), 6-notch gravity sear, and open 45 deg V-cup.',
+    'Floor-flush 3-trap catapult with M4 through-bolted cord horn (dead centre at 53 deg arm angle), 4-hole arm stop (56/48/40/32 deg), 6-notch gravity sear, and open 6.3 mm-lip 45 deg V-cup.',
   isActiveRepoDesign: true,
   topology: 'cord_horn',
   projectile: REGULATION_GOLF_BALL,
@@ -74,10 +100,13 @@ export const V51_CORD_HORN: LauncherModel = {
     hornRMm: 108.0,
     hornADeg: 39.0,
     notchPsisDeg: V51_NOTCH_PSIS_DEG,
-    stopAnglesDeg: [42, 50, 58],
+    stopAnglesDeg: [32, 40, 48, 56],
     stopHolesMm: V51_STOP_HOLES_MM,
     cordTieNotchIndex: 5,
     cordTieThCockDeg: V51_TH_COCK_FULL_DEG,
+    stopAnglesArePsiDeg: true,
+    stopArmDegMap: V51_STOP_ARM_DEG,
+    freeCupProfile: V51_FREE_CUP_PROFILE,
   },
   adjustments: [
     {
@@ -100,16 +129,21 @@ export const V51_CORD_HORN: LauncherModel = {
       defaultValue: 6,
     },
     {
-      id: 'launchDeg',
-      label: 'Launch Stop Angle',
+      id: 'stopDeg',
+      label: 'Arm Stop Hole',
       unit: 'deg',
       kind: 'discrete',
-      options: [42, 50, 58],
-      optionLabels: ['42 deg (stop 48)', '50 deg (stop 40)', '58 deg (stop 32)'],
-      min: 42,
-      max: 58,
+      options: [32, 40, 48, 56],
+      optionLabels: [
+        'Hole 32 (32.4 deg)',
+        'Hole 40 (40.3 deg)',
+        'Hole 48 (48.4 deg)',
+        'Hole 56 (56.4 deg, max)',
+      ],
+      min: 32,
+      max: 56,
       step: 8,
-      defaultValue: 42,
+      defaultValue: 56,
     },
     {
       id: 'yawDeg',

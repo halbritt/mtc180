@@ -242,7 +242,7 @@ describe('Tier 2 — F3 Edges: Per-Model Adjustment DOFs', () => {
     const badAdj = { ...defaultAdjustmentsForModel(v51), [stopDef.id]: 45 }
     const validated = validateModelAdjustments(modelsMod, v51, badAdj)
     expect(stopDef.options).toContain(validated[stopDef.id])
-    expect(validated[stopDef.id]).toBe(42)
+    expect(validated[stopDef.id]).toBe(48)
   })
 
   it('F3-T2.2: continuous DOF out-of-bounds (yawDeg = 180) clamps cleanly and unknown key throws RangeError', async () => {
@@ -362,7 +362,7 @@ describe('Tier 2 — F6 Edges: Linkage, Cam & String Kinematics', () => {
     }
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       badCordModel,
-      adjustKeys(badCordModel, { notch: 6, stop: 42 }),
+      adjustKeys(badCordModel, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(24)
     )
@@ -396,7 +396,7 @@ describe('Tier 2 — F6 Edges: Linkage, Cam & String Kinematics', () => {
     }
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       longCord,
-      adjustKeys(longCord, { notch: 6, stop: 42 }),
+      adjustKeys(longCord, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(26)
     )
@@ -417,26 +417,25 @@ describe('Tier 2 — F6 Edges: Linkage, Cam & String Kinematics', () => {
       ...v51,
       linkage: {
         ...v51.linkage,
-        stopAnglesDeg: [37, ...((v51.linkage.stopAnglesDeg as readonly number[]) ?? [42, 50, 58])],
+        stopAnglesDeg: [32, 40, 48, 53, 56],
         stopHolesMm: {
           ...(v51.linkage.stopHolesMm as Record<number, readonly [number, number]>),
-          37: [-113.8, 136.3],
+          53: [-113.8, 136.3],
         },
       },
       adjustments: v51.adjustments.map((a) =>
         /stop|launchdeg/i.test(a.id)
           ? {
               ...a,
-              min: Math.min(a.min ?? 37, 37),
-              options: [37, 42, 50, 58],
-              optionLabels: a.optionLabels ? ['37 deg (near dead)', ...a.optionLabels] : undefined,
+              options: [32, 40, 48, 53, 56],
+              optionLabels: a.optionLabels ? ['32', '40', '48', '53 deg (near dead)', '56'] : undefined,
             }
           : a
       ),
     }
     expect(() => validateModelSchema(modelsMod, nearDeadStop)).not.toThrow()
-    const deadAdj = adjustKeys(nearDeadStop, { notch: 6, launchDeg: 37 })
-    expect(deadAdj.launchDeg).toBe(37)
+    const deadAdj = adjustKeys(nearDeadStop, { notch: 6, stop: 53 })
+    expect(deadAdj.stopDeg).toBe(53)
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       nearDeadStop,
       deadAdj,
@@ -452,7 +451,7 @@ describe('Tier 2 — F6 Edges: Linkage, Cam & String Kinematics', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 56 }),
       createNominalEnv({ nominalEnergyJ: 0.05 }),
       createSeededRng(28)
     )
@@ -495,7 +494,7 @@ describe('Tier 2 — F7 Edges: Configuration-Dependent Inertia & Losses', () => 
     }
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       ultraLight,
-      adjustKeys(ultraLight, { notch: 6, stop: 42 }),
+      adjustKeys(ultraLight, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(30)
     )
@@ -514,7 +513,7 @@ describe('Tier 2 — F7 Edges: Configuration-Dependent Inertia & Losses', () => 
     }
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       heavy,
-      adjustKeys(heavy, { notch: 6, stop: 42 }),
+      adjustKeys(heavy, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(31)
     )
@@ -533,7 +532,7 @@ describe('Tier 2 — F7 Edges: Configuration-Dependent Inertia & Losses', () => 
     }
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       highFric,
-      adjustKeys(highFric, { notch: 6, stop: 42 }),
+      adjustKeys(highFric, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(32)
     )
@@ -614,7 +613,7 @@ describe('Tier 2 — F8 Edges: Cradle / Rail Separation & Spin', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 48 }),
       createNominalEnv({ nominalEnergyJ: 0.2 }),
       createSeededRng(39)
     )
@@ -670,7 +669,7 @@ describe('Tier 2 — F16 Edges: Physics Verification & E2E Gate Guards', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(42)
     )
@@ -694,7 +693,7 @@ describe('Tier 2 — F16 Edges: Physics Verification & E2E Gate Guards', () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const rLight: LaunchReleaseState = solverMod.solveLaunch(v51, adj, createNominalEnv(), createSeededRng(43))
     const heavy: LauncherModel = {
       ...v51,

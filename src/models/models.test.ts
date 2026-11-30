@@ -109,7 +109,7 @@ describe('launcher model registry and coverage', () => {
 })
 
 describe('exact CAD & Python constant parity', () => {
-  it('matches v5.1 cord-and-horn geometry, 6 notches, 3 stop holes, and <3 in ball heights', () => {
+  it('matches v5.1 cord-and-horn geometry, 6 notches, 4 stop holes, and <3 in ball heights', () => {
     expect(V51_CORD_HORN.arm.massKg).toBe(0.0594)
     expect(V51_CORD_HORN.arm.inertiaKgM2).toBe(4.447e-4)
     expect(V51_CORD_HORN.arm.cgArmMm).toEqual([-22.0, 6.0])
@@ -128,9 +128,10 @@ describe('exact CAD & Python constant parity', () => {
         34.5, 25.5, 16.5, 7.8, -0.2, -8.2,
       ])
       expect(V51_CORD_HORN.linkage.stopHolesMm).toEqual({
-        42: [-120.9, 134.1],
-        50: [-131.8, 129.8],
-        58: [-142.0, 124.1],
+        56: [-109.5, 136.8],
+        48: [-120.9, 134.1],
+        40: [-131.8, 129.8],
+        32: [-142.0, 124.1],
       })
 
       const expectedHeightIn = [5.86, 4.94, 3.96, 2.96, 2.02, 1.08]
@@ -485,7 +486,7 @@ describe('validateLauncherModel error rejection', () => {
         ...V51_CORD_HORN,
         linkage: {
           ...V51_CORD_HORN.linkage,
-          stopHolesMm: { 42: [-120.9, 134.1], 50: [-131.8, 129.8] },
+          stopHolesMm: { 48: [-120.9, 134.1], 40: [-131.8, 129.8], 32: [-142.0, 124.1] },
         },
       }
       expect(() => validateLauncherModel(missingStopHole)).toThrow(/stopHolesMm/)
@@ -509,12 +510,12 @@ describe('validateAndClampAdjustments', () => {
   it('returns model defaults when raw is omitted', () => {
     expect(defaultAdjustments(V51_CORD_HORN)).toEqual({
       notch: 6,
-      launchDeg: 42,
+      stopDeg: 56,
       yawDeg: 0,
     })
     expect(validateAndClampAdjustments(V51_CORD_HORN)).toEqual({
       notch: 6,
-      launchDeg: 42,
+      stopDeg: 56,
       yawDeg: 0,
     })
   })
@@ -523,12 +524,12 @@ describe('validateAndClampAdjustments', () => {
     expect(
       validateAndClampAdjustments(V51_CORD_HORN, {
         notch: 3.7,
-        launchDeg: 47,
+        stopDeg: 45,
         yawDeg: 2.34,
       })
     ).toEqual({
       notch: 4,
-      launchDeg: 50,
+      stopDeg: 48,
       yawDeg: 2.3,
     })
 

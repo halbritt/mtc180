@@ -111,7 +111,7 @@ describe('launch_solver (Test 2: Energy Budget Conservation)', () => {
     }
     const relLong = solveLaunch(
       longCord,
-      { notch: 6, launchDeg: 42, yawDeg: 0 },
+      { notch: 6, stopDeg: 56, yawDeg: 0 },
       env,
       makeRng(26)
     )
@@ -130,7 +130,7 @@ describe('launch_solver (Test 2: Energy Budget Conservation)', () => {
     }
     const relFric = solveLaunch(
       highFric,
-      { notch: 6, launchDeg: 42, yawDeg: 0 },
+      { notch: 6, stopDeg: 56, yawDeg: 0 },
       env,
       makeRng(10)
     )
@@ -144,7 +144,7 @@ describe('launch_solver (Test 2: Energy Budget Conservation)', () => {
 describe('launch_solver (Test 3: Inertia Sensitivity)', () => {
   it('strictly decreases launch speed and increases wasted hard-stop KE as arm mass/inertia grows (0.5x -> 1x -> 2x)', () => {
     const env = makeEnv()
-    const adj = { notch: 6, launchDeg: 42, yawDeg: 0 }
+    const adj = { notch: 6, stopDeg: 48, yawDeg: 0 }
     const results = [0.5, 1.0, 2.0].map((scale) => {
       const scaled: LauncherModel = {
         ...V51_CORD_HORN,
@@ -165,51 +165,61 @@ describe('launch_solver (Test 3: Inertia Sensitivity)', () => {
 })
 
 describe('launch_solver (Python Reference Parity)', () => {
-  it('matches analysis/cam_launch_sim.py for v5.1 Notch 6 at 42/50/58 deg', () => {
-    const v51Zero = zeroFrictionDeterministic(V51_CORD_HORN)
-    const env = makeEnv({ airDensityKgM3: 0, cdOverride: 0 })
+  it('matches analysis/horn_ball_sim.py across Holes 56/48/40/32 and reproduces cam_launch_sim.py under retainBallInCup', () => {
+    const v51Zero: LauncherModel = {
+      ...zeroFrictionDeterministic(V51_CORD_HORN),
+      trapBank: {
+        ...V51_CORD_HORN.trapBank,
+        bearingFrictionNm: 0,
+        bailMassXKgM: 0,
+      },
+    }
+    const env = makeEnv({ gravityMps2: 9.81, airDensityKgM3: 0, cdOverride: 0 })
+    const g = 9.81
+    const rBall = V51_CORD_HORN.projectile.radiusM
+    const frontEdgeX = 0.178
+    const vacuumBeyondM = (rel: ReturnType<typeof solveLaunch>) => {
+      const vx = rel.velMps[0]
+      const vz = rel.velMps[2]
+      const x = rel.posM[0]
+      const z = rel.posM[2]
+      const tFlight = (vz + Math.sqrt(vz * vz + 2 * g * (z - rBall))) / g
+      return x + vx * tFlight - frontEdgeX
+    }
 
-    // Point-mass cup parity with cam_launch_sim.py (~6.93 m/s)
-    const r42Point = solveLaunch(
+    const expected: ReadonlyArray<readonly [number, number, number, number, number]> = [
+      // [stopDeg, speedMps, elevDeg, beyondM, cordPeakN]
+      [56, 7.53, 43.9, 5.63, 140],
+      [48, 7.17, 46.6, 5.04, 83],
+      [40, 6.40, 53.0, 3.76, 34],
+      [32, 5.87, 59.3, 2.77, 34],
+    ]
+    for (const [stopDeg, expV, expElev, expBeyond, expCord] of expected) {
+      const rel = solveLaunch(
+        v51Zero,
+        { notch: 6, stopDeg, yawDeg: 0 },
+        env,
+        makeRng(1),
+        { deterministic: true }
+      )
+      expect(rel.leftCradle).toBe(true)
+      expect(Math.abs(rel.launchSpeedMps - expV)).toBeLessThan(0.06)
+      expect(Math.abs(rel.launchAngleDeg - expElev)).toBeLessThan(0.8)
+      expect(Math.abs(vacuumBeyondM(rel) - expBeyond)).toBeLessThan(0.06)
+      expect(Math.abs((rel.peakCordTensionN ?? 0) - expCord)).toBeLessThan(8)
+    }
+
+    // Check case: retained cup reproduces cam_launch_sim.py (~6.91 m/s at Hole 48)
+    const rRetain48 = solveLaunch(
       v51Zero,
-      { notch: 6, launchDeg: 42, yawDeg: 0 },
+      { notch: 6, stopDeg: 48, yawDeg: 0 },
       env,
       makeRng(1),
-      { includeBallRotInertiaInCup: false, deterministic: true }
+      { deterministic: true, retainBallInCup: true }
     )
-    expect(r42Point.launchSpeedMps).toBeCloseTo(6.93, 1)
-    expect(Math.abs(r42Point.launchSpeedMps - 6.93) / 6.93).toBeLessThan(0.005)
-    expect(r42Point.peakCordTensionN).toBeGreaterThan(75)
-    expect(r42Point.cordSlackAtDeg).toBeNull()
-
-    // Physical cup with ball rotational inertia (still ~6.90 m/s, positive topspin)
-    const r42Phys = solveLaunch(
-      v51Zero,
-      { notch: 6, launchDeg: 42, yawDeg: 0 },
-      env,
-      makeRng(1),
-      { deterministic: true }
-    )
-    expect(r42Phys.launchSpeedMps).toBeCloseTo(6.90, 1)
-    expect(r42Phys.omegaBallRadps[1]).toBeGreaterThan(30)
-
-    const r50 = solveLaunch(
-      v51Zero,
-      { notch: 6, launchDeg: 50, yawDeg: 0 },
-      env,
-      makeRng(1),
-      { includeBallRotInertiaInCup: false, deterministic: true }
-    )
-    expect(r50.launchSpeedMps).toBeCloseTo(6.21, 1)
-
-    const r58 = solveLaunch(
-      v51Zero,
-      { notch: 6, launchDeg: 58, yawDeg: 0 },
-      env,
-      makeRng(1),
-      { includeBallRotInertiaInCup: false, deterministic: true }
-    )
-    expect(r58.launchSpeedMps).toBeCloseTo(5.76, 1)
+    expect(rRetain48.leftCradle).toBe(true)
+    expect(Math.abs(rRetain48.launchSpeedMps - 6.90)).toBeLessThan(0.08)
+    expect(Math.abs(rRetain48.launchAngleDeg - 41.6)).toBeLessThan(1.0)
   })
 
   it('matches analysis/cam_launch_sim.py for v5.0 circular cam (th_cock=156 deg, mid-stroke slack)', () => {
@@ -346,27 +356,27 @@ describe('launch_solver edge cases, cycle timing, and zero-DOM isolation', () =>
         cordLengthOffsetMm: -25,
       } as unknown as LauncherModel['linkage'],
     }
-    const rUnreach = solveLaunch(shortCord, { notch: 6, launchDeg: 42, yawDeg: 0 }, makeEnv(), makeRng(6))
+    const rUnreach = solveLaunch(shortCord, { notch: 6, stopDeg: 56, yawDeg: 0 }, makeEnv(), makeRng(6))
     expect(rUnreach.reachable).toBe(false)
     expect(rUnreach.leftCradle).toBe(false)
     expect(Number.isFinite(rUnreach.launchSpeedMps)).toBe(true)
   })
 
-  it('supports launchDeg absent from stopAnglesDeg, excessive petal retention trapping, and yaw spin rotation', () => {
+  it('supports stopDeg absent from stopAnglesDeg, excessive petal retention trapping, and yaw spin rotation', () => {
     const customStopV51: LauncherModel = {
       ...V51_CORD_HORN,
       adjustments: V51_CORD_HORN.adjustments.map((a) =>
-        a.id === 'launchDeg' ? { ...a, min: 37, options: [37, 42, 50, 58] } : a
+        a.id === 'stopDeg' ? { ...a, options: [32, 40, 48, 53, 56] } : a
       ),
     }
-    const r37 = solveLaunch(
+    const r53 = solveLaunch(
       customStopV51,
-      { notch: 6, launchDeg: 37, yawDeg: 0 },
+      { notch: 6, stopDeg: 53, yawDeg: 0 },
       makeEnv(),
       makeRng(7)
     )
-    expect(r37.leftCradle).toBe(true)
-    expect(r37.launchSpeedMps).toBeGreaterThan(6.5)
+    expect(r53.leftCradle).toBe(true)
+    expect(r53.launchSpeedMps).toBeGreaterThan(6.5)
 
     const lockedPetal: LauncherModel = {
       ...V41_TILTED_CRADLE,
@@ -382,7 +392,7 @@ describe('launch_solver edge cases, cycle timing, and zero-DOM isolation', () =>
 
     const yawed = solveLaunch(
       V51_CORD_HORN,
-      { notch: 6, launchDeg: 42, yawDeg: 15 },
+      { notch: 6, stopDeg: 56, yawDeg: 15 },
       makeEnv(),
       makeRng(9),
       { deterministic: true }
@@ -540,10 +550,10 @@ describe('launch_solver edge cases, cycle timing, and zero-DOM isolation', () =>
       rV50MaxDt.energyBudget.springInitialJ
     expect(v50Err).toBeLessThan(0.005)
 
-    // 5. v51_cord_horn (notch: 1, launchDeg: 58) stop-blocked guard (0.00 m/s)
+    // 5. v51_cord_horn (notch: 1, stopDeg: 32) stop-blocked guard (0.00 m/s)
     const rV51Blocked = solveLaunch(
       V51_CORD_HORN,
-      { notch: 1, launchDeg: 58, yawDeg: 0 },
+      { notch: 1, stopDeg: 32, yawDeg: 0 },
       env,
       makeRng(107),
       { deterministic: true }
@@ -630,7 +640,7 @@ describe('launch_solver edge cases, cycle timing, and zero-DOM isolation', () =>
       }
       const rV51Off = solveLaunch(
         v51LongCord,
-        { notch: 1, launchDeg: 42, yawDeg: 0 },
+        { notch: 1, stopDeg: 48, yawDeg: 0 },
         makeEnv({ nominalEnergyJ: 0.15, dtS }),
         makeRng(203),
         { deterministic: true }
@@ -747,12 +757,18 @@ describe('launch_solver edge cases, cycle timing, and zero-DOM isolation', () =>
 
     for (const model of [V50_CIRCULAR_CAM, V51_CORD_HORN]) {
       const notchOpt = model.adjustments.find((a) => a.id === 'notch')!.options!
-      const stopOpt = model.adjustments.find((a) => a.id === 'launchDeg')!.options!
+      const stopAdj = model.adjustments.find(
+        (a) => a.id === 'launchDeg' || a.id === 'stopDeg'
+      )!
       for (const notch of notchOpt) {
-        for (const launchDeg of stopOpt) {
-          const rel = solveLaunch(model, { notch, launchDeg, yawDeg: 0 }, env, makeRng(305), {
-            deterministic: true,
-          })
+        for (const stopVal of stopAdj.options!) {
+          const rel = solveLaunch(
+            model,
+            { notch, [stopAdj.id]: stopVal, yawDeg: 0 },
+            env,
+            makeRng(305),
+            { deterministic: true }
+          )
           expect(Number.isFinite(rel.launchSpeedMps)).toBe(true)
           if (rel.energyBudget.springInitialJ > 1e-6) {
             const err =

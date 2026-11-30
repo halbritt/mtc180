@@ -321,7 +321,7 @@ describe('buildCordLinkageTable memoization & LRU cache', () => {
   it('prevents external Float64Array mutation from poisoning cached tables or solveLaunch', () => {
     clearCordLinkageCache()
     const env = createNominalEnv({ deterministic: true })
-    const baseline = solveLaunch(V51_CORD_HORN, { notch: 6, launchDeg: 42, yawDeg: 0 }, env, createSeededRng(1))
+    const baseline = solveLaunch(V51_CORD_HORN, { notch: 6, stopDeg: 56, yawDeg: 0 }, env, createSeededRng(1))
 
     const publicTable = buildCordLinkageTable(V51_CORD_HORN, -8.2, 48.0)
     const snap = snapshotTable(publicTable, [-8.2, 0, 20, 48])
@@ -340,9 +340,18 @@ describe('buildCordLinkageTable memoization & LRU cache', () => {
     const freshPublic = buildCordLinkageTable(V51_CORD_HORN, -8.2, 48.0)
     expectBitIdenticalTable(freshPublic, snap, [-8.2, 0, 20, 48])
 
-    const afterPoison = solveLaunch(V51_CORD_HORN, { notch: 6, launchDeg: 42, yawDeg: 0 }, env, createSeededRng(1))
+    const afterPoison = solveLaunch(V51_CORD_HORN, { notch: 6, stopDeg: 56, yawDeg: 0 }, env, createSeededRng(1))
     expect(afterPoison.leftCradle).toBe(true)
     expect(afterPoison.launchSpeedMps).toBe(baseline.launchSpeedMps)
+  })
+
+  it('sweeps smoothly past horn dead centre (~53.06 deg) with allowPastDeadCenter = true', () => {
+    const pdcTable = buildCordLinkageTable(V51_CORD_HORN, -8.2, 64.0, undefined, true)
+    expect(pdcTable.reachable).toBe(true)
+    expect(pdcTable.psiDeadDeg).toBeCloseTo(53.06, 1)
+    expect(pdcTable.psiEndDeg).toBeGreaterThanOrEqual(63.5)
+    expect(pdcTable.evalAtPsi(52.0).h1).toBeLessThan(0)
+    expect(pdcTable.evalAtPsi(54.5).h1).toBeGreaterThan(0)
   })
 
   it('preserves user cockAngleDeg in computeDirectCupConfig when stopAngleDeg >= cockAngleDeg', () => {

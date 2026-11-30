@@ -118,7 +118,7 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const heavy: LauncherModel = { ...v51, arm: { ...v51.arm, inertiaKgM2: v51.arm.inertiaKgM2 * 3, massKg: v51.arm.massKg * 3 } }
     const rBase: LaunchReleaseState = solverMod.solveLaunch(v51, adj, createNominalEnv(), createSeededRng(3))
     const rHeavy: LaunchReleaseState = solverMod.solveLaunch(heavy, adj, createNominalEnv(), createSeededRng(3))
@@ -156,7 +156,7 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const dryTail = simMod.simulateShot(v51, adj, createTurfPresetEnv('dry', { windVecMps: [3, 0, 0] }), { x: 5.0, y: 0 }, 6)
     const wetHead = simMod.simulateShot(v51, adj, createTurfPresetEnv('wet', { windVecMps: [-3, 0, 0] }), { x: 5.0, y: 0 }, 6)
     const cross = simMod.simulateShot(v51, adj, createTurfPresetEnv('firm', { windVecMps: [0, 3, 0], turfScatterSigmaRad: 0 }), { x: 5.0, y: 0 }, 6)
@@ -165,12 +165,12 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     expect(Math.abs(cross.trace[cross.trace.length - 1].y)).toBeGreaterThan(0.01)
   })
 
-  it('T3-07 (F8 x F10): steep 58 deg vs flat 42 deg launch elevation alters turf bite and rollout ratio', async () => {
+  it('T3-07 (F8 x F10): steep Hole 32 vs flat Hole 48 launch elevation alters turf bite and rollout ratio', async () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const flat = simMod.simulateShot(v51, adjustKeys(v51, { notch: 6, stop: 42 }), createTurfPresetEnv('firm', { turfScatterSigmaRad: 0 }), { x: 4.0, y: 0 }, 7)
-    const steep = simMod.simulateShot(v51, adjustKeys(v51, { notch: 6, stop: 58 }), createTurfPresetEnv('firm', { turfScatterSigmaRad: 0 }), { x: 4.0, y: 0 }, 7)
+    const flat = simMod.simulateShot(v51, adjustKeys(v51, { notch: 6, stop: 48 }), createTurfPresetEnv('firm', { turfScatterSigmaRad: 0 }), { x: 4.0, y: 0 }, 7)
+    const steep = simMod.simulateShot(v51, adjustKeys(v51, { notch: 6, stop: 32 }), createTurfPresetEnv('firm', { turfScatterSigmaRad: 0 }), { x: 4.0, y: 0 }, 7)
     expect(steep.rollDistanceM).toBeLessThan(flat.rollDistanceM)
   })
 
@@ -200,7 +200,7 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     const modelsMod = await loadModelsModule()
     const mcMod = await loadMonteCarloModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const zeroJitterModel: LauncherModel = {
       ...v51,
       tolerances: { cockAngleSigmaDeg: 0, seatingOffsetSigmaM: 0, yawSigmaDeg: 0, stopAngleSigmaDeg: 0 },
@@ -248,7 +248,7 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     const repMod = await loadReplayModule()
 
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const res = simMod.simulateShot(v51, adj, createNominalEnv(), { x: 4.5, y: 0 }, 11)
     const m = telMod.measure(res.trace, { x: 4.5, y: 0 })
     expect(m.total).toBeCloseTo(res.totalDistanceM, 4)
@@ -272,7 +272,7 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     const req: MonteCarloRequest = {
       jobId: 't3-12-seed-match',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 42 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 48 }) },
       env: createNominalEnv({ energyVarianceJ: 0.05 }),
       rubricConfig: { task: 'day1_distance', target: { x: 4.5, y: 0 } },
       trialsPerModel: 500,
@@ -431,7 +431,7 @@ describe('Tier 3 — Cross-Feature Pairwise Interactions (T3-01 .. T3-18)', () =
     const pracMod = await loadPracticeModule()
     const rubricMod = await loadRubricModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const res = simMod.simulateShot(v51, adj, createTurfPresetEnv('firm', { turfScatterSigmaRad: 0 }), { x: 5.0, y: 0 }, 16)
 
     // Unconditionally assert circle centered at totalDistanceM hits on rest while first contact misses

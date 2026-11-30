@@ -109,7 +109,7 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
       jobId: 't4-01-day1',
       models: [v51, direct, v50, v41, treb],
       adjustmentsByModel: {
-        [v51.id]: adjustKeys(v51, { notch: 6, stop: 42 }),
+        [v51.id]: adjustKeys(v51, { notch: 6, stop: 56 }),
         [direct.id]: adjustKeys(direct, { peg: 1 }),
         [v50.id]: defaultAdjustmentsForModel(v50),
         [v41.id]: adjustKeys(v41, { launchDeg: 48 }),
@@ -206,7 +206,7 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
     const mcMod = await loadMonteCarloModule()
     const runMC = resolveMonteCarloFn(mcMod)
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 56 })
 
     const [wet] = runMC({
       jobId: 't4-03-wet',
@@ -244,7 +244,7 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
     const rubric = await loadRubricModule()
     const runMC = resolveMonteCarloFn(mcMod)
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 56 })
 
     const [golf] = runMC({
       jobId: 't4-04-golf',
@@ -297,7 +297,7 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
     for (let notch = 1; notch <= 6; notch++) {
       const res = simMod.simulateShot(
         v51Deterministic,
-        adjustKeys(v51Deterministic, { notch, stop: 42 }),
+        adjustKeys(v51Deterministic, { notch, stop: 56 }),
         env,
         { x: 4, y: 0 },
         1
@@ -333,7 +333,7 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
 
     const compliantRanges: number[] = []
     for (const notch of [4, 5, 6]) {
-      for (const stop of [42, 50, 58]) {
+      for (const stop of [32, 40, 48, 56]) {
         const shot = simMod.simulateShot(v51, adjustKeys(v51, { notch, stop }), env, { x: 4, y: 0 }, 1)
         compliantRanges.push(assertFinite(shot.totalDistanceM, `n${notch}-s${stop}`))
       }
@@ -593,7 +593,7 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
     expect(meanTotal(r3)).toBeGreaterThan(meanTotal(r1))
   })
 
-  it('T4-10: High-Loft (58 deg) vs Low-Angle (42 deg) Target Hold on Firm Bounce Court', async () => {
+  it('T4-10: High-Loft (Hole 32) vs Low-Angle (Hole 48) Target Hold on Firm Bounce Court', async () => {
     const modelsMod = await loadModelsModule()
     const mcMod = await loadMonteCarloModule()
     const runMC = resolveMonteCarloFn(mcMod)
@@ -601,18 +601,18 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
 
     const firmCourt = createNominalEnv({ turfEn: 0.4, turfMuR: 0.08, energyVarianceJ: 0.1 })
     const [highLoft] = runMC({
-      jobId: 't4-10-58',
+      jobId: 't4-10-32',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 5, stop: 58 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 5, stop: 32 }) },
       env: firmCourt,
       rubricConfig: { task: 'day2_accuracy', target: { x: 3.0, y: 0 }, targetRadiusM: 0.4 },
       trialsPerModel: 200,
       baseSeed: 4100,
     })
     const [lowAngle] = runMC({
-      jobId: 't4-10-42',
+      jobId: 't4-10-48',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 5, stop: 42 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 5, stop: 48 }) },
       env: firmCourt,
       rubricConfig: { task: 'day2_accuracy', target: { x: 3.0, y: 0 }, targetRadiusM: 0.4 },
       trialsPerModel: 200,

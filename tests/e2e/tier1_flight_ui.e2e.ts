@@ -234,7 +234,7 @@ describe('Tier 1 — F9: 3D Flight Aerodynamics', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
 
     const vac = simMod.simulateShot(v51, adj, createVacuumEnv({ cdOverride: 0, airDensityKgM3: 0 }), { x: 4.8, y: 0 }, 1)
     const air = simMod.simulateShot(
@@ -253,7 +253,7 @@ describe('Tier 1 — F9: 3D Flight Aerodynamics', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
 
     const golf = simMod.simulateShot(
       v51,
@@ -292,7 +292,7 @@ describe('Tier 1 — F9: 3D Flight Aerodynamics', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
 
     const posCross = simMod.simulateShot(v51, adj, createNominalEnv({ windVecMps: [0, 3.0, 0], turfScatterSigmaRad: 0, deterministic: true }), { x: 4.8, y: 0 }, 9)
     const negCross = simMod.simulateShot(v51, adj, createNominalEnv({ windVecMps: [0, -3.0, 0], turfScatterSigmaRad: 0, deterministic: true }), { x: 4.8, y: 0 }, 9)
@@ -332,7 +332,7 @@ describe('Tier 1 — F10: Turf Impact, Bounce & Rollout', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const res = simMod.simulateShot(v51, adjustKeys(v51, { notch: 6, stop: 42 }), createNominalEnv(), { x: 4.8, y: 0 }, 12)
+    const res = simMod.simulateShot(v51, adjustKeys(v51, { notch: 6, stop: 48 }), createNominalEnv(), { x: 4.8, y: 0 }, 12)
     const contacts = res.trace.filter((s: any) => s.event === 'contact')
     expect(contacts.length).toBeGreaterThanOrEqual(1)
     expect(res.trace[res.trace.length - 1].event).toBe('rest')
@@ -344,7 +344,7 @@ describe('Tier 1 — F10: Turf Impact, Bounce & Rollout', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
 
     const firm = simMod.simulateShot(v51, adj, createNominalEnv({ turfEn: 0.4, turfMuR: 0.12, turfScatterSigmaRad: 0 }), { x: 4.8, y: 0 }, 15)
     const soft = simMod.simulateShot(v51, adj, createNominalEnv({ turfEn: 0.25, turfMuR: 0.12, turfScatterSigmaRad: 0 }), { x: 4.8, y: 0 }, 15)
@@ -360,7 +360,7 @@ describe('Tier 1 — F10: Turf Impact, Bounce & Rollout', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
 
     const dry = simMod.simulateShot(v51, adj, createNominalEnv({ turfEn: 0.3, turfMuR: 0.08, turfScatterSigmaRad: 0 }), { x: 4.8, y: 0 }, 16)
     const wet = simMod.simulateShot(v51, adj, createNominalEnv({ turfEn: 0.3, turfMuR: 0.2, turfScatterSigmaRad: 0 }), { x: 4.8, y: 0 }, 16)
@@ -371,7 +371,7 @@ describe('Tier 1 — F10: Turf Impact, Bounce & Rollout', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const env = createNominalEnv({ turfScatterSigmaRad: 0.03 })
 
     const ys = [1, 2, 3, 4, 5, 6].map((seed) => {
@@ -388,7 +388,7 @@ describe('Tier 1 — F10: Turf Impact, Bounce & Rollout', () => {
     const turfMod = await loadTurfModule()
     expect(turfMod).toBeDefined()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
 
     for (const preset of ['firm', 'soft', 'wet', 'dry'] as const) {
       const res = simMod.simulateShot(v51, adj, createTurfPresetEnv(preset), { x: 4.8, y: 0 }, 21)
@@ -451,7 +451,7 @@ describe('Tier 1 — F11: Cycle/Reload Timing & Jitter', () => {
         stopAngleSigmaDeg: 1.0,
       },
     }
-    const adj = adjustKeys(jittered, { notch: 6, stop: 42 })
+    const adj = adjustKeys(jittered, { notch: 6, stop: 48 })
     const env = createNominalEnv({ turfScatterSigmaRad: 0 })
     const runs = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => simMod.simulateShot(jittered, adj, env, { x: 4.8, y: 0 }, seed))
 
@@ -999,7 +999,7 @@ describe('Tier 1 — F14: Monte Carlo Shootout & CEP', () => {
     const [summary] = runMC({
       jobId: 'mc-cep-95',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 42 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 48 }) },
       env: createNominalEnv({ energyVarianceJ: 0.1, energyDistribution: 'gaussian' }),
       rubricConfig: { task: 'day1_distance', timeWindowS: 210 },
       trialsPerModel: 500,

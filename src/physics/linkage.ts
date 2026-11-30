@@ -46,6 +46,7 @@ export interface CordLinkageTable {
   readonly levHMm: Float64Array
   readonly h1: Float64Array
   readonly h2: Float64Array
+  readonly looseFlags?: Uint8Array
   evalAtPsi: (psiDeg: number) => {
     inRange: boolean
     thDeg: number
@@ -53,6 +54,7 @@ export interface CordLinkageTable {
     levHMm: number
     h1: number
     h2: number
+    loose?: boolean
   }
 }
 
@@ -476,6 +478,9 @@ function cloneCordLinkageTable(master: CordLinkageTable): CordLinkageTable {
     levHMm: new Float64Array(master.levHMm),
     h1: new Float64Array(master.h1),
     h2: new Float64Array(master.h2),
+    ...(master.looseFlags
+      ? { looseFlags: new Uint8Array(master.looseFlags) }
+      : {}),
     evalAtPsi: master.evalAtPsi,
   })
 }
@@ -484,7 +489,8 @@ export function buildCordLinkageTableInternal(
   model: LauncherModel,
   psiCockDeg: number,
   psiStopDeg: number,
-  cordOffsetMmOverride?: number
+  cordOffsetMmOverride?: number,
+  allowPastDeadCenter = false
 ): CordLinkageTable {
   const lk = model.linkage
   if (lk.kind !== 'cord_horn' && lk.kind !== 'circular_cam') {
@@ -531,7 +537,8 @@ export function buildCordLinkageTableInternal(
       psiStopDeg,
       psiTieDeg,
       offsetMm,
-      sweep
+      sweep,
+      allowPastDeadCenter
     )
   }
 
@@ -544,7 +551,8 @@ export function buildCordLinkageTableInternal(
     `|${fmtNumKey(paramA)}|${fmtNumKey(paramB)}`
   const tableKey =
     `${bailKey}|${fmtNumKey(lk.cordTieThCockDeg)}|${fmtNumKey(psiTieDeg)}` +
-    `|${fmtNumKey(offsetMm)}|${fmtNumKey(psiCockDeg)}|${fmtNumKey(psiStopDeg)}`
+    `|${fmtNumKey(offsetMm)}|${fmtNumKey(psiCockDeg)}|${fmtNumKey(psiStopDeg)}` +
+    `${allowPastDeadCenter ? '|pdc' : ''}`
 
   const cachedTable = lruGet(cordLinkageTableCache, tableKey)
   if (cachedTable !== undefined) {
@@ -563,7 +571,8 @@ export function buildCordLinkageTableInternal(
     psiStopDeg,
     psiTieDeg,
     offsetMm,
-    sweep
+    sweep,
+    allowPastDeadCenter
   )
   lruSet(cordLinkageTableCache, tableKey, table, MAX_CORD_TABLE_CACHE_SIZE)
   return table
@@ -573,14 +582,16 @@ export function buildCordLinkageTable(
   model: LauncherModel,
   psiCockDeg: number,
   psiStopDeg: number,
-  cordOffsetMmOverride?: number
+  cordOffsetMmOverride?: number,
+  allowPastDeadCenter = false
 ): CordLinkageTable {
   return cloneCordLinkageTable(
     buildCordLinkageTableInternal(
       model,
       psiCockDeg,
       psiStopDeg,
-      cordOffsetMmOverride
+      cordOffsetMmOverride,
+      allowPastDeadCenter
     )
   )
 }
@@ -591,7 +602,8 @@ function buildCordLinkageTableFromSweep(
   psiStopDeg: number,
   psiTieDeg: number,
   offsetMm: number,
-  sweep: BailSweepCacheEntry
+  sweep: BailSweepCacheEntry,
+  allowPastDeadCenter = false
 ): CordLinkageTable {
   const lk = model.linkage
   if (lk.kind !== 'cord_horn' && lk.kind !== 'circular_cam') {
@@ -612,8 +624,10 @@ function buildCordLinkageTableFromSweep(
     bAtRestTouchAngleRad,
   } = sweep
 
-  const psiMax = Math.max(psiCockDeg + 1, psiStopDeg + 20)
-  const psiStep = 0.05
+  const psiMax = allowPastDeadCenter
+    ? Math.min(64.5, Math.max(psiCockDeg + 1, psiStopDeg + 12))
+    : Math.max(psiCockDeg + 1, psiStopDeg + 20)
+  const psiStep = allowPastDeadCenter ? 0.02 : 0.05
   const nPsiAll = Math.max(2, Math.round((psiMax - psiCockDeg) / psiStep) + 1)
 
   const allPsis = new Float64Array(nPsiAll)
@@ -652,12 +666,27 @@ function buildCordLinkageTableFromSweep(
     allNeeds[i] = need
     const levH = hSide.leverArmMm
     allLevH[i] = levH
-    if (Number.isNaN(psiDeadDeg) && levH <= 0.5) {
-      psiDeadDeg = psi
-    }
-    if (!clipped && (levH <= 0.5 || need > lb0 || need < lbMin)) {
-      usableCount = i
-      clipped = true
+    if (allowPastDeadCenter) {
+      if (Number.isNaN(psiDeadDeg) && levH <= 0) {
+        if (i > 0 && allLevH[i - 1] > 0) {
+          const frac = allLevH[i - 1] / (allLevH[i - 1] - levH)
+          psiDeadDeg = allPsis[i - 1] + frac * (psi - allPsis[i - 1])
+        } else {
+          psiDeadDeg = psi
+        }
+      }
+      if (!clipped && need < lbMin - 1e-9) {
+        usableCount = i
+        clipped = true
+      }
+    } else {
+      if (Number.isNaN(psiDeadDeg) && levH <= 0.5) {
+        psiDeadDeg = psi
+      }
+      if (!clipped && (levH <= 0.5 || need > lb0 || need < lbMin)) {
+        usableCount = i
+        clipped = true
+      }
     }
   }
 
@@ -694,9 +723,17 @@ function buildCordLinkageTableFromSweep(
   const levHMm = allLevH.slice(0, usableCount)
   const h1 = new Float64Array(usableCount)
   const h2 = new Float64Array(usableCount)
+  const looseFlags = allowPastDeadCenter ? new Uint8Array(usableCount) : undefined
+  const needsMm = allowPastDeadCenter ? allNeeds.slice(0, usableCount) : undefined
 
   for (let i = 0; i < usableCount; i++) {
-    const th = interpSorted(lbArr, ths, allNeeds[i], lbDescending)
+    const rawNeed = allNeeds[i]
+    const isLoose = allowPastDeadCenter && rawNeed > lb0
+    if (looseFlags) looseFlags[i] = isLoose ? 1 : 0
+    const clampedNeed = allowPastDeadCenter
+      ? Math.min(lb0, Math.max(lbMin, rawNeed))
+      : rawNeed
+    const th = interpSorted(lbArr, ths, clampedNeed, lbDescending)
     thOfPsiDeg[i] = th
     const lbVal = bailSide(
       th,
@@ -716,6 +753,16 @@ function buildCordLinkageTableFromSweep(
     } else if (i === usableCount - 1) {
       const dRad = (psisDeg[i] - psisDeg[i - 1]) * DEG_TO_RAD
       h2[i] = dRad !== 0 ? (h1[i] - h1[i - 1]) / dRad : 0
+    } else if (looseFlags && (looseFlags[i] !== looseFlags[i - 1] || looseFlags[i] !== looseFlags[i + 1])) {
+      if (looseFlags[i] === looseFlags[i - 1]) {
+        const dRad = (psisDeg[i] - psisDeg[i - 1]) * DEG_TO_RAD
+        h2[i] = dRad !== 0 ? (h1[i] - h1[i - 1]) / dRad : 0
+      } else if (looseFlags[i] === looseFlags[i + 1]) {
+        const dRad = (psisDeg[i + 1] - psisDeg[i]) * DEG_TO_RAD
+        h2[i] = dRad !== 0 ? (h1[i + 1] - h1[i]) / dRad : 0
+      } else {
+        h2[i] = 0
+      }
     } else {
       const dRad = (psisDeg[i + 1] - psisDeg[i - 1]) * DEG_TO_RAD
       h2[i] = dRad !== 0 ? (h1[i + 1] - h1[i - 1]) / dRad : 0
@@ -739,6 +786,7 @@ function buildCordLinkageTableFromSweep(
     levHMm,
     h1,
     h2,
+    ...(looseFlags ? { looseFlags } : {}),
     evalAtPsi(psiDeg: number) {
       if (psiDeg < psisDeg[0] || psiDeg > psiEndDeg) {
         return {
@@ -748,7 +796,79 @@ function buildCordLinkageTableFromSweep(
           levHMm: 0,
           h1: 0,
           h2: 0,
+          loose: false,
         }
+      }
+      let loose = false
+      if (looseFlags) {
+        const idx = Math.min(
+          usableCount - 2,
+          Math.max(0, Math.floor((psiDeg - psisDeg[0]) / psiStep))
+        )
+        if (needsMm && looseFlags[idx] !== looseFlags[idx + 1]) {
+          const p0 = psisDeg[idx]
+          const p1 = psisDeg[idx + 1]
+          const n0 = needsMm[idx]
+          const n1 = needsMm[idx + 1]
+          const alphaCross =
+            n1 !== n0 ? Math.max(0, Math.min(1, (lb0 - n0) / (n1 - n0))) : 0.5
+          const psiCross = p0 + alphaCross * (p1 - p0)
+          const levHCross = levHMm[idx] + alphaCross * (levHMm[idx + 1] - levHMm[idx])
+          const needNow = interpSorted(psisDeg, needsMm, psiDeg, false)
+          if (needNow > lb0) {
+            const lbRest = bailSide(
+              tb.thRestDeg,
+              tb.hingePosMm,
+              lk.rollerPosMm,
+              lk.rPullMm,
+              lk.rRollEffMm
+            ).leverArmMm
+            const h1Cross = Math.abs(lbRest) > 1e-6 ? -levHCross / lbRest : 0
+            return {
+              inRange: true,
+              thDeg: tb.thRestDeg,
+              levBMm: lbRest,
+              levHMm: levHCross,
+              h1: h1Cross,
+              h2: 0,
+              loose: true,
+            }
+          }
+          const evalSub = (p: number) => {
+            const frac = p1 !== p0 ? (p - p0) / (p1 - p0) : 0
+            const needP = Math.min(lb0, Math.max(lbMin, n0 + frac * (n1 - n0)))
+            const thP = interpSorted(lbArr, ths, needP, lbDescending)
+            const lbP = bailSide(
+              thP,
+              tb.hingePosMm,
+              lk.rollerPosMm,
+              lk.rPullMm,
+              lk.rRollEffMm
+            ).leverArmMm
+            const levHP = levHMm[idx] + frac * (levHMm[idx + 1] - levHMm[idx])
+            const h1P = Math.abs(lbP) > 1e-6 ? -levHP / lbP : 0
+            return { thP, lbP, levHP, h1P }
+          }
+          const tLo = n0 <= lb0 ? p0 : psiCross
+          const tHi = n0 <= lb0 ? psiCross : p1
+          const cur = evalSub(psiDeg)
+          const pA = Math.max(tLo, psiDeg - 1e-4)
+          const pB = Math.min(tHi, psiDeg + 1e-4)
+          const h2Now =
+            pB - pA > 1e-9
+              ? (evalSub(pB).h1P - evalSub(pA).h1P) / ((pB - pA) * DEG_TO_RAD)
+              : 0
+          return {
+            inRange: true,
+            thDeg: cur.thP,
+            levBMm: cur.lbP,
+            levHMm: cur.levHP,
+            h1: cur.h1P,
+            h2: h2Now,
+            loose: false,
+          }
+        }
+        loose = looseFlags[idx] === 1
       }
       return {
         inRange: true,
@@ -757,6 +877,7 @@ function buildCordLinkageTableFromSweep(
         levHMm: interpSorted(psisDeg, levHMm, psiDeg, false),
         h1: interpSorted(psisDeg, h1, psiDeg, false),
         h2: interpSorted(psisDeg, h2, psiDeg, false),
+        loose,
       }
     },
   })

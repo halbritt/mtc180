@@ -261,8 +261,8 @@ function buildCordOrCamTopology(
     }
   }
 
-  const stopDeg = adjustments.launchDeg ?? 42
-  const stopHole = lk.stopHolesMm?.[stopDeg]
+  const stopKey = adjustments.stopDeg ?? adjustments.launchDeg ?? 56
+  const stopHole = lk.stopHolesMm?.[stopKey]
   if (stopHole) {
     const sx = stopHole[0] * 1e-3
     const sy = baseT + stopHole[1] * 1e-3

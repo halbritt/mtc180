@@ -344,7 +344,7 @@ describe('Tier 2 — F10 Edges: Turf Impact, Bounce & Rollout Boundaries', () =>
     const v51 = findModel(modelsMod, 'cord_horn')
     const res = simMod.simulateShot(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 48 }),
       createNominalEnv({ turfEn: 0, turfMuR: 0.18, turfScatterSigmaRad: 0 }),
       { x: 4.8, y: 0 },
       3
@@ -384,7 +384,7 @@ describe('Tier 2 — F10 Edges: Turf Impact, Bounce & Rollout Boundaries', () =>
     const v51 = findModel(modelsMod, 'cord_horn')
     const res = simMod.simulateShot(
       v51,
-      adjustKeys(v51, { notch: 4, stop: 58 }),
+      adjustKeys(v51, { notch: 4, stop: 32 }),
       createNominalEnv({ turfEn: 0.25, turfMuR: 0.25, turfScatterSigmaRad: 0 }),
       { x: 3, y: 0 },
       7
@@ -693,7 +693,7 @@ describe('Tier 2 — F13 Edges: Telemetry & Auto-Sight Boundaries', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const res = simMod.simulateShot(
       v51,
-      adjustKeys(v51, { notch: 4, stop: 58 }),
+      adjustKeys(v51, { notch: 4, stop: 32 }),
       createNominalEnv({ nominalEnergyJ: 0.8, turfEn: 0.2, turfMuR: 0.25, windVecMps: [-3, 0, 0] }),
       { x: 2.0, y: 0 },
       19
@@ -797,7 +797,7 @@ describe('Tier 2 — F14 Edges: Monte Carlo Shootout & CEP Boundaries', () => {
     const [s] = runMC({
       jobId: 'f14-zero-roll',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 4, stop: 58 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 4, stop: 32 }) },
       env: createNominalEnv({ turfEn: 0, turfMuR: 0.5, energyVarianceJ: 0 }),
       rubricConfig: { task: 'day1_distance' },
       trialsPerModel: 20,
@@ -814,7 +814,7 @@ describe('Tier 2 — F14 Edges: Monte Carlo Shootout & CEP Boundaries', () => {
     const [d1] = runMC({
       jobId: 'f14-d1',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 42 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 48 }) },
       env: createNominalEnv({ energyVarianceJ: 0.08 }),
       rubricConfig: { task: 'day1_distance', fieldHalfWidthM: 3 },
       trialsPerModel: 40,
@@ -823,7 +823,7 @@ describe('Tier 2 — F14 Edges: Monte Carlo Shootout & CEP Boundaries', () => {
     const [d2] = runMC({
       jobId: 'f14-d2',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 42 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 48 }) },
       env: createNominalEnv({ energyVarianceJ: 0.08 }),
       rubricConfig: { task: 'day2_accuracy', target: { x: 25, y: 0 }, targetRadiusM: 0.3 },
       trialsPerModel: 40,
@@ -841,7 +841,7 @@ describe('Tier 2 — F14 Edges: Monte Carlo Shootout & CEP Boundaries', () => {
     const [d1Cap] = runMC({
       jobId: 'f14-d1-cap',
       models: [v51],
-      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 42 }) },
+      adjustmentsByModel: { [v51.id]: adjustKeys(v51, { notch: 6, stop: 48 }) },
       env: createNominalEnv({ nominalEnergyJ: 3.0, energyVarianceJ: 0, turfScatterSigmaRad: 0 }),
       rubricConfig: { task: 'day1_distance', fieldHalfWidthM: 3 },
       trialsPerModel: 20,

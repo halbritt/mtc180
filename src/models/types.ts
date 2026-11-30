@@ -111,6 +111,23 @@ export interface RailGeometry {
   readonly blockCgOffsetMm: number
 }
 
+export interface FreeCupProfile {
+  readonly grooveHalfWidthMm: number
+  readonly floorDepthMm: number
+  readonly lBallMm: number
+  readonly wallTopMm: number
+  readonly lipFootXMm: number
+  readonly lipTopXMm: number
+  readonly lipTopYMm: number
+  readonly armEndXMm: number
+  readonly armBottomMm: number
+  readonly muCup: number
+  readonly contactStiffnessNpm: number
+  readonly contactDampingRatio: number
+  readonly hornTipRadiusMm: number
+  readonly baseThicknessMm: number
+}
+
 export interface CradleConfig {
   readonly type: CradleType
   readonly retentionForceN: number
@@ -132,6 +149,9 @@ export type LinkageConfig =
       readonly stopHolesMm: Readonly<Record<number, readonly [number, number]>>
       readonly cordTieNotchIndex: number
       readonly cordTieThCockDeg: number
+      readonly stopAnglesArePsiDeg?: boolean
+      readonly stopArmDegMap?: Readonly<Record<number, number>>
+      readonly freeCupProfile?: FreeCupProfile
     }
   | {
       readonly kind: 'circular_cam'

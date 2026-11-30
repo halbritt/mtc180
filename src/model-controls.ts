@@ -96,6 +96,9 @@ function plainOptionLabel(
     return `Notch ${opt}`
   }
   if (def.id === 'launchDeg') return `${opt}°`
+  if (def.id === 'stopDeg' && modelId === 'v51_cord_horn') {
+    return opt === 56 ? `Hole ${opt} (max)` : `Hole ${opt}`
+  }
   if (def.id === 'peg') return `Hole ${opt}`
   if (def.id === 'flip') return idx === 0 ? 'Side A' : 'Side B'
   if (def.id === 'rolling') return opt === 0 ? 'Sliding' : 'Rolling'

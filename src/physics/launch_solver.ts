@@ -1,6 +1,7 @@
 import {
   validateAndClampAdjustments,
   type AdjustmentValues,
+  type FreeCupProfile,
   type LauncherModel,
 } from '../models'
 import {
@@ -85,6 +86,7 @@ export interface LaunchReleaseState {
 export interface SolveLaunchOptions {
   includeBallRotInertiaInCup?: boolean
   deterministic?: boolean
+  retainBallInCup?: boolean
 }
 
 function assertFinite(value: number, label: string): number {
@@ -935,6 +937,735 @@ function solveCordLinkageLaunch(
     },
     wastedStopKeJ: keArmBailJ,
     leftCradle,
+    launchSpeedMps: Math.hypot(...velMps),
+    launchAngleDeg: computeLaunchAngleDeg(velMps),
+    armTraceSamples: samples,
+    cycleTimeS,
+    cockedBallBottomHeightM,
+    cordSlackAtDeg,
+    peakCordTensionN,
+    reachable: true,
+    springTotalStoredJ,
+    springResidualPeJ: Math.max(0, springTotalStoredJ - springInitialJ),
+  }
+}
+
+function buildCupOutlineArrays(
+  cup: FreeCupProfile,
+  rBallMm: number,
+  lBallEffMm: number,
+  retainBallInCup: boolean
+): { cupX: Float64Array; cupY: Float64Array; seatMm: number } {
+  const seatMm =
+    Math.sqrt(
+      Math.max(
+        0,
+        rBallMm * rBallMm - cup.grooveHalfWidthMm * cup.grooveHalfWidthMm
+      )
+    ) - cup.floorDepthMm
+  const effMm = rBallMm - seatMm
+  const rawPts: ReadonlyArray<readonly [number, number]> = retainBallInCup
+    ? [
+        [24.8, 4.0],
+        [24.8, cup.wallTopMm],
+        [effMm, cup.wallTopMm],
+        [effMm, -effMm],
+        [-seatMm - rBallMm, -effMm],
+        [-seatMm - rBallMm, cup.wallTopMm],
+      ]
+    : [
+        [24.8, 4.0],
+        [24.8, cup.wallTopMm],
+        [effMm, cup.wallTopMm],
+        [effMm, -effMm],
+        [cup.lipFootXMm, -effMm],
+        [cup.lipTopXMm, cup.lipTopYMm],
+        [cup.armEndXMm, cup.lipTopYMm],
+        [cup.armEndXMm, cup.armBottomMm],
+      ]
+  const cupX = new Float64Array(rawPts.length)
+  const cupY = new Float64Array(rawPts.length)
+  for (let i = 0; i < rawPts.length; i++) {
+    cupX[i] = (rawPts[i][0] - lBallEffMm) * 1e-3
+    cupY[i] = rawPts[i][1] * 1e-3
+  }
+  return { cupX, cupY, seatMm }
+}
+
+function evalCupContact(
+  psiRad: number,
+  w: number,
+  bx: number,
+  bz: number,
+  bvx: number,
+  bvz: number,
+  spin: number,
+  pxM: number,
+  pzM: number,
+  rBallM: number,
+  kContact: number,
+  cContact: number,
+  muEff: number,
+  cupX: Float64Array,
+  cupY: Float64Array,
+  segWorldX: Float64Array,
+  segWorldZ: Float64Array,
+  out: Float64Array
+): number {
+  const nPts = cupX.length
+  const c = Math.cos(psiRad)
+  const s = Math.sin(psiRad)
+  for (let i = 0; i < nPts; i++) {
+    const x = cupX[i]
+    const y = cupY[i]
+    segWorldX[i] = pxM + x * c + y * s
+    segWorldZ[i] = pzM - x * s + y * c
+  }
+  let fx = 0
+  let fz = 0
+  let tSpin = 0
+  let tArm = 0
+  let nMax = 0
+  let dissPower = 0
+  let uElastic = 0
+  let seenMask = 0
+  const r2 = rBallM * rBallM
+  for (let i = 0; i < nPts - 1; i++) {
+    const ax = segWorldX[i]
+    const az = segWorldZ[i]
+    const ex = segWorldX[i + 1] - ax
+    const ez = segWorldZ[i + 1] - az
+    const len2 = ex * ex + ez * ez
+    if (len2 <= 1e-18) continue
+    let u = ((bx - ax) * ex + (bz - az) * ez) / len2
+    let key = -1
+    if (u <= 0) {
+      u = 0
+      key = i
+    } else if (u >= 1) {
+      u = 1
+      key = i + 1
+    }
+    const qx = ax + u * ex
+    const qz = az + u * ez
+    const dx = bx - qx
+    const dz = bz - qz
+    const d2 = dx * dx + dz * dz
+    if (d2 >= r2) continue
+    if (key >= 0) {
+      const bit = 1 << key
+      if ((seenMask & bit) !== 0) continue
+      seenMask |= bit
+    }
+    const d = Math.sqrt(d2)
+    if (d <= 1e-12) continue
+    const pen = rBallM - d
+    const nx = dx / d
+    const nz = dz / d
+    const ox = -rBallM * nx
+    const oz = -rBallM * nz
+    const rx = qx - pxM
+    const rz = qz - pzM
+    const rvx = bvx + oz * spin - rz * w
+    const rvz = bvz - ox * spin + rx * w
+    const vn = rvx * nx + rvz * nz
+    const n = kContact * pen - cContact * vn
+    if (n <= 0) continue
+    uElastic += 0.5 * kContact * pen * pen
+    const vt = -rvx * nz + rvz * nx
+    const ft = muEff > 0 ? -muEff * n * Math.tanh(vt / 0.02) : 0
+    const px = n * nx - ft * nz
+    const pz = n * nz + ft * nx
+    fx += px
+    fz += pz
+    tSpin += px * oz - pz * ox
+    tArm -= px * rz - pz * rx
+    if (n > nMax) nMax = n
+    dissPower += cContact * vn * vn - ft * vt
+  }
+  out[0] = fx
+  out[1] = fz
+  out[2] = tSpin
+  out[3] = tArm
+  out[4] = nMax
+  out[5] = dissPower
+  out[6] = uElastic
+  return nMax
+}
+
+const seatCupCache = new Map<string, { bx: number; bz: number; uElastic: number }>()
+
+function seatBallInCup(
+  psiDeg: number,
+  lBallEffMm: number,
+  seatMm: number,
+  pxM: number,
+  pzM: number,
+  mBall: number,
+  g: number,
+  rBallM: number,
+  kContact: number,
+  muEff: number,
+  iBall: number,
+  retainBallInCup: boolean,
+  cupX: Float64Array,
+  cupY: Float64Array,
+  segWorldX: Float64Array,
+  segWorldZ: Float64Array,
+  out: Float64Array
+): { bx: number; bz: number; uElastic: number } {
+  const cacheKey = `${psiDeg.toFixed(5)}|${lBallEffMm.toFixed(5)}|${rBallM.toFixed(6)}|${g.toFixed(5)}|${kContact}|${muEff.toFixed(3)}|${retainBallInCup ? 1 : 0}`
+  const cached = seatCupCache.get(cacheKey)
+  if (cached !== undefined) return cached
+
+  const psiRad = psiDeg * DEG_TO_RAD
+  const c = Math.cos(psiRad)
+  const s = Math.sin(psiRad)
+  const restOffMm = !retainBallInCup && psiDeg < -1.0 ? 3.48 : seatMm
+  const x0 = (-lBallEffMm - restOffMm) * 1e-3
+  const y0 = seatMm * 1e-3
+  let bx = pxM + x0 * c + y0 * s
+  let bz = pzM - x0 * s + y0 * c
+  let bvx = 0
+  let bvz = 0
+  let spin = 0
+  const cSeat = 1.9 * Math.sqrt(kContact * mBall)
+  const dtSeat = 1e-5
+  for (let step = 0; step < 300; step++) {
+    evalCupContact(
+      psiRad, 0, bx, bz, bvx, bvz, spin,
+      pxM, pzM, rBallM, kContact, cSeat, muEff,
+      cupX, cupY, segWorldX, segWorldZ, out
+    )
+    const fx = out[0]
+    const fz = out[1]
+    const ts = out[2]
+    bvx = (bvx + (fx / mBall) * dtSeat) * 0.97
+    bvz = (bvz + (fz / mBall - g) * dtSeat) * 0.97
+    spin = (spin + (ts / iBall) * dtSeat) * 0.97
+    bx += bvx * dtSeat
+    bz += bvz * dtSeat
+    if (
+      step >= 80 &&
+      Math.hypot(fx, fz - mBall * g) < 1e-5 * mBall * g &&
+      Math.hypot(bvx, bvz) < 1e-5
+    ) {
+      break
+    }
+  }
+  evalCupContact(
+    psiRad, 0, bx, bz, 0, 0, 0,
+    pxM, pzM, rBallM, kContact, cSeat, muEff,
+    cupX, cupY, segWorldX, segWorldZ, out
+  )
+  const res = { bx, bz, uElastic: out[6] }
+  if (seatCupCache.size >= 128) {
+    const oldest = seatCupCache.keys().next().value
+    if (oldest !== undefined) seatCupCache.delete(oldest)
+  }
+  seatCupCache.set(cacheKey, res)
+  return res
+}
+
+function solveFreeCupCordHornLaunch(
+  model: LauncherModel,
+  adj: AdjustmentValues,
+  spring: TorsionSpringSpec,
+  env: EnvConfig,
+  dtS: number,
+  cycleTimeS: number,
+  cockJitterDeg: number,
+  seatingJitterM: number,
+  yawRad: number,
+  stopJitterDeg: number,
+  includeBallRot: boolean,
+  retainBallInCup: boolean
+): LaunchReleaseState {
+  const lk = model.linkage
+  if (lk.kind !== 'cord_horn' || !lk.freeCupProfile) {
+    throw new Error('Expected cord_horn linkage with freeCupProfile.')
+  }
+  const cup = lk.freeCupProfile
+  const g = env.gravityMps2
+  const mBall = model.projectile.massKg
+  const rBallM = model.projectile.radiusM
+  const rBallMm = rBallM * 1000
+  const iBall = model.projectile.inertiaKgM2
+  const mArm = model.arm.massKg
+  const iArm = model.arm.inertiaKgM2
+  const iBail = model.trapBank.bailInertiaKgM2
+  const bailMx = model.trapBank.bailMassXKgM
+  const tauBearing = getEffectiveBearingFrictionNm(model)
+  const thRestDeg = model.trapBank.thRestDeg
+  const cgxM = model.arm.cgArmMm[0] * 1e-3
+  const cgzM = model.arm.cgArmMm[1] * 1e-3
+  const pxM = model.arm.pivotPosMm[0] * 1e-3
+  const pzM = model.arm.pivotPosMm[1] * 1e-3
+
+  const notchIdx = Math.max(
+    0,
+    Math.min(lk.notchPsisDeg.length - 1, Math.round(adj.notch ?? lk.notchPsisDeg.length) - 1)
+  )
+  const psiNominalCock = lk.notchPsisDeg[notchIdx]
+  const stopKey = adj.stopDeg ?? (adj.launchDeg !== undefined ? 90 - adj.launchDeg : 56)
+  const psiStopNom =
+    adj.stopDeg !== undefined
+      ? lk.stopArmDegMap?.[adj.stopDeg] ?? adj.stopDeg
+      : 90 - (adj.launchDeg ?? 42)
+  const psiStopDeg = psiStopNom + stopJitterDeg
+  const boardSinArg = Math.min(
+    1,
+    Math.max(-1, (model.arm.pivotPosMm[1] - cup.baseThicknessMm - cup.hornTipRadiusMm) / lk.hornRMm)
+  )
+  const psiBoardDeg = lk.hornADeg + Math.asin(boardSinArg) * RAD_TO_DEG
+  const limitDeg = Math.min(psiStopDeg, psiBoardDeg)
+
+  let psiCockDeg = psiNominalCock + cockJitterDeg
+  let table = buildCordLinkageTableInternal(
+    model, psiCockDeg, Math.max(psiStopDeg, psiBoardDeg), undefined, true
+  )
+  if (!table.reachable && cockJitterDeg !== 0) {
+    const nomTable = buildCordLinkageTableInternal(
+      model, psiNominalCock, Math.max(psiStopDeg, psiBoardDeg), undefined, true
+    )
+    if (nomTable.reachable) {
+      psiCockDeg = psiNominalCock
+      table = nomTable
+    }
+  }
+
+  const lBallEffMm = Math.max(40, cup.lBallMm - seatingJitterM * 1000)
+  const { cupX, cupY, seatMm } = buildCupOutlineArrays(cup, rBallMm, lBallEffMm, retainBallInCup)
+  const segWorldX = new Float64Array(cupX.length)
+  const segWorldZ = new Float64Array(cupX.length)
+  const contactOut = new Float64Array(7)
+  const kContact = cup.contactStiffnessNpm
+  const cContact = 2 * cup.contactDampingRatio * Math.sqrt(kContact * mBall)
+  const muEff = includeBallRot ? cup.muCup : 0
+
+  const seated0 = seatBallInCup(
+    psiCockDeg, lBallEffMm, seatMm, pxM, pzM, mBall, g, rBallM, kContact,
+    muEff, iBall, retainBallInCup,
+    cupX, cupY, segWorldX, segWorldZ, contactOut
+  )
+  const cockedBallBottomHeightM = seated0.bz - rBallM
+
+  if (!table.reachable || table.psisDeg.length < 2 || psiStopDeg <= psiCockDeg) {
+    const blockedByStop = table.reachable && psiStopDeg <= psiCockDeg
+    return {
+      tReleaseS: 0,
+      posM: rotateSagittalToWorld(seated0.bx, seated0.bz, yawRad),
+      velMps: [0, 0, 0],
+      omegaBallRadps: [0, 0, 0],
+      energyBudget: {
+        springInitialJ: 0,
+        keTransBallJ: 0,
+        keRotBallJ: 0,
+        keRotArmBailsJ: 0,
+        peGravityDeltaJ: 0,
+        frictionLossJ: 0,
+      },
+      wastedStopKeJ: 0,
+      leftCradle: false,
+      launchSpeedMps: 0,
+      launchAngleDeg: blockedByStop ? Math.max(0, 90 - stopKey) : 0,
+      armTraceSamples: [
+        {
+          t: 0,
+          psiDeg: psiCockDeg,
+          thDeg: blockedByStop ? table.thCockDeg : model.trapBank.thCockMaxDeg,
+          omegaArm: 0,
+        },
+      ],
+      cycleTimeS,
+      cockedBallBottomHeightM,
+      cordSlackAtDeg: null,
+      peakCordTensionN: 0,
+      reachable: false,
+      springTotalStoredJ: 0,
+      springResidualPeJ: 0,
+    }
+  }
+
+  const evalClamped = (pDeg: number) =>
+    table.evalAtPsi(Math.max(table.psiCockDeg, Math.min(table.psiEndDeg, pDeg)))
+  const zArmCg = (pDeg: number) => {
+    const r = pDeg * DEG_TO_RAD
+    return pzM - cgxM * Math.sin(r) + cgzM * Math.cos(r)
+  }
+
+  const thCockDeg = table.thCockDeg
+  let psiDeg = psiCockDeg
+  let w = 0
+  let th = thCockDeg
+  let wb = 0
+  let taut = !(evalClamped(psiCockDeg).loose ?? false) && th > thRestDeg
+  let bx = seated0.bx
+  let bz = seated0.bz
+  let bvx = 0
+  let bvz = 0
+  let spin = 0
+
+  let t = 0
+  let tLastContact = 0
+  let hasTouched = false
+  let hitStop = false
+  let armStalled = false
+  let tStallStart = -1
+  let armHitKeJ = 0
+  let cordSlackAtDeg: number | null = null
+  let peakCordTensionN = 0
+  let bearingFricLossJ = 0
+  let contactDissJ = 0
+  let contactDissAtRel = 0
+  let snapLossJ = 0
+  let bailPadLossJ = 0
+
+  let tRel = 0
+  let bxRel = bx
+  let bzRel = bz
+  let bvxRel = 0
+  let bvzRel = 0
+  let spinRel = 0
+  let psiAtRel = psiDeg
+  let thAtRel = th
+  let wAtRel = w
+
+  const samples: ArmTraceSample[] = [{ t: 0, psiDeg, thDeg: th, omegaArm: 0 }]
+  let lastSampleT = 0
+  const deadRefDeg = Number.isFinite(table.psiDeadDeg) ? table.psiDeadDeg : 53.0
+  const hSub = Math.min(5e-6, dtS / 40)
+
+  const armSubStep = (tArm: number, dtStep: number) => {
+    const ev = evalClamped(psiDeg)
+    const thC = ev.thDeg
+    const h1 = ev.h1
+    const h2 = ev.h2
+    const levBM = Math.max(1e-4, ev.levBMm * 1e-3)
+    const psiRad = psiDeg * DEG_TO_RAD
+    const armGrav = mArm * g * (cgxM * Math.cos(psiRad) + cgzM * Math.sin(psiRad))
+    if (taut) {
+      const tq = thC > thRestDeg ? instantaneousSpringTorque(spring, thC) : 0
+      const bailGrav = bailMx * g * Math.cos(thC * DEG_TO_RAD)
+      const tauDrive = -h1 * (tq + bailGrav) + armGrav - iBail * h1 * h2 * w * w + tArm
+      const fricMag = tauBearing * (1 + Math.abs(h1))
+      const iEff = iArm + iBail * h1 * h1
+      let acc = 0
+      if (w > 1e-9) acc = (tauDrive - fricMag) / iEff
+      else if (w < -1e-9) acc = (tauDrive + fricMag) / iEff
+      else if (tauDrive > fricMag) acc = (tauDrive - fricMag) / iEff
+      else if (tauDrive < -fricMag) acc = (tauDrive + fricMag) / iEff
+      const tension =
+        Math.abs(w) <= 1e-9 && acc === 0
+          ? Math.max(0, tq + bailGrav - Math.min(Math.max(0, tq + bailGrav), tauBearing)) / levBM
+          : (tq +
+              bailGrav +
+              tauBearing * (w >= 0 ? Math.sign(h1) : -Math.sign(h1)) +
+              iBail * (h1 * acc + h2 * w * w)) /
+            levBM
+      if (tension < 0 || ev.loose) {
+        taut = false
+        th = thC
+        wb = h1 * w
+        if (cordSlackAtDeg === null) cordSlackAtDeg = th
+        if (th <= thRestDeg) {
+          bailPadLossJ += 0.5 * iBail * wb * wb
+          th = thRestDeg
+          wb = 0
+        }
+      } else {
+        if (tension > peakCordTensionN) peakCordTensionN = tension
+        bearingFricLossJ += fricMag * Math.abs(w) * dtStep
+        const wPrevStep = w
+        const wNext = wPrevStep + acc * dtStep
+        if (psiDeg < deadRefDeg && wNext <= 0) {
+          armStalled = true
+          w = 0
+        } else {
+          w = wNext
+        }
+        psiDeg += 0.5 * (wPrevStep + w) * RAD_TO_DEG * dtStep
+        const evAfter = evalClamped(psiDeg)
+        if (evAfter.loose) {
+          taut = false
+          const wbCross = evAfter.h1 * w
+          if (cordSlackAtDeg === null) cordSlackAtDeg = evAfter.thDeg
+          if (evAfter.thDeg <= thRestDeg + 1e-9) {
+            bailPadLossJ += 0.5 * iBail * wbCross * wbCross
+            th = thRestDeg
+            wb = 0
+          } else {
+            th = evAfter.thDeg
+            wb = wbCross
+          }
+        } else {
+          th = evAfter.thDeg
+          wb = evAfter.h1 * w
+        }
+      }
+    } else {
+      const iOnly = iArm
+      let accArm = 0
+      if (w > 1e-9) accArm = (armGrav + tArm - tauBearing) / iOnly
+      else if (w < -1e-9) accArm = (armGrav + tArm + tauBearing) / iOnly
+      else if (armGrav + tArm > tauBearing) accArm = (armGrav + tArm - tauBearing) / iOnly
+      else if (armGrav + tArm < -tauBearing) accArm = (armGrav + tArm + tauBearing) / iOnly
+      bearingFricLossJ += tauBearing * Math.abs(w) * dtStep
+      const wPrevArm = w
+      const wNextArm = wPrevArm + accArm * dtStep
+      if (psiDeg < deadRefDeg && wNextArm <= 0) {
+        armStalled = true
+        w = 0
+      } else {
+        w = wNextArm
+      }
+      psiDeg += 0.5 * (wPrevArm + w) * RAD_TO_DEG * dtStep
+      if (th > thRestDeg) {
+        const tqB = instantaneousSpringTorque(spring, th)
+        const gravB = bailMx * g * Math.cos(th * DEG_TO_RAD)
+        const tauB = -tqB - gravB
+        let accB = 0
+        if (wb < -1e-9) accB = (tauB + tauBearing) / iBail
+        else if (wb > 1e-9) accB = (tauB - tauBearing) / iBail
+        else if (tauB < -tauBearing) accB = (tauB + tauBearing) / iBail
+        else if (tauB > tauBearing) accB = (tauB - tauBearing) / iBail
+        bearingFricLossJ += tauBearing * Math.abs(wb + 0.5 * accB * dtStep) * dtStep
+        const wbPrevB = wb
+        const wbNextB = wbPrevB + accB * dtStep
+        const thNextB = th + 0.5 * (wbPrevB + wbNextB) * RAD_TO_DEG * dtStep
+        if (thNextB <= thRestDeg) {
+          const alphaHit = Math.max(
+            0,
+            Math.min(1, (th - thRestDeg) / Math.max(1e-12, th - thNextB))
+          )
+          const wbHit = wbPrevB + accB * alphaHit * dtStep
+          bailPadLossJ += 0.5 * iBail * wbHit * wbHit
+          th = thRestDeg
+          wb = 0
+        } else {
+          wb = wbNextB
+          th = thNextB
+        }
+      }
+      const evSnap = evalClamped(psiDeg)
+      if (!evSnap.loose && th > thRestDeg && th <= evSnap.thDeg && wb < evSnap.h1 * w - 1e-4) {
+        const h1S = evSnap.h1
+        const denom = iArm + iBail * h1S * h1S
+        const wNew = (iArm * w + iBail * h1S * wb) / denom
+        const relV = wb - h1S * w
+        snapLossJ += 0.5 * ((iArm * iBail) / denom) * relV * relV
+        w = wNew
+        wb = h1S * wNew
+        th = evSnap.thDeg
+        taut = true
+        if (w > 1e-9) armStalled = false
+      }
+    }
+    if (!hitStop && psiDeg >= limitDeg) {
+      const evLim = evalClamped(limitDeg)
+      armHitKeJ = 0.5 * (taut ? iArm + iBail * evLim.h1 * evLim.h1 : iArm) * w * w
+      if (taut) {
+        th = evLim.thDeg
+        wb = 0
+      }
+      psiDeg = limitDeg
+      w = 0
+      hitStop = true
+    }
+  }
+
+  let leftCradle = false
+  const maxSubSteps = Math.ceil(MAX_SIM_TIME_S / hSub) + 2
+  for (let sub = 0; sub < maxSubSteps; sub++) {
+    const nNow = evalCupContact(
+      psiDeg * DEG_TO_RAD, w, bx, bz, bvx, bvz, spin,
+      pxM, pzM, rBallM, kContact, cContact, muEff,
+      cupX, cupY, segWorldX, segWorldZ, contactOut
+    )
+    const fx = contactOut[0]
+    const fz = contactOut[1]
+    const tSpin = contactOut[2]
+    const tArm = contactOut[3]
+    const dissPower = contactOut[5]
+    contactDissJ += dissPower * hSub
+
+    if (nNow > 0) {
+      hasTouched = true
+      if (armStalled && tStallStart < 0) tStallStart = t
+    }
+    if (!hitStop && !armStalled) {
+      armSubStep(tArm, hSub)
+      if (armStalled && tStallStart < 0) tStallStart = t
+    }
+    if (armStalled && w === 0 && !taut && th > thRestDeg) {
+      armSubStep(0, hSub)
+    }
+
+    const bvxPrev = bvx
+    const bvzPrev = bvz
+    bvx += (fx / mBall) * hSub
+    bvz += (fz / mBall - g) * hSub
+    if (includeBallRot) spin += (tSpin / iBall) * hSub
+    bx += 0.5 * (bvxPrev + bvx) * hSub
+    bz += 0.5 * (bvzPrev + bvz) * hSub
+    t += hSub
+
+    if (nNow > 0) {
+      tLastContact = t
+      bxRel = bx
+      bzRel = bz
+      bvxRel = bvx
+      bvzRel = bvz
+      spinRel = spin
+      tRel = t
+      psiAtRel = psiDeg
+      thAtRel = th
+      wAtRel = w
+      contactDissAtRel = contactDissJ
+    }
+
+    if (t - lastSampleT >= dtS - 1e-12) {
+      samples.push({ t, psiDeg, thDeg: th, omegaArm: w })
+      lastSampleT = t
+    }
+
+    if (hasTouched && t - tLastContact > 0.003) {
+      const cEx = Math.cos(psiDeg * DEG_TO_RAD)
+      const sEx = Math.sin(psiDeg * DEG_TO_RAD)
+      const dxP = bx - pxM
+      const dzP = bz - pzM
+      const xArm = dxP * cEx - dzP * sEx
+      const yArm = dxP * sEx + dzP * cEx
+      if (
+        xArm < (-lBallEffMm - 22) * 1e-3 ||
+        xArm > (-lBallEffMm + 22) * 1e-3 ||
+        yArm > (cup.wallTopMm + 4) * 1e-3
+      ) {
+        leftCradle = true
+        break
+      }
+    }
+    if (bz < rBallM) {
+      leftCradle = false
+      break
+    }
+    if (
+      armStalled &&
+      w === 0 &&
+      Math.hypot(bvx, bvz) < 0.15 &&
+      (sub === 0 || (tStallStart >= 0 && t - tStallStart > 0.015))
+    ) {
+      leftCradle = false
+      break
+    }
+  }
+
+  let tArmEnd = t
+  if (leftCradle) {
+    const maxFollowSteps = Math.ceil(0.3 / hSub)
+    for (let sub = 0; !hitStop && !armStalled && sub < maxFollowSteps; sub++) {
+      armSubStep(0, hSub)
+      tArmEnd += hSub
+      if (w <= 0) break
+    }
+    while (samples.length > 1 && samples[samples.length - 1].t > tRel + 1e-12) {
+      samples.pop()
+    }
+    if (tRel > samples[samples.length - 1].t + 1e-12) {
+      samples.push({ t: tRel, psiDeg: psiAtRel, thDeg: thAtRel, omegaArm: wAtRel })
+    }
+  } else {
+    tRel = tArmEnd
+    if (t > samples[samples.length - 1].t + 1e-12) {
+      samples.push({ t, psiDeg, thDeg: th, omegaArm: w })
+    }
+  }
+
+  const evEnd = evalClamped(psiDeg)
+  const keArmBailTotalJ = hitStop
+    ? armHitKeJ + (!taut ? 0.5 * iBail * wb * wb : 0)
+    : taut
+      ? 0.5 * (iArm + iBail * evEnd.h1 * evEnd.h1) * w * w
+      : 0.5 * iArm * w * w + 0.5 * iBail * wb * wb
+  const springInitialJ = springWork(
+    thCockDeg, th, spring.totalEnergyJ, spring.torqueRatio, spring.springZeroOffsetDeg
+  )
+  const springTotalStoredJ = springWork(
+    thCockDeg, thRestDeg, spring.totalEnergyJ, spring.torqueRatio, spring.springZeroOffsetDeg
+  )
+  const peArmBailDeltaJ =
+    mArm * g * (zArmCg(psiDeg) - zArmCg(psiCockDeg)) +
+    bailMx * g * (Math.sin(th * DEG_TO_RAD) - Math.sin(thCockDeg * DEG_TO_RAD))
+
+  if (!leftCradle) {
+    evalCupContact(
+      psiDeg * DEG_TO_RAD, w, bx, bz, 0, 0, 0,
+      pxM, pzM, rBallM, kContact, cContact, 0,
+      cupX, cupY, segWorldX, segWorldZ, contactOut
+    )
+    const uElasticEnd = contactOut[6]
+    const stalledBallKeJ =
+      0.5 * mBall * (bvx * bvx + bvz * bvz) + (includeBallRot ? 0.5 * iBall * spin * spin : 0)
+    const peBallDeltaJ = mBall * g * (bz - seated0.bz)
+    const frictionLossJ = Math.max(
+      0,
+      bearingFricLossJ + contactDissJ + uElasticEnd - seated0.uElastic + snapLossJ + bailPadLossJ + stalledBallKeJ
+    )
+    return {
+      tReleaseS: tRel,
+      posM: rotateSagittalToWorld(bx, bz, yawRad),
+      velMps: [0, 0, 0],
+      omegaBallRadps: [0, 0, 0],
+      energyBudget: {
+        springInitialJ,
+        keTransBallJ: 0,
+        keRotBallJ: 0,
+        keRotArmBailsJ: keArmBailTotalJ,
+        peGravityDeltaJ: peBallDeltaJ + peArmBailDeltaJ,
+        frictionLossJ,
+      },
+      wastedStopKeJ: armHitKeJ,
+      leftCradle: false,
+      launchSpeedMps: 0,
+      launchAngleDeg: 0,
+      armTraceSamples: samples,
+      cycleTimeS,
+      cockedBallBottomHeightM,
+      cordSlackAtDeg,
+      peakCordTensionN,
+      reachable: true,
+      springTotalStoredJ,
+      springResidualPeJ: Math.max(0, springTotalStoredJ - springInitialJ),
+    }
+  }
+
+  const velMps = rotateSagittalToWorld(bvxRel, bvzRel, yawRad)
+  const omegaBallRadps = includeBallRot
+    ? rotateSpinToWorld(spinRel, yawRad)
+    : ([0, 0, 0] as [number, number, number])
+  const keTransBallJ = 0.5 * mBall * (bvxRel * bvxRel + bvzRel * bvzRel)
+  const keRotBallJ = includeBallRot ? 0.5 * iBall * spinRel * spinRel : 0
+  const peGravityDeltaJ = mBall * g * (bzRel - seated0.bz) + peArmBailDeltaJ
+  const frictionLossJ = Math.max(
+    0,
+    bearingFricLossJ + contactDissAtRel - seated0.uElastic + snapLossJ + bailPadLossJ
+  )
+
+  return {
+    tReleaseS: tRel,
+    posM: rotateSagittalToWorld(bxRel, bzRel, yawRad),
+    velMps,
+    omegaBallRadps,
+    energyBudget: {
+      springInitialJ,
+      keTransBallJ,
+      keRotBallJ,
+      keRotArmBailsJ: keArmBailTotalJ,
+      peGravityDeltaJ,
+      frictionLossJ,
+    },
+    wastedStopKeJ: armHitKeJ,
+    leftCradle: true,
     launchSpeedMps: Math.hypot(...velMps),
     launchAngleDeg: computeLaunchAngleDeg(velMps),
     armTraceSamples: samples,
@@ -2395,6 +3126,35 @@ export function solveLaunch(
 
   switch (model.topology) {
     case 'cord_horn':
+      if (effModel.linkage.kind === 'cord_horn' && effModel.linkage.freeCupProfile) {
+        return solveFreeCupCordHornLaunch(
+          effModel,
+          adj,
+          spring,
+          env,
+          dtS,
+          cycleTimeS,
+          cockJitterDeg,
+          seatingJitterM,
+          yawRad,
+          stopJitterDeg,
+          includeBallRot,
+          options.retainBallInCup ?? false
+        )
+      }
+      return solveCordLinkageLaunch(
+        effModel,
+        adj,
+        spring,
+        env,
+        dtS,
+        cycleTimeS,
+        cockJitterDeg,
+        seatingJitterM,
+        yawRad,
+        stopJitterDeg,
+        includeBallRot
+      )
     case 'circular_cam':
       return solveCordLinkageLaunch(
         effModel,

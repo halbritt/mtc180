@@ -122,7 +122,7 @@ describe('sequence — Timed Multi-Shot Events', () => {
     }
     const blockedZeroCycle = simulateSequence(
       zeroCycle,
-      { notch: 1, launchDeg: 58, yawDeg: 0 },
+      { notch: 1, stopDeg: 32, yawDeg: 0 },
       env,
       { windowS: 10, seed: 1 }
     )

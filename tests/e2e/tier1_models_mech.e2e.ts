@@ -86,13 +86,13 @@ function cloneWithArmScale(model: LauncherModel, scale: number): LauncherModel {
 }
 
 describe('Tier 1 — F1: Zero-DOM Pure Physics Engine', () => {
-  it('F1-T1.1: simulates full v5.1 Notch 6 @ 42 deg launch-to-rest in pure Node without DOM', async () => {
+  it('F1-T1.1: simulates full v5.1 Notch 6 @ Hole 56 launch-to-rest in pure Node without DOM', async () => {
     expect(typeof window).toBe('undefined')
     expect(typeof document).toBe('undefined')
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 56 })
     const res = simMod.simulateShot(v51, adj, createNominalEnv(), { x: 4.8, y: 0 }, 101)
     expect(res.release.leftCradle).toBe(true)
     expect(assertFinite(res.carryDistanceM, 'carryDistanceM')).toBeGreaterThan(2.5)
@@ -233,13 +233,13 @@ describe('Tier 1 — F2: Declarative Launcher Schema', () => {
 })
 
 describe('Tier 1 — F3: Per-Model Adjustment DOFs', () => {
-  it('F3-T1.1: v5.1 exposes discrete stop angles {42, 50, 58}, 6 notches, and continuous yaw DOF', async () => {
+  it('F3-T1.1: v5.1 exposes discrete stop holes {32, 40, 48, 56}, 6 notches, and continuous yaw DOF', async () => {
     const modelsMod = await loadModelsModule()
     const v51 = findModel(modelsMod, 'cord_horn')
     const stopDef = v51.adjustments.find((a) => /stop|launchdeg/i.test(a.id))
     const notchDef = v51.adjustments.find((a) => a.id.toLowerCase().includes('notch'))
     const yawDef = v51.adjustments.find((a) => a.id.toLowerCase().includes('yaw'))
-    expect(stopDef?.options).toEqual([42, 50, 58])
+    expect(stopDef?.options).toEqual([32, 40, 48, 56])
     expect(notchDef).toBeDefined()
     expect(notchDef!.options).toEqual([1, 2, 3, 4, 5, 6])
     expect(yawDef?.kind).toBe('continuous')
@@ -453,15 +453,29 @@ describe('Tier 1 — F5: Linear Torsion Spring & Bank', () => {
 })
 
 describe('Tier 1 — F6: Linkage, Cam & String Kinematics', () => {
-  it('F6-T1.1: v5.1 Notch 6 @ 42 deg matches cam_launch_sim.py release speed (~6.93 m/s)', async () => {
+  it('F6-T1.1: v5.1 Notch 6 at Holes 48 and 56 matches horn_ball_sim.py release speeds', async () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
-    const rel: LaunchReleaseState = solverMod.solveLaunch(v51, adj, createVacuumEnv(), createSeededRng(1))
-    expect(rel.leftCradle).toBe(true)
-    expect(rel.launchSpeedMps).toBeGreaterThan(6.4)
-    expect(rel.launchSpeedMps).toBeLessThan(7.4)
+    const rel48: LaunchReleaseState = solverMod.solveLaunch(
+      v51,
+      adjustKeys(v51, { notch: 6, stop: 48 }),
+      createVacuumEnv(),
+      createSeededRng(1)
+    )
+    expect(rel48.leftCradle).toBe(true)
+    expect(rel48.launchSpeedMps).toBeGreaterThan(6.9)
+    expect(rel48.launchSpeedMps).toBeLessThan(7.4)
+
+    const rel56: LaunchReleaseState = solverMod.solveLaunch(
+      v51,
+      adjustKeys(v51, { notch: 6, stop: 56 }),
+      createVacuumEnv(),
+      createSeededRng(1)
+    )
+    expect(rel56.leftCradle).toBe(true)
+    expect(rel56.launchSpeedMps).toBeGreaterThan(7.25)
+    expect(rel56.launchSpeedMps).toBeLessThan(7.7)
   })
 
   it('F6-T1.2: v5.0 circular cam reproduces mid-stroke cord slack and slower speed (~5.21 m/s)', async () => {
@@ -477,7 +491,7 @@ describe('Tier 1 — F6: Linkage, Cam & String Kinematics', () => {
     )
     const rel51: LaunchReleaseState = solverMod.solveLaunch(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 48 }),
       createVacuumEnv(),
       createSeededRng(1)
     )
@@ -512,7 +526,7 @@ describe('Tier 1 — F6: Linkage, Cam & String Kinematics', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(3)
     )
@@ -553,23 +567,25 @@ describe('Tier 1 — F7: Configuration-Dependent Inertia & Losses', () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const rel: LaunchReleaseState = solverMod.solveLaunch(
-      v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
-      createNominalEnv(),
-      createSeededRng(8)
-    )
-    const initial = rel.energyBudget.springInitialJ
-    const accounted = sumEnergyBudget(rel.energyBudget)
-    expect(initial).toBeGreaterThan(0)
-    expect(Math.abs(accounted - initial) / initial).toBeLessThan(0.01)
+    for (const stop of [48, 56]) {
+      const rel: LaunchReleaseState = solverMod.solveLaunch(
+        v51,
+        adjustKeys(v51, { notch: 6, stop }),
+        createNominalEnv(),
+        createSeededRng(8)
+      )
+      const initial = rel.energyBudget.springInitialJ
+      const accounted = sumEnergyBudget(rel.energyBudget)
+      expect(initial).toBeGreaterThan(0)
+      expect(Math.abs(accounted - initial) / initial).toBeLessThan(0.01)
+    }
   })
 
   it('F7-T1.3: increasing arm mass/inertia strictly decreases ball speed and increases wasted hard-stop KE', async () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const env = createNominalEnv()
     const rLight: LaunchReleaseState = solverMod.solveLaunch(cloneWithArmScale(v51, 0.5), adj, env, createSeededRng(9))
     const rBase: LaunchReleaseState = solverMod.solveLaunch(cloneWithArmScale(v51, 1.0), adj, env, createSeededRng(9))
@@ -585,7 +601,7 @@ describe('Tier 1 — F7: Configuration-Dependent Inertia & Losses', () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const lowFricModel: LauncherModel = {
       ...v51,
       linkage: { ...v51.linkage, bearingFrictionCoeff: 0.005 },
@@ -609,7 +625,7 @@ describe('Tier 1 — F7: Configuration-Dependent Inertia & Losses', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const rel: LaunchReleaseState = solverMod.solveLaunch(
       v51,
-      adjustKeys(v51, { notch: 6, stop: 42 }),
+      adjustKeys(v51, { notch: 6, stop: 48 }),
       createNominalEnv(),
       createSeededRng(11)
     )
@@ -621,11 +637,12 @@ describe('Tier 1 — F7: Configuration-Dependent Inertia & Losses', () => {
 })
 
 describe('Tier 1 — F8: Cradle / Rail Separation & Spin', () => {
-  it('F8-T1.1: v5.1 zero-lip V-cradle releases tangentially at hard stop matching stopAngleDeg', async () => {
+  it('F8-T1.1: v5.1 free 6.3 mm-lip V-cup releases ball 1-11 deg steeper than 90 - stopDeg across holes', async () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    for (const stopDeg of [42, 50, 58]) {
+    const diffs: number[] = []
+    for (const stopDeg of [32, 40, 48]) {
       const rel: LaunchReleaseState = solverMod.solveLaunch(
         v51,
         adjustKeys(v51, { notch: 6, stop: stopDeg }),
@@ -633,8 +650,23 @@ describe('Tier 1 — F8: Cradle / Rail Separation & Spin', () => {
         createSeededRng(15)
       )
       expect(rel.leftCradle).toBe(true)
-      expect(Math.abs(rel.launchAngleDeg - stopDeg)).toBeLessThan(3.0)
+      const diffFromTangential = rel.launchAngleDeg - (90 - stopDeg)
+      expect(diffFromTangential).toBeGreaterThan(1.0)
+      expect(diffFromTangential).toBeLessThan(12.0)
+      diffs.push(diffFromTangential)
     }
+    expect(diffs[1]).toBeGreaterThan(diffs[0])
+    expect(diffs[2]).toBeGreaterThan(diffs[1])
+    const rel56: LaunchReleaseState = solverMod.solveLaunch(
+      v51,
+      adjustKeys(v51, { notch: 6, stop: 56 }),
+      createNominalEnv(),
+      createSeededRng(15)
+    )
+    expect(rel56.leftCradle).toBe(true)
+    expect(rel56.launchAngleDeg).toBeGreaterThan(40)
+    expect(rel56.launchAngleDeg).toBeLessThan(48)
+    expect(rel56.launchSpeedMps).toBeGreaterThan(7.2)
   })
 
   it('F8-T1.2: direct_arm rolling rail (1A) separates off tip before stop (~5.86 m/s, ~33.5 deg)', async () => {
@@ -770,7 +802,7 @@ describe('Tier 1 — F16: Physics Verification & E2E Gate', () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     const scales = [0.5, 1.0, 2.0]
     const speeds: number[] = []
     const wasted: number[] = []
@@ -794,7 +826,7 @@ describe('Tier 1 — F16: Physics Verification & E2E Gate', () => {
     const modelsMod = await loadModelsModule()
     const simMod = await loadSimulateModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    const adj = adjustKeys(v51, { notch: 6, stop: 42 })
+    const adj = adjustKeys(v51, { notch: 6, stop: 48 })
     for (const preset of ['firm', 'soft', 'wet', 'dry'] as const) {
       const res = simMod.simulateShot(v51, adj, createTurfPresetEnv(preset), { x: 4.5, y: 0 }, 35)
       const last = res.trace[res.trace.length - 1]

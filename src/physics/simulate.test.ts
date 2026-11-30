@@ -100,7 +100,7 @@ describe('simulate — Full Shot Pipeline', () => {
     const v51 = getLauncherModel('v51_cord_horn')
     const v51Blocked = simulateShot(
       v51,
-      { notch: 1, launchDeg: 58, yawDeg: 0 },
+      { notch: 1, stopDeg: 32, yawDeg: 0 },
       createNominalEnv(),
       { x: 0, y: 0 },
       7
