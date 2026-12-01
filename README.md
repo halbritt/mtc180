@@ -143,15 +143,17 @@ The best stop is `53°` or later in every case tried (friction `0` to `0.6`, spr
 
 Every file below is sliced for Bambu PETG Basic, the filament in the printer's AMS: slot 1 green, 2 blue, 3 yellow, 4 orange (red goes in slot 1 for the pull handle). The older coupler and stanchion-kit projects in `launchers/shared/exports/` and `launchers/v51_cord_horn/exports/mtc180_stanchion_kit_h2s.3mf` are set for PLA Basic, and the printer will not take them with PETG loaded.
 
-| Plate | Filament | Time |
-| --- | --- | --- |
-| [Bail coupler alone](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.gcode.3mf?download=1), to test its fit first ([project](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.3mf?download=1)) | Orange, slot 4, `15 g` | 31 min |
-| [Throwing arm](#throwing-arm) | Green, slot 1, `53 g` | 1 h 13 min |
-| [Everything but the arm](#one-plate-for-everything-but-the-arm-4-ams-colours) | Four colours, `195 g` | 4 h 25 min |
-| [Stanchions alone](#stanchions-alone-second-version) | Blue, slot 2, `166 g` | 3 h 19 min |
-| [Spacers](#spacers-for-the-arm-and-the-sear) | Blue, slot 2, `1.7 g` | 11 min |
+One plate per colour, each printed from one AMS slot with no filament change:
 
-`mise run coupler-plate` rebuilds the coupler file.
+| Plate | Parts | Filament | Time |
+| --- | --- | --- | --- |
+| [Orange](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.3mf?download=1)) | Bail coupler, printed first to test its fit | Slot 4, `15 g` | 31 min |
+| [Green](#throwing-arm) | Throwing arm | Slot 1, `53 g` | 1 h 13 min |
+| [Blue](https://artifact.harm.org/wt8jk0/mtc180_blue_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_blue_parts_h2s.3mf?download=1)) | Both stanchions, the stop sleeve, three arm and three sear spacers | Slot 2, `170 g` | 3 h 29 min |
+| [Yellow](https://artifact.harm.org/wt8jk0/mtc180_yellow_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_yellow_parts_h2s.3mf?download=1)) | Cord roller and gravity sear | Slot 3, `8.5 g` | 28 min |
+| [Red](https://artifact.harm.org/wt8jk0/mtc180_red_handle_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_red_handle_h2s.3mf?download=1)) | Pull handle | Slot 1, `1.8 g` | 14 min |
+
+The red plate needs red PETG Basic in slot 1, where the green for the arm sits. The same parts also come as [one four-colour plate](#one-plate-for-everything-but-the-arm-4-ams-colours) of everything but the arm, the [stanchions alone](#stanchions-alone-second-version) and the [spacers alone](#spacers-for-the-arm-and-the-sear). `mise run coupler-plate` rebuilds the orange plate, and `mise run colour-plates` the blue, yellow and red ones (`launchers/v51_cord_horn/cad/print_colour_plates.star`).
 
 ### One plate for everything but the arm (4 AMS colours)
 

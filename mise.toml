@@ -12,6 +12,7 @@ cadpole test launchers/v51_cord_horn/cad/print_remaining_plate.star
 cadpole test launchers/v51_cord_horn/cad/print_spacers.star
 cadpole test launchers/v51_cord_horn/cad/print_stanchions.star
 cadpole test launchers/v51_cord_horn/cad/print_coupler.star
+cadpole test launchers/v51_cord_horn/cad/print_colour_plates.star
 """
 
 [tasks.export]
@@ -43,6 +44,23 @@ run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_stanchions
 [tasks.coupler-plate]
 description = "Rebuild the H2S plate of the 3-bail coupler alone (orange PETG, AMS slot 4): project and Studio-sliced .gcode.3mf"
 run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_coupler.star mtc180_coupler_h2s 4"
+
+[tasks.blue-plate]
+description = "Rebuild the H2S plate of every blue part: both stanchions, the stop sleeve and the six spacers (AMS slot 2)"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_colour_plates.star mtc180_blue_parts_h2s 2"
+
+[tasks.yellow-plate]
+description = "Rebuild the H2S plate of every yellow part: the cord roller and the gravity sear (AMS slot 3)"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_colour_plates.star mtc180_yellow_parts_h2s 3"
+
+[tasks.red-plate]
+description = "Rebuild the H2S plate of the red pull handle (AMS slot 1)"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_colour_plates.star mtc180_red_handle_h2s 1"
+
+[tasks.colour-plates]
+description = "Rebuild the blue, yellow and red plates: every part but the arm and the coupler, one colour per plate"
+depends = ["blue-plate", "yellow-plate", "red-plate"]
+run = "true"
 
 [tasks.arm-plate]
 description = "Rebuild the H2S plate of the throwing arm (green, as filament 1, with a 5 mm outer brim): project and Studio-sliced .gcode.3mf"

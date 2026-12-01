@@ -13,6 +13,7 @@
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
 load("../../shared/cad/bail_coupler.star", "build_bail_coupler")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers")
+load("pull_handle.star", "build_pull_handle", "HANDLE_LEN", "HANDLE_W", "HANDLE_CHAMFER", "HANDLE_CORD_D")
 
 SLOT_RED = 1
 SLOT_BLUE = 2
@@ -34,25 +35,6 @@ COUPLER_AT = (278.5, 136.25)   # coupler spans x 307..335, y 63..209.5
 SEAR_AT = (284.0, 309.5)       # sear spans x 250..304.8, y 298..314.3
 ROLLER_AT = (316.0, 305.2)
 HANDLE_AT = (206.0, 4.0)       # handle spans x 206..238, y 4..12.4
-
-HANDLE_LEN = 32.0
-HANDLE_W = 8.4
-HANDLE_CHAMFER = 1.8
-HANDLE_CORD_D = 3.4
-
-
-def build_pull_handle(name="mtc180_pull_handle"):
-    # The assembly's rear pull handle (a 32 x 8.4 mm toggle) as a part that prints lying down: a square bar with
-    # every long edge chamfered 45 degrees (no overhang past 45) and a vertical hole for the trigger string.
-    w, c = HANDLE_W, HANDLE_CHAMFER
-    section = sketch(YZ, name=name + "_sk").polygon([
-        (c, 0.0), (w - c, 0.0), (w, c), (w, w - c), (w - c, w), (c, w), (0.0, w - c), (0.0, c),
-    ])
-    bar = extrude(section, HANDLE_LEN, name=name + "_bar")
-    hole = cylinder(HANDLE_CORD_D / 2.0, w + 0.4, at=(HANDLE_LEN / 2.0, w / 2.0, -0.2), name=name + "_cord_hole")
-    handle = subtract([bar, hole], kernel=kernel.mesh, name=name)
-    handle.material(preset=preset.petg_glossy, color="#D6001C", roughness=0.34)
-    return handle
 
 
 def place_parts(prefix="mtc180"):
