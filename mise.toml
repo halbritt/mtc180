@@ -11,6 +11,7 @@ cadpole test launchers/direct_arm_rail/cad/installed_direct.star
 cadpole test launchers/v51_cord_horn/cad/print_remaining_plate.star
 cadpole test launchers/v51_cord_horn/cad/print_spacers.star
 cadpole test launchers/v51_cord_horn/cad/print_stanchions.star
+cadpole test launchers/v51_cord_horn/cad/print_coupler.star
 """
 
 [tasks.export]
@@ -38,6 +39,10 @@ run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_spacers.st
 [tasks.stanchion-plate]
 description = "Rebuild the H2S plate of the two stanchions alone (blue, AMS slot 2): project and Studio-sliced .gcode.3mf"
 run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_stanchions.star mtc180_stanchions_h2s 2"
+
+[tasks.coupler-plate]
+description = "Rebuild the H2S plate of the 3-bail coupler alone (orange PETG, AMS slot 4): project and Studio-sliced .gcode.3mf"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_coupler.star mtc180_coupler_h2s 4"
 
 [tasks.arm-plate]
 description = "Rebuild the H2S plate of the throwing arm (green, as filament 1, with a 5 mm outer brim): project and Studio-sliced .gcode.3mf"

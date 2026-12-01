@@ -136,16 +136,22 @@ Metres past the board's front edge, and the ball's speed as it leaves. A stop ho
 
 The best stop is `53°` or later in every case tried (friction `0` to `0.6`, springs `±20%`, a softer or bouncier contact, a `2 mm` longer cord). The model treats the stop as instant and is two-dimensional: once the ball is up on the lip nothing centres it sideways. None of it is checked against a real shot.
 
-## Bambu Lab H2S Print Plates (PETG, Supports OFF, Arachne ON, 15% Gyroid)
+## Bambu Lab H2S Print Plates (PETG, Supports OFF, Arachne ON, 15% Cubic)
 
 - **Download Bundle (`3nj6r5`):** [`bundle.zip`](https://artifact.harm.org/3nj6r5/_artifact/bundle.zip) · [Browse All Exports](https://artifact.harm.org/3nj6r5/_artifact/) · [Floor-Flush Launch GIF](https://artifact.harm.org/3nj6r5/mtc180_floorflush_launch.gif) · [Direct-Drive Launch GIF](https://artifact.harm.org/3nj6r5/direct/mtc180_direct_launch.gif)
 - **Interactive 3D Viewer (`v5.1`):** [Full Assembly](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/zbhr5x/mtc180_floorflush_assembly_v5_1.glb) · [3-Bail Coupler](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/wvysq5/mtc180_bail_coupler_v5_1.glb) · [`12 mm` Cord-Horn Arm](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/ru6n18/mtc180_throwing_arm_v5_1.glb) · [Stanchions + Sear Kit](https://3dviewer.harm.org/#model=https://3dviewer.harm.org/models/9dvtq1/mtc180_stanchion_kit_v5_1.glb)
 
-| Plate (`launchers/*/exports/*_h2s.3mf`) | Recommended Nozzle | Layer × Width | PETG Mass | Extrusion Time |
-| --- | --- | --- | --- | --- |
-| **1. [`mtc180_bail_coupler`](https://artifact.harm.org/3nj6r5/mtc180_bail_coupler_h2s.3mf?download=1) (`16.3 cm³` — Print & Test-Fit First)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~12 g`** | **`~5.5 min`** |
-| **2. [`mtc180_throwing_arm`](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`84.8 cm³` — 12 mm Truss + Through-Bolted Horn)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` / `3` walls) | **`~49–55 g`** | **`~22 min`** |
-| **3. [`mtc180_stanchion_kit`](https://artifact.harm.org/3nj6r5/mtc180_stanchion_kit_h2s.3mf?download=1) (`309.3 cm³` — 5 Parts, Centered Plate)** | `0.6 mm` TC / `0.8 mm` TC | `0.40 × 0.88 mm` (`2` walls) | **`~165 g`** | **`~70 min`** |
+Every file below is sliced for Bambu PETG Basic, the filament in the printer's AMS: slot 1 green, 2 blue, 3 yellow, 4 orange (red goes in slot 1 for the pull handle). The older coupler and stanchion-kit projects in `launchers/shared/exports/` and `launchers/v51_cord_horn/exports/mtc180_stanchion_kit_h2s.3mf` are set for PLA Basic, and the printer will not take them with PETG loaded.
+
+| Plate | Filament | Time |
+| --- | --- | --- |
+| [Bail coupler alone](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.gcode.3mf?download=1), to test its fit first ([project](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.3mf?download=1)) | Orange, slot 4, `15 g` | 31 min |
+| [Throwing arm](#throwing-arm) | Green, slot 1, `53 g` | 1 h 13 min |
+| [Everything but the arm](#one-plate-for-everything-but-the-arm-4-ams-colours) | Four colours, `195 g` | 4 h 25 min |
+| [Stanchions alone](#stanchions-alone-second-version) | Blue, slot 2, `166 g` | 3 h 19 min |
+| [Spacers](#spacers-for-the-arm-and-the-sear) | Blue, slot 2, `1.7 g` | 11 min |
+
+`mise run coupler-plate` rebuilds the coupler file.
 
 ### One plate for everything but the arm (4 AMS colours)
 
