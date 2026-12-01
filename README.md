@@ -164,7 +164,7 @@ Bambu Studio 02.09.01.70 estimates **4 h 24 min and 195 g** for the plate. Filam
 
 - **One colour at a time.** The project uses Bambu Studio's **Print sequence: By object**. Each colour group is one object and prints to full height before the next starts: blue, yellow, orange, red. That is **3 filament changes**. Sliced layer by layer, the same plate needs 150 changes, 7 h 51 min and 275 g, about 80 g of it purged.
 - **Do not move the parts in Bambu Studio.** By-object printing needs 81 mm between the outlines of separately printed objects on the H2S, and the layout keeps at least 85 mm. Bambu Studio refuses to slice a closer layout.
-- **Strength settings.** 4 walls (1.8 mm, the shell the FEA assumes), 15% infill, 5 top and 4 bottom layers, at the stock PETG Basic temperature and flow limit for the 0.4 mm High Flow nozzle (245 °C, 21 mm³/s), on the Textured PEI plate. No supports and no brim.
+- **Strength settings.** 4 walls (1.8 mm, the shell the FEA assumes), 15% infill, 5 top and 4 bottom layers, at the stock PETG Basic temperature and flow limit for the 0.4 mm High Flow nozzle (245 °C, 21 mm³/s), on the Textured PEI plate. No supports and no brim (the [throwing arm](#throwing-arm) adds one).
 - **Speed settings.** 0.24 mm layers, the thickest stock H2S profile for this nozzle, and cubic infill in place of gyroid, which saves 38 min at the same density. 0.28 mm layers would save another 18 min at some cost in layer bonding.
 - **The pull handle is new.** It is the assembly's 32 × 8.4 mm toggle, made printable: a chamfered bar with a 3.4 mm hole for the trigger string. It prints last. Skip that object on the printer if you do not want it.
 
@@ -177,16 +177,18 @@ Three prints, about 5 h 50 min in all:
 | Order | Plate | Time | Filament |
 | --- | --- | --- | --- |
 | 1 | [Spacers](#spacers-for-the-arm-and-the-sear) | 11 min | Blue, `1.7 g` |
-| 2 | [Throwing arm](#throwing-arm) | 1 h 11 min | Green, `52 g` |
+| 2 | [Throwing arm](#throwing-arm) | 1 h 13 min | Green, `53 g` |
 | 3 | [Everything else](#one-plate-for-everything-but-the-arm-4-ams-colours) | 4 h 25 min | Four colours, `195 g` |
 
 The spacers go first because they are also a test of the hole allowance: an `M4` bolt should drop through them. Bolt holes are drawn `4.6 mm` in the stanchions and the arm, `4.8 mm` in the roller, sear, stop sleeve and spacers, and the coupler's six self-tapped pilot holes `3.7 mm`. They were `4.2–4.3 mm` and `3.5 mm` before 2026-11-30, and the owner's test fit found an `M4` bolt would not pass.
 
 ### Throwing arm
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_throwing_arm_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/5xy7rn/mtc180_throwing_arm_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/5xy7rn/mtc180_throwing_arm_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.3mf`)
 
-Green PETG Basic, **1 h 11 min and 52 g**, same settings as the plate above. The cord-post collar is `8.0 mm` across, up from `7.6 mm`, so its wall stays `1.7 mm` around the larger bolt hole. `mise run arm-plate` rebuilds it.
+Green PETG Basic, **1 h 13 min and 53 g**, same settings as the plate above plus a brim. The cord-post collar is `8.0 mm` across, up from `7.6 mm`, so its wall stays `1.7 mm` around the larger bolt hole. `mise run arm-plate` rebuilds it.
+
+**The arm has a brim** (outer only, `5 mm` wide, `0.1 mm` from the part), set on the arm alone in the project. On the first print of the arm without one (2026-11-30), the free tip of the cup's front wall lifted off the plate in its first layers, and the nozzle tore up its lower `6 mm`. The brim runs around the whole outline, into the cup too. Trim it off the cup's inside faces cleanly, because the ball seats against them. Wash the plate with dish soap before printing: skin oil is the usual cause of a lifted PETG corner.
 
 ### Stanchions alone (second version)
 

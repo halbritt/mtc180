@@ -3,11 +3,12 @@
 
     python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.gcode.3mf
     python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py --slots 2 launchers/v51_cord_horn/exports/mtc180_spacers_h2s.gcode.3mf
-    python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py --slots 1 --colours '#009639' launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.gcode.3mf
+    python3 launchers/v51_cord_horn/scripts/check_sliced_plate.py --slots 1 --colours '#009639' --brim launchers/v51_cord_horn/exports/mtc180_throwing_arm_h2s.gcode.3mf
 
 --slots gives the AMS slots in the order the plate loads them. The default is the remaining-parts plate's.
 --colours gives the colour each of those slots must carry, in the same order, where a part's design colour is not
 the template's (the green arm prints as filament 1, whose template colour is red).
+--brim requires a brim, printed on the first layer only.
 """
 import re
 import sys
@@ -40,11 +41,25 @@ MAX_FLOW = "21"
 DEFAULT_SLOTS = [2, 3, 4, 1]
 
 
-def main(path, expect_slots, expect_colours=None):
+def brim_layers(gcode):
+    """Heights of the layers that print a brim."""
+    heights, z = set(), None
+    for line in gcode.splitlines():
+        if line.startswith("; Z_HEIGHT:"):
+            z = line.split(":", 1)[1].strip()
+        elif line.strip() == "; FEATURE: Brim":
+            heights.add(z)
+    return sorted(heights)
+
+
+def main(path, expect_slots, expect_colours=None, expect_brim=False):
     with zipfile.ZipFile(path) as archive:
         gcode = archive.read("Metadata/plate_1.gcode").decode("utf-8", "replace")
     header = dict(re.findall(r"^; ([a-z0-9_]+) = (.*)$", gcode, re.MULTILINE))
     bad = [f"{k}: {header.get(k)!r}, expected {v!r}" for k, v in EXPECT.items() if header.get(k) != v]
+    brims = brim_layers(gcode)
+    if expect_brim and brims != [header.get("initial_layer_print_height")]:
+        bad.append(f"brim on layers at {brims}, expected the first layer only")
     loads = [int(s) + 1 for s in re.findall(r"^M620 S(\d+)A", gcode, re.MULTILINE)]
     colours = header.get("filament_colour", "").split(";")
     want = dict(enumerate(COLOURS, 1))
@@ -65,7 +80,8 @@ def main(path, expect_slots, expect_colours=None):
     used = sorted(set(loads))
     split = ", ".join(f"{NAMES.get(colours[s - 1], colours[s - 1])} {g:.1f}" for s, g in zip(used, grams)) if len(used) == len(grams) else str(grams)
     print(f"{path}: {time}, {sum(grams):.1f} g ({split}), "
-          f"{len(loads) - 1} filament changes, {layers} layers over {len(loads)} object(s)")
+          f"{len(loads) - 1} filament changes, {layers} layers over {len(loads)} object(s)"
+          + (", with a brim" if brims else ""))
     if bad:
         raise SystemExit("sliced plate does not match:\n  " + "\n  ".join(bad))
     print("settings and print order match")
@@ -73,11 +89,14 @@ def main(path, expect_slots, expect_colours=None):
 
 if __name__ == "__main__":
     args = sys.argv[1:]
-    slots, colours = DEFAULT_SLOTS, None
-    while args[:1] in (["--slots"], ["--colours"]):
+    slots, colours, brim = DEFAULT_SLOTS, None, False
+    while args[:1] in (["--slots"], ["--colours"], ["--brim"]):
+        if args[0] == "--brim":
+            brim, args = True, args[1:]
+            continue
         if args[0] == "--slots":
             slots = [int(s) for s in args[1].split(",")]
         else:
             colours = args[1].split(",")
         args = args[2:]
-    main(args[0], slots, dict(zip(dict.fromkeys(slots), colours)) if colours else None)
+    main(args[0], slots, dict(zip(dict.fromkeys(slots), colours)) if colours else None, brim)
