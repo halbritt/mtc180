@@ -65,6 +65,7 @@ Each launcher has its own tree under `launchers/`, laid out the same way inside:
 - `cad/throwing_arm.star` & `cad/print_throwing_arm.star` — `12 mm` monolithic throwing arm (through-bolted `M4 × 16` cord horn + `6-notch` sear quadrant + self-centering `45°` V-cup + centrifugal backstop).
 - `cad/stanchion_trigger.star`, `cad/print_stanchion_kit.star` & `cad/print_stanchions.star` — Left/right mirrored A-frame stanchions (second version: `4.6 mm` bolt holes, stop holes at arm `56°/48°/40°/32°`), stop sleeve, `M4` V-roller, and counterweighted gravity sear pawl; the last file is a plate of the two stanchions alone.
 - `cad/print_remaining_plate.star` — One H2S plate for every printed part except the arm, in four AMS colours, laid out to print one colour at a time (see [below](#one-plate-for-everything-but-the-arm-4-ams-colours)).
+- `cad/print_blue_yellow_red_plate.star` — One H2S plate of every blue, yellow and red part, printed one colour at a time (see [below](#blue-yellow-and-red-on-one-plate-by-object)).
 - `cad/print_spacers.star` — One-piece spacers that centre the arm and the sear between the stanchions (see [below](#spacers-for-the-arm-and-the-sear)).
 - `cad/linkage.star` — Exact drive-cord kinematics (eye → roller → horn post) shared by the assembly.
 - `cad/installed_floorflush.star` — Full 8-pose launch + 6-notch sear, `< 3"` rubric, cord-path & `IMG_4479` spring-clearance test suite + 64-frame launch animation.
@@ -78,7 +79,7 @@ Each launcher has its own tree under `launchers/`, laid out the same way inside:
 - `cad/direct_arm.star`, `cad/direct_trigger.star`, `cad/installed_direct.star`, `analysis/direct_arm_sim.py` — Direct-drive rail-arm alternative (arm bolted to the coupler) and its launch model.
 
 ```sh
-mise run test       # Run all 32 Cadpole H2S 3-nozzle printability, 6-notch sear, spring-clearance (>2mm), plate-layout and rubric checks
+mise run test       # Run all 45 Cadpole H2S 3-nozzle printability, 6-notch sear, spring-clearance (>2mm), plate-layout and rubric checks
 mise run export     # Rebuild launchers/*/exports/*.stl, *.3mf, *.pdf, *.svg
 mise run animate    # Rebuild both 64-frame floor-flush and direct-drive animated launch GIFs
 mise run fea        # Run CalculiX 2.23 C3D8I two-phase FDM stress & inertia study
@@ -153,7 +154,18 @@ One plate per colour, each printed from one AMS slot with no filament change:
 | [Yellow](https://artifact.harm.org/wt8jk0/mtc180_yellow_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_yellow_parts_h2s.3mf?download=1)) | Cord roller and gravity sear | Slot 3, `8.5 g` | 28 min |
 | [Red](https://artifact.harm.org/wt8jk0/mtc180_red_handle_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_red_handle_h2s.3mf?download=1)) | Pull handle | Slot 1, `1.8 g` | 14 min |
 
-The red plate needs red PETG Basic in slot 1, where the green for the arm sits. The same parts also come as [one four-colour plate](#one-plate-for-everything-but-the-arm-4-ams-colours) of everything but the arm, the [stanchions alone](#stanchions-alone-second-version) and the [spacers alone](#spacers-for-the-arm-and-the-sear). `mise run coupler-plate` rebuilds the orange plate, and `mise run colour-plates` the blue, yellow and red ones (`launchers/v51_cord_horn/cad/print_colour_plates.star`).
+The red plate needs red PETG Basic in slot 1, where the green for the arm sits. The same parts also come as [one plate of the blue, yellow and red parts](#blue-yellow-and-red-on-one-plate-by-object), [one four-colour plate](#one-plate-for-everything-but-the-arm-4-ams-colours) of everything but the arm, the [stanchions alone](#stanchions-alone-second-version) and the [spacers alone](#spacers-for-the-arm-and-the-sear). `mise run coupler-plate` rebuilds the orange plate, and `mise run colour-plates` the blue, yellow and red ones (`launchers/v51_cord_horn/cad/print_colour_plates.star`).
+
+### Blue, yellow and red on one plate (by object)
+
+[Sliced plate, ready to print](https://artifact.harm.org/gwb2me/mtc180_blue_yellow_red_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/gwb2me/mtc180_blue_yellow_red_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.3mf`)
+
+![The plate: blue stanchions on the left with the stop sleeve beside them and the six spacers in their middle windows, yellow sear and roller at the back right, red pull handle at the front right](launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s_plate_1_MTC_180_v5_1_Blue_Yellow_and_Red_Parts_By_Object_H2S.png)
+
+The blue, yellow and red plates above, as one print: **4 h 2 min, 181 g** (blue 170.0 g, yellow 8.9 g, red 1.8 g) and **2 filament changes**. Each colour is one object and prints to full height before the next starts: blue (slot 2), yellow (slot 3), then red (slot 1). Red PETG Basic must be in slot 1 before the red object starts.
+
+- **The spacers print inside the stanchions' middle windows**: the three arm spacers in one, the three sear spacers in the other. That keeps them inside the blue object's outline, so the plate keeps Bambu Studio's 81 mm by-object clearance between the colours. Do not move the parts in Bambu Studio.
+- Same settings as the other plates. `mise run blue-yellow-red-plate` rebuilds it (`launchers/v51_cord_horn/cad/print_blue_yellow_red_plate.star`).
 
 ### One plate for everything but the arm (4 AMS colours)
 
