@@ -104,16 +104,18 @@ Metres past the board's front edge, and the ball's speed as it leaves. A stop ho
 
 | Ratchet Sear Notch | Arm Cock (`ψ_cock`) & Ball Start Height | Bail Windup (`θ_bail`) | Hole `56` | Hole `48` | Hole `40` | Hole `32` |
 | --- | --- | --- | --- | --- | --- | --- |
-| **Notch #6 (`MAX` — Day 1)** | `-8.2°` (**`1.08"` `< 3"`**) | `171°` | **`5.63 m`** / `7.5 m/s` | **`5.04 m`** / `7.2 m/s` | **`3.76 m`** / `6.4 m/s` | **`2.77 m`** / `5.9 m/s` |
-| **Notch #5** | `-0.2°` (**`2.02"` `< 3"`**) | `146°` | **`4.33 m`** / `6.6 m/s` | **`3.85 m`** / `6.3 m/s` | **`2.76 m`** / `5.5 m/s` | **`1.90 m`** / `4.9 m/s` |
-| **Notch #4** | `+7.8°` (**`2.96"` `< 3"`**) | `129°` | **`3.46 m`** / `6.0 m/s` | **`3.06 m`** / `5.6 m/s` | **`2.11 m`** / `4.9 m/s` | **`1.32 m`** / `4.2 m/s` |
-| **Notch #3** | `+16.5°` (`3.96"`) | `110°` | **`2.61 m`** / `5.3 m/s` | **`2.28 m`** / `4.9 m/s` | `1.46 m` / `4.1 m/s` | `0.71 m` / `3.4 m/s` |
-| **Notch #2** | `+25.5°` (`4.94"`) | `90°` | **`1.80 m`** / `4.4 m/s` | `1.54 m` / `4.1 m/s` | `0.80 m` / `3.3 m/s` | `0.08 m` / `2.2 m/s` |
-| **Notch #1 (Short)** | `+34.5°` (`5.86"`) | `67°` | `1.03 m` / `3.5 m/s` | `0.75 m` / `3.1 m/s` | `0.10 m` / `2.0 m/s` | — |
+| **Notch #6 (`MAX` — Day 1)** | `-8.2°` (**`1.08"` `< 3"`**) | `171°` | **`5.82 m`** / `7.7 m/s` | **`4.81 m`** / `7.0 m/s` | **`3.64 m`** / `6.3 m/s` | **`2.71 m`** / `5.8 m/s` |
+| **Notch #5** | `-0.2°` (**`2.02"` `< 3"`**) | `148°` | **`4.61 m`** / `6.9 m/s` | **`3.77 m`** / `6.2 m/s` | **`2.74 m`** / `5.5 m/s` | **`1.90 m`** / `4.9 m/s` |
+| **Notch #4** | `+7.8°` (**`2.96"` `< 3"`**) | `131°` | **`3.71 m`** / `6.2 m/s` | **`3.01 m`** / `5.6 m/s` | **`2.11 m`** / `4.9 m/s` | **`1.33 m`** / `4.2 m/s` |
+| **Notch #3** | `+16.5°` (`3.96"`) | `112°` | **`2.84 m`** / `5.5 m/s` | **`2.27 m`** / `4.9 m/s` | `1.47 m` / `4.2 m/s` | `0.72 m` / `3.4 m/s` |
+| **Notch #2** | `+25.5°` (`4.94"`) | `91°` | **`2.02 m`** / `4.7 m/s` | `1.56 m` / `4.2 m/s` | `0.81 m` / `3.3 m/s` | `0.08 m` / `2.2 m/s` |
+| **Notch #1 (Short)** | `+34.5°` (`5.86"`) | `68°` | `1.25 m` / `3.8 m/s` | `0.79 m` / `3.2 m/s` | `0.11 m` / `2.0 m/s` | — |
+
+*With the third-version stanchions (2026-12-02): cord roller at `22 mm` above the board. The second version's roller, `3 mm` higher, gave `5.63 m` at notch 6, hole 56, and `4.33 m` at notch 5. The first test shots went `4.2 m`, with the arm meeting bolt E at notch 6 (see [Changes after the first shots](#changes-after-the-first-shots-2026-12-02)).*
 
 - These are model numbers. The spring energy, `2.12 J` for three traps over `180°`, matches the first measurement (2026-12-01): three traps pull `1.36 kg` at the coupler's cord hole with the bails upright, and the model says `1.35 kg`. How fast the torque rises toward full cock is still assumed, and nothing has been fired yet. The one-page [spring physics notes](launchers/v51_cord_horn/docs/spring_physics.pdf) explain the model, the method and the result at high-school level. With springs `20%` weaker, full cock at hole `56` lands at `4.4 m`; `20%` stronger, `6.9 m`. Air drag takes off about `4%`. Calibrate on the real machine before Day 2.
-- **Strict `< 3"` Day 2 mode:** Notches **#6, #5, and #4** all hold the cocked golf ball strictly within `3.00"` of the floor (`1.08"`, `2.02"`, `2.96"`). Combining Notches `#6/#5/#4` with the four stop holes covers **`1.3 m` to `5.6 m`** without ever exceeding `3.00"` ball height.
-- **Tying the cord:** push the arm down into Notch #6 (`-8.2°`) and tie the non-stretch loop onto the `Ø8.0 mm` horn collar so the bails sit `~2°` off flat back (`171°`); tighten the `M4 × 16` bolt + washer + rear hex nut (a cord `2 mm` too long costs about `0.16 m` at hole `56`).
+- **Strict `< 3"` Day 2 mode:** Notches **#6, #5, and #4** all hold the cocked golf ball strictly within `3.00"` of the floor (`1.08"`, `2.02"`, `2.96"`). Combining Notches `#6/#5/#4` with the four stop holes covers **`1.3 m` to `5.8 m`** without ever exceeding `3.00"` ball height.
+- **Tying the cord:** push the arm down into Notch #6 (`-8.2°`) and tie the non-stretch loop onto the `Ø8.0 mm` horn collar so the bails sit `~2°` off flat back (`171°`); tighten the `M4 × 16` bolt + washer + rear hex nut. Tie it **doubled**: the cord's peak pull is `238 N` in the model, more than one knotted strand of `100 lb` braid holds. A cord `2 mm` too long costs nothing at hole `56` in the model and `0.4 m` at hole `48`.
 - Distances are measured from the board's front edge; the ball leaves the cup about `0.36 m` behind it. `mise run camsim` is the earlier model, with the ball fixed to the arm until the stop and carry measured from the release point.
 
 ### Why the front stop hole is past dead centre
@@ -121,17 +123,17 @@ Metres past the board's front edge, and the ball's speed as it leaves. A stop ho
 `launchers/v51_cord_horn/analysis/horn_ball_sim.py` drops the earlier model's assumption that the ball is fixed to the arm until the stop. The ball is free in the cup and held only by contact; the linkage is followed past the horn's dead centre, where the cord brakes the arm instead of driving it. With an outer wall added to the cup it reproduces `camsim` (`6.91` against `6.93 m/s` at hole `48`, same `84 N` cord peak).
 
 - **The ball stays in the cup, but not seated.** From about arm `24°` it rides up the cup's `6.3 mm` outer lip, and it leaves moving outward as well as forward, about `5°` to `7°` steeper than `90° − stop angle`.
-- **Distance rises until the horn's dead centre at arm `53°`.** There the cord starts to brake the arm and the ball leaves by itself (`53.4°`, `7.5 m/s`, `44°` up). A stop anywhere from `53°` to the `63.7°` at which the horn tip reaches the board gives the same throw; without a stop the horn hits the board with `0.21 J`.
+- **Distance rises until the horn's dead centre at arm `54.2°`** (`53°` with the second version's higher roller). There the cord starts to brake the arm and the ball leaves by itself (`54.4°`, `7.6 m/s`, `43°` up). A stop anywhere from `55°` to the `63.7°` at which the horn tip reaches the board gives the same throw; without a stop the horn hits the board with `0.22 J`.
 - **The first stanchions' front hole stopped the arm at `48.4°`**, `5°` early, on purpose: to keep the arm from crossing dead centre. In the model that cost `0.6 m` at full cock. The stanchions now have a fourth hole in front of it, which stops the arm at `56.4°`. The model finds no harm in crossing dead centre; no real shot has tested it.
 
 | Stop at full cock (notch 6) | Arm stops at | Lands past the board's front edge | Arm meets the stop with | Peak cord load |
 | --- | --- | --- | --- | --- |
-| Hole `56`, rubber to `20 mm` | `56.4°` | `5.63 m` | `0.31 J` | `140 N` |
-| Hole `48`, rubber to `20 mm` | `48.4°` | `5.04 m` | `0.42 J` | `91 N` |
-| Hole `40`, rubber to `20 mm` | `40.3°` | `3.76 m` | `0.49 J` | `34 N` |
-| Hole `32`, rubber to `20 mm` | `32.4°` | `2.77 m` | `0.43 J` | `34 N` |
-| Hole `48`, one turn of rubber tape (`16 mm`) | `50.4°` | `5.40 m` | `0.37 J` | `124 N` |
-| Hole `48`, bare sleeve (`14.4 mm`) | `51.3°` | `5.51 m` | `0.35 J` | `134 N` |
+| Hole `56`, rubber to `20 mm` | `56.4°` | `5.82 m` | `0.33 J` | `238 N` |
+| Hole `48`, rubber to `20 mm` | `48.4°` | `4.81 m` | `0.50 J` | `83 N` |
+| Hole `40`, rubber to `20 mm` | `40.3°` | `3.64 m` | `0.52 J` | `31 N` |
+| Hole `32`, rubber to `20 mm` | `32.4°` | `2.71 m` | `0.44 J` | `31 N` |
+| Hole `48`, one turn of rubber tape (`16 mm`) | `50.4°` | `5.25 m` | `0.45 J` | `143 N` |
+| Hole `48`, bare sleeve (`14.4 mm`) | `51.3°` | `5.42 m` | `0.42 J` | `173 N` |
 
 **Stanchions printed from the first version** have holes `48`, `40` and `32` only. Hole `56` can be drilled into them: `11/64 in`, `11.7 mm` in front of hole `48`'s centre on the same arc, `83.85 mm` from the arm pivot hole (`X = −109.5 mm`, `136.8 mm` above the board), which leaves `6 mm` of plate to the top edge. The last two rows of the table are the ways to stop the arm later without drilling.
 
@@ -150,36 +152,51 @@ One plate per colour, each printed from one AMS slot with no filament change:
 | --- | --- | --- | --- |
 | [Orange](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.3mf?download=1)) | Bail coupler, printed first to test its fit | Slot 4, `15 g` | 31 min |
 | [Green](#throwing-arm) | Throwing arm | Slot 1, `53 g` | 1 h 13 min |
-| [Blue](https://artifact.harm.org/wt8jk0/mtc180_blue_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_blue_parts_h2s.3mf?download=1)) | Both stanchions, the stop sleeve, three arm and three sear spacers | Slot 2, `170 g` | 3 h 29 min |
-| [Yellow](https://artifact.harm.org/wt8jk0/mtc180_yellow_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_yellow_parts_h2s.3mf?download=1)) | Cord roller and gravity sear | Slot 3, `8.5 g` | 28 min |
-| [Red](https://artifact.harm.org/wt8jk0/mtc180_red_handle_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/wt8jk0/mtc180_red_handle_h2s.3mf?download=1)) | Pull handle | Slot 1, `1.8 g` | 14 min |
+| [Blue](https://artifact.harm.org/0nt6fe/mtc180_blue_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/0nt6fe/mtc180_blue_parts_h2s.3mf?download=1)) | Both stanchions (third version), the stop sleeve, three arm and three sear spacers | Slot 2, `170 g` | 3 h 29 min |
+| [Yellow](https://artifact.harm.org/0nt6fe/mtc180_yellow_parts_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/0nt6fe/mtc180_yellow_parts_h2s.3mf?download=1)) | Cord roller, gravity sear with its tab, bolt E's roller | Slot 3, `11.7 g` | 40 min |
+| [Red](https://artifact.harm.org/0nt6fe/mtc180_red_handle_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/0nt6fe/mtc180_red_handle_h2s.3mf?download=1)) | Pull handle and trigger-string guide | Slot 1, `4.2 g` | 21 min |
 
 The red plate needs red PETG Basic in slot 1, where the green for the arm sits. The same parts also come as [one plate of the blue, yellow and red parts](#blue-yellow-and-red-on-one-plate-by-object), [one four-colour plate](#one-plate-for-everything-but-the-arm-4-ams-colours) of everything but the arm, the [stanchions alone](#stanchions-alone-second-version) and the [spacers alone](#spacers-for-the-arm-and-the-sear). `mise run coupler-plate` rebuilds the orange plate, and `mise run colour-plates` the blue, yellow and red ones (`launchers/v51_cord_horn/cad/print_colour_plates.star`).
 
+### Changes after the first shots (2026-12-02)
+
+The first build threw the ball about `4.2 m`. Four things changed, from what the owner found on the test unit:
+
+- **The sear held only `1.4 mm` of each tooth.** Its nose now follows the ramp of the tooth behind it, `0.4 mm` clear, and catches `2.94 mm` of the locking step at every notch. Its tail runs back out behind the stanchions to a **tab on the left** (looking from the back toward the traps). Press the tab down while pushing the cup down, and the nose goes all the way into each notch.
+- **The arm hit bolt E before the sear could click into notch 6.** Bolt E sat `0.7 mm` under the arm there, so the arm met it at the push past the notch that lets the sear drop in. Bolt E is now `23.5 mm` above the board (was `27`) and carries a small yellow roller (`7.4 mm` across) for the trigger string. The roller sits more than `2 mm` under the arm at notch 6. The cup end meets the board about `1°` past the notch, which is enough for the sear. In the model, notch 5 at the front hole throws `4.3 m`, close to what the test shots did.
+- **The cord pulled the cocked bails almost end-on.** The cord roller (bolt B) is `3 mm` lower, `22 mm` above the board. At full cock the cord now carries `54 N` instead of `84 N`, which also eases the load on the sear. The model gives `5.82 m` at the front hole (was `5.63 m`). The cord's peak pull rises to `238 N`, more than one knotted strand of `100 lb` braid holds, so **tie the drive cord doubled**. Lowering the roller further does not pay: below about `19 mm` the bails reach their pad before the horn's dead centre and the throw falls to about `4.2 m`.
+- **The trigger string needs a guide.** A red fairlead screws to the board with two `#6 × ¾ in` screws, `393 mm` from the front edge and `30 mm` right of the centre line, its hole pointing at bolt E. The string runs from the sear's tail up the front of bolt E's roller, over it, back through the guide and out to the handle, clear of the cocked arm and the ball.
+
+[Sliced plate of just the changed parts, ready to print](https://artifact.harm.org/936rk2/mtc180_changed_parts_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_changed_parts_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/936rk2/mtc180_changed_parts_h2s.3mf?download=1)
+
+![The plate: both blue stanchions on the left, the yellow sear with its tab standing up and bolt E's roller at the back right, the red string guide at the front right](launchers/v51_cord_horn/exports/mtc180_changed_parts_h2s_plate_1_MTC_180_v5_1_Changed_Parts_after_the_First_Shots_By_Object_H2S.png)
+
+**4 h 5 min, 178 g** (blue 165.7 g, yellow 9.4 g, red 2.5 g), **printed by object**: blue (slot 2), yellow (slot 3), then red (slot 1), **2 filament changes**. Red PETG Basic must be in slot 1 before the red object starts. Do not move the parts in Bambu Studio: the layout keeps the 81 mm by-object clearance. `mise run changed-parts-plate` rebuilds it (`launchers/v51_cord_horn/cad/print_changed_parts_plate.star`). Everything else from the first build stays: the arm, the coupler, the stop sleeve, the cord roller, the spacers and the pull handle. The new stanchions fit the same foot screw holes, so the board does not need redrilling. The sear prints with its tab standing up, `31 mm` tall, so it is the tallest part on the plate.
+
 ### Blue, yellow and red on one plate (by object)
 
-[Sliced plate, ready to print](https://artifact.harm.org/gwb2me/mtc180_blue_yellow_red_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/gwb2me/mtc180_blue_yellow_red_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/0nt6fe/mtc180_blue_yellow_red_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/0nt6fe/mtc180_blue_yellow_red_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.3mf`)
 
-![The plate: blue stanchions on the left with the stop sleeve beside them and the six spacers in their middle windows, yellow sear and roller at the back right, red pull handle at the front right](launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s_plate_1_MTC_180_v5_1_Blue_Yellow_and_Red_Parts_By_Object_H2S.png)
+![The plate: blue stanchions on the left with the stop sleeve beside them and the six spacers in their middle windows, yellow sear, roller and bolt E's roller at the back right, red pull handle and string guide at the front right](launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s_plate_1_MTC_180_v5_1_Blue_Yellow_and_Red_Parts_By_Object_H2S.png)
 
-The blue, yellow and red plates above, as one print: **4 h 2 min, 181 g** (blue 170.0 g, yellow 8.9 g, red 1.8 g) and **2 filament changes**. Each colour is one object and prints to full height before the next starts: blue (slot 2), yellow (slot 3), then red (slot 1). Red PETG Basic must be in slot 1 before the red object starts.
+The blue, yellow and red plates above, as one print: **4 h 21 min, 186 g** (blue 170.0 g, yellow 12.1 g, red 4.2 g) and **2 filament changes**. Each colour is one object and prints to full height before the next starts: blue (slot 2), yellow (slot 3), then red (slot 1). Red PETG Basic must be in slot 1 before the red object starts.
 
 - **The spacers print inside the stanchions' middle windows**: the three arm spacers in one, the three sear spacers in the other. That keeps them inside the blue object's outline, so the plate keeps Bambu Studio's 81 mm by-object clearance between the colours. Do not move the parts in Bambu Studio.
 - Same settings as the other plates. `mise run blue-yellow-red-plate` rebuilds it (`launchers/v51_cord_horn/cad/print_blue_yellow_red_plate.star`).
 
 ### One plate for everything but the arm (4 AMS colours)
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_remaining_plate_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/0nt6fe/mtc180_remaining_plate_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/0nt6fe/mtc180_remaining_plate_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s.3mf`)
 
 ![The plate: blue stanchions and stop sleeve on the left, yellow sear and roller at the back right, orange coupler along the right edge, red pull handle at the front](launchers/v51_cord_horn/exports/mtc180_remaining_plate_h2s_plate_1_MTC_180_v5_1_Remaining_Parts_4_Colours_By_Object_H2S.png)
 
-Bambu Studio 02.09.01.70 estimates **4 h 24 min and 195 g** for the plate. Filament slots match the AMS as loaded on 2026-11-29, all Bambu PETG Basic:
+Bambu Studio 02.09.01.70 estimates **4 h 36 min and 198 g** for the plate. It has every part but the arm and the red string guide: the guide finds no spot on this plate that keeps 81 mm from both the stanchions and the coupler, so it comes from the red plate or one of the plates above. Filament slots match the AMS as loaded on 2026-11-29, all Bambu PETG Basic:
 
 | AMS slot | Colour | Parts | Filament |
 | --- | --- | --- | ---: |
 | 1 | Red `#D6001C` | Pull handle | 1.9 g |
 | 2 | Blue `#0086D6` | Both stanchions, stop sleeve | 168.3 g |
-| 3 | Yellow `#FCE300` | Gravity sear, cord roller | 8.9 g |
+| 3 | Yellow `#FCE300` | Gravity sear, cord roller, bolt E's roller | 12.1 g |
 | 4 | Orange `#FF671F` | 3-bail coupler | 15.6 g |
 
 - **One colour at a time.** The project uses Bambu Studio's **Print sequence: By object**. Each colour group is one object and prints to full height before the next starts: blue, yellow, orange, red. That is **3 filament changes**. Sliced layer by layer, the same plate needs 150 changes, 7 h 51 min and 275 g, about 80 g of it purged.
@@ -192,15 +209,15 @@ Bambu Studio 02.09.01.70 estimates **4 h 24 min and 195 g** for the plate. Filam
 
 ### A complete set
 
-Three prints, about 5 h 50 min in all:
+Three prints, about 6 h 5 min in all:
 
 | Order | Plate | Time | Filament |
 | --- | --- | --- | --- |
-| 1 | [Spacers](#spacers-for-the-arm-and-the-sear) | 11 min | Blue, `1.7 g` |
+| 1 | [Orange coupler](https://artifact.harm.org/6vact4/mtc180_coupler_h2s.gcode.3mf?download=1) | 31 min | Orange, `15 g` |
 | 2 | [Throwing arm](#throwing-arm) | 1 h 13 min | Green, `53 g` |
-| 3 | [Everything else](#one-plate-for-everything-but-the-arm-4-ams-colours) | 4 h 25 min | Four colours, `195 g` |
+| 3 | [Blue, yellow and red](#blue-yellow-and-red-on-one-plate-by-object) | 4 h 21 min | Three colours, `186 g` |
 
-The spacers go first because they are also a test of the hole allowance: an `M4` bolt should drop through them. Bolt holes are drawn `4.6 mm` in the stanchions and the arm, `4.8 mm` in the roller, sear, stop sleeve and spacers, and the coupler's six self-tapped pilot holes `3.7 mm`. They were `4.2–4.3 mm` and `3.5 mm` before 2026-11-30, and the owner's test fit found an `M4` bolt would not pass.
+The spacers print on the third plate, inside the stanchions' windows. They are also a test of the hole allowance: an `M4` bolt should drop through them. Bolt holes are drawn `4.6 mm` in the stanchions and the arm, `4.8 mm` in the roller, sear, stop sleeve and spacers, and the coupler's six self-tapped pilot holes `3.7 mm`. They were `4.2–4.3 mm` and `3.5 mm` before 2026-11-30, and the owner's test fit found an `M4` bolt would not pass.
 
 ### Throwing arm
 
@@ -210,18 +227,18 @@ Green PETG Basic, **1 h 13 min and 53 g**, same settings as the plate above plus
 
 **The arm has a brim** (outer only, `5 mm` wide, `0.1 mm` from the part), set on the arm alone in the project. On the first print of the arm without one (2026-11-30), the free tip of the cup's front wall lifted off the plate in its first layers, and the nozzle tore up its lower `6 mm`. The brim runs around the whole outline, into the cup too. Trim it off the cup's inside faces cleanly, because the ball seats against them. Wash the plate with dish soap before printing: skin oil is the usual cause of a lifted PETG corner.
 
-### Stanchions alone (second version)
+### Stanchions alone (third version)
 
-[Sliced plate, ready to print](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_stanchions_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/3nj6r5/mtc180_stanchions_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_stanchions_h2s.3mf`)
+[Sliced plate, ready to print](https://artifact.harm.org/0nt6fe/mtc180_stanchions_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_stanchions_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/0nt6fe/mtc180_stanchions_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_stanchions_h2s.3mf`)
 
-![The two stanchions base to base in the middle of the bed, each with a row of four stop holes at its top](launchers/v51_cord_horn/exports/mtc180_stanchions_h2s_plate_1_MTC_180_v5_1_Stanchions_Second_Version_H2S.png)
+![The two stanchions base to base in the middle of the bed, each with a row of four stop holes at its top](launchers/v51_cord_horn/exports/mtc180_stanchions_h2s_plate_1_MTC_180_v5_1_Stanchions_Third_Version_H2S.png)
 
-For reprinting the stanchions without the rest of the kit: blue PETG from AMS slot 2, **3 h 19 min and 166 g**, same settings as the plate above. The second version differs from the first in two ways:
+For reprinting the stanchions without the rest of the kit: blue PETG from AMS slot 2, **3 h 18 min and 166 g**, same settings as the plate above. The [changed-parts plate](#changes-after-the-first-shots-2026-12-02) carries them too, with the new sear, bolt E's roller and the string guide. The second version differed from the first in two ways:
 
 - **Bolt holes are `4.6 mm`.** The first version's `4.2 mm` holes printed too tight for an `M4` bolt.
 - **A fourth stop hole in front of the other three** stops the arm at `56°`, past the horn's dead centre, for the longest throw ([why](#why-the-front-stop-hole-is-past-dead-centre)).
 
-The outline, the feet and their screw holes, and every other bolt position are unchanged, so the second version fits a board drilled for the first and takes the same arm, roller, sear, sleeve and spacers. `mise run stanchion-plate` rebuilds it.
+The third version (2026-12-02) moves two holes: the cord roller's bolt B `3 mm` lower and bolt E `3.5 mm` lower ([why](#changes-after-the-first-shots-2026-12-02)). It needs the new sear, whose tab clears bolt E's new roller. The outline, the feet and their screw holes, the arm pivot, the sear pivot and the stop holes are unchanged, so it fits a board drilled for the first and takes the same arm, sleeve and spacers. `mise run stanchion-plate` rebuilds it.
 
 ### Spacers for the arm and the sear
 
@@ -238,14 +255,15 @@ The play depends on how far the stop sleeve's nut pulls the stanchion tops in (`
 
 ## Hardware BOM (100% `M4` — Zero `M3`, Zero Rubber Bands)
 
-**Building it:** print the [build sheet](https://artifact.harm.org/vshcad/build_sheet.html) (`launchers/v51_cord_horn/docs/build_sheet.html`, written by `launchers/v51_cord_horn/scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/bzzr5t/shopping_list.html) (`launchers/v51_cord_horn/docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`launchers/v51_cord_horn/docs/drill_template.pdf`, written by `launchers/v51_cord_horn/scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
+**Building it:** print the [build sheet](https://artifact.harm.org/7c3y5y/build_sheet.html) (`launchers/v51_cord_horn/docs/build_sheet.html`, written by `launchers/v51_cord_horn/scripts/make_build_sheet.py` from the CAD dimensions). It has the board layout, which bolt goes in which hole, the steps and the checks before the first shot. The [shopping list](https://artifact.harm.org/9umxj1/shopping_list.html) (`launchers/v51_cord_horn/docs/shopping_list.html`) gives the same hardware as store items with pack counts. The [drill template](https://artifact.harm.org/9h4quk/drill_template.pdf) (`launchers/v51_cord_horn/docs/drill_template.pdf`, written by `launchers/v51_cord_horn/scripts/make_drill_template.py`) is a full-size paper pattern for the twelve screw holes in the board: two Letter pages, printed at 100%, joined on a marked line.
 
 - **Wood Base:** `1×` `470 × 204 × 18 mm` (`18.5" × 8.0" × 3/4"`, `≤ 1"`) flat plywood board.
 - **Mousetraps:** `3×` standard Victor mousetraps (`46.1 × 98.4 mm`; strip only the bait pedal and loose trigger wire — leave all springs and spring-anchoring staples untouched), screwed flat (`0.00°`) side-by-side at `X = 74.8..173.2 mm` (`hinge at X = 124.0 mm`).
 - **3-Bail Coupler Locks:** `6×` `M4 × 6 mm` screws (`8 mm` also fits) + `6×` standard `M4` flat washers (`9 mm` OD) into the self-tapping `Ø3.7 mm` bosses (`Ø3.5 mm` on parts printed before 2026-11-30). The printed washer seats take at most `9.5 mm`; a wider washer rides up on the seat's rear lip.
 - **Through-Bolted Cord Post:** `1×` `M4 × 16 mm` bolt + `1×` wide washer (`11–12 mm` OD: an `M4` fender or a `#8` flat washer) + `1×` plain `M4` hex nut (a lock nut is taller than the `4.2 mm` side gap) clamping across the horn tip (`cord loop turns on the Ø8.0 mm printed collar centered on Y = 0`).
-- **Stanchion Axles & Mounting:** `5×` `M4 × 45 mm` bolts/pins (arm pivot, front cord roller, gravity sear pivot, quick-pin CoP stop sleeve, and the pull-string guide in the small rear holes) across the `20.4 mm` stanchion gap; `50 mm` also works, `40 mm` is too short for a nut. Bolt holes are now `4.6 mm` in the stanchions and the arm and `4.8 mm` in the roller, sear and stop sleeve. Parts printed before 2026-11-30 have `Ø4.2–4.3 mm` holes, which print too tight for `M4` (the owner's test fit): run an `11/64 in` (`4.4 mm`) bit through those before assembly, but never through the coupler's six pilot holes. One [printed spacer](#spacers-for-the-arm-and-the-sear) either side of the `12 mm` arm on its pivot bolt and either side of the `14 mm` sear keeps them centred in the `20.4 mm` gap (without them, about `4 mm` of washers a side for the arm and `2.5 mm` for the sear); the `19.4 mm` roller and `19.8 mm` stop sleeve fill the gap and need none. `6×` `#6 × 3/4 in` pan-head screws with washers through the outboard stanchion L-flanges into the plywood base, and `6×` `#6 × 3/4 in` flat-head wood screws for the traps.
-- **Cord & Cushioning:** Non-stretch braided Dacron/nylon cord with a breaking strength of `100 lb` (`450 N`) or more (`~260 mm` drive cord + `~300 mm` rear trigger string; the model puts `84 N` on the drive cord at full cock, about `170 N` if it is tied short enough for the bails to lie flat back, and a knot costs about half a line's strength) and `2.8–3 mm` adhesive rubber/foam strip on the CoP stop sleeve and front bail landing pad.
+- **Stanchion Axles & Mounting:** `5×` `M4 × 45 mm` bolts/pins (arm pivot, front cord roller, gravity sear pivot, quick-pin CoP stop sleeve, and bolt E with its small roller for the trigger string in the small rear holes) across the `20.4 mm` stanchion gap; `50 mm` also works, `40 mm` is too short for a nut. Bolt holes are now `4.6 mm` in the stanchions and the arm and `4.8 mm` in the roller, sear and stop sleeve. Parts printed before 2026-11-30 have `Ø4.2–4.3 mm` holes, which print too tight for `M4` (the owner's test fit): run an `11/64 in` (`4.4 mm`) bit through those before assembly, but never through the coupler's six pilot holes. One [printed spacer](#spacers-for-the-arm-and-the-sear) either side of the `12 mm` arm on its pivot bolt and either side of the `14 mm` sear keeps them centred in the `20.4 mm` gap (without them, about `4 mm` of washers a side for the arm and `2.5 mm` for the sear); the `19.4 mm` roller and `19.8 mm` stop sleeve fill the gap and need none. `6×` `#6 × 3/4 in` pan-head screws with washers through the outboard stanchion L-flanges into the plywood base, and `6×` `#6 × 3/4 in` flat-head wood screws for the traps.
+- **Trigger-string guide:** `2×` `#6 × ¾ in` pan-head or wood screws hold the red guide to the board.
+- **Cord & Cushioning:** Non-stretch braided Dacron/nylon cord with a breaking strength of `100 lb` (`450 N`) or more (`~600 mm` for the drive cord, tied doubled, + `~400 mm` rear trigger string; with the third-version stanchions the model puts `54 N` on the drive cord at full cock and `238 N` at its peak in a shot, and a knot costs about half a line's strength) and `2.8–3 mm` adhesive rubber/foam strip on the CoP stop sleeve and front bail landing pad.
 
 ## Browser shot telemetry
 

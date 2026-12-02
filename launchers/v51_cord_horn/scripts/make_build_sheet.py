@@ -26,13 +26,17 @@ CHEEK = [(-158, 0), (58, 0), (58, 34), (34, 34), (-24, 46), (-98, 148), (-152, 1
 Y_CHEEK, CHEEK_T, FOOT_W = 10.2, 9.0, 22.0
 FOOT_SCREWS_X, FOOT_SCREW_OFF = [-142.0, -56.0, 18.0], 15.5
 XP, ZP = -96.0, 72.0                          # arm pivot
-XR, ZR, R_ROLL_EFF = 48.0, 43.0, 6.85         # cord roller
+XR, ZR, R_ROLL_EFF = 48.0, 40.0, 6.85         # cord roller (third-version stanchions: 22 mm above the board)
 XS, ZS = -116.0, 33.0                         # sear pivot
 STOP_HOLES = {56: (-109.5, 136.8), 48: (-120.9, 134.1), 40: (-131.8, 129.8), 32: (-142.0, 124.1)}   # by arm stop angle; heights above the board
-GUIDE = (-150.0, 27.0)                        # string guide hole, height above the board
-PAWL = [(-34.0, -11.5), (-4.0, -11.5), (15.0, -2.5), (20.8, 0.5), (20.0, 4.4), (18.6, 4.2), (15.8, 0.6),
-        (0.0, 4.8), (-10.0, 3.5), (-34.0, -2.5)]
+GUIDE = (-150.0, 23.5)                        # bolt E and its roller, height above the board
+GUIDE_ROLLER_R = 3.7
+PAWL = [(-54.0, -11.5), (-4.0, -11.5), (15.0, -2.5), (20.8, 0.5), (20.0, 5.94), (17.78, 2.86), (15.8, 0.6),
+        (0.0, 4.8), (-10.0, 3.5), (-34.0, -2.5), (-54.0, -2.5)]
 PAWL_STRING = (-28.5, -6.5)
+SEAR_TAB = ((-54.0, -46.0), (7.0, 24.0))       # the tab, X from bolt C and Y (+ is left, looking from the back)
+STRING_GUIDE = (-215.0, -30.0)                # red string guide on the board: centre X, Y
+STRING_GUIDE_L, STRING_GUIDE_W, STRING_GUIDE_H, STRING_GUIDE_HOLE = 32.0, 12.0, 14.0, 9.0
 L_BALL, HORN_R, HORN_A, R_PULL = 170.0, 108.0, 39.0, 50.8
 NOTCH_6, TH_COCK, TH_FLAT = -8.2, 171.0, 173.0
 W_ARM, HORN_NUT = 12.0, 3.2
@@ -99,6 +103,18 @@ def top_view():
         o.append(f'<rect class="cheek" x="{px(-158):.1f}" y="{py(max(y_in, y_out)):.1f}" width="{216 * S:.1f}" height="{CHEEK_T * S:.1f}"/>')
         for x in FOOT_SCREWS_X:
             o.append(f'<circle class="screw" cx="{px(x):.1f}" cy="{py(sgn * (Y_CHEEK + FOOT_SCREW_OFF)):.1f}" r="3.2"/>')
+    # sear tab (left, behind the stanchions), trigger string and its red guide (right)
+    (tx0, tx1), (ty0, ty1) = SEAR_TAB
+    o.append(f'<rect class="yellow" x="{px(XS + tx0):.1f}" y="{py(ty1):.1f}" width="{(-158.0 - XS - tx0) * S:.1f}" height="{(ty1 + 7.0) * S:.1f}"/>')   # tail and tab behind the stanchions
+    gx, gy = STRING_GUIDE
+    ux, uy = GUIDE[0] - gx, -gy
+    un = math.hypot(ux, uy)
+    yaw = math.degrees(math.atan2(uy, ux))
+    end = (BOARD[0] - 14, gy - uy / un * (gx - BOARD[0] + 14) / (ux / un))
+    o.append(f'<polyline class="string" points="{px(GUIDE[0]):.1f},{py(0):.1f} {px(gx):.1f},{py(gy):.1f} {px(end[0]):.1f},{py(end[1]):.1f}"/>')
+    o.append(f'<rect class="redpart" x="{px(gx) - STRING_GUIDE_L * S / 2:.1f}" y="{py(gy) - STRING_GUIDE_W * S / 2:.1f}" width="{STRING_GUIDE_L * S:.1f}" height="{STRING_GUIDE_W * S:.1f}" transform="rotate({-yaw:.1f} {px(gx):.1f} {py(gy):.1f})"/>')
+    o.append(f'<text class="note" x="{px(XS + tx0) - 4:.1f}" y="{py(ty1) - 4:.1f}" text-anchor="end">sear tab</text>')
+    o.append(f'<text class="note" x="{px(gx) + 6:.1f}" y="{py(gy) + 28:.1f}">red string guide</text>')
     # labels on the parts
     o.append(f'<text class="lbl" x="{px(XH + 26):.1f}" y="{py(0) + 4:.1f}" text-anchor="middle">3 traps</text>')
     o.append(f'<text class="lbl" x="{px(-50):.1f}" y="{py(Y_CHEEK + FOOT_W) - 6:.1f}" text-anchor="middle">stanchion, foot outward</text>')
@@ -106,7 +122,7 @@ def top_view():
     o.append(f'<text class="note" x="{px(XH) + 4:.1f}" y="{py(TRAP_PITCH + TRAP_W / 2 + 6) - 3:.1f}">spring line</text>')
     o.append(f'<text class="note" x="{px(BOARD[0]) + 6:.1f}" y="{py(0) - 5:.1f}">centre line</text>')
     o.append(f'<text class="fire" x="{px(BOARD[1]) - 6:.1f}" y="{py(BOARD[2] / 2) + 16:.1f}" text-anchor="end">FRONT: ball flies this way &#8594;</text>')
-    o.append(f'<text class="note" x="{px(BOARD[0]) + 6:.1f}" y="{py(0) + 15:.1f}">{GAP:.1f} mm between the stanchions</text>')
+    o.append(f'<text class="note" x="{px(-50):.1f}" y="{py(0) + 4:.1f}" text-anchor="middle" style="paint-order: stroke; stroke: #ead7ad; stroke-width: 4px">{GAP:.1f} mm between the stanchions</text>')
     # distance ladder from the front edge
     base = py(-BOARD[2] / 2) + 16
     o.append(f'<line class="dim" x1="{px(BOARD[0]):.1f}" y1="{base:.1f}" x2="{px(BOARD[1]):.1f}" y2="{base:.1f}"/>')
@@ -141,7 +157,12 @@ def side_view():
     o.append(f'<polygon class="yellow" points="{pts([(XS + x, ZS + z) for x, z in PAWL])}"/>')
     tail = (XS + PAWL_STRING[0], ZS + PAWL_STRING[1])
     guide = (GUIDE[0], T + GUIDE[1])
-    o.append(f'<polyline class="string" points="{pts([tail, (guide[0] + 1.5, guide[1] + 2.6), (guide[0] - 2.4, guide[1] + 1.0), (-196.0, T + 2.0), (BOARD[0] - 26, T + 2.0)])}"/>')
+    rs = GUIDE_ROLLER_R + 0.9
+    gh = (STRING_GUIDE[0], T + STRING_GUIDE_HOLE)
+    o.append(f'<polyline class="string" points="{pts([tail, (guide[0] + rs, guide[1]), (guide[0] + rs * 0.7, guide[1] + rs * 0.7), (guide[0], guide[1] + rs), (guide[0] - rs * 0.5, guide[1] + rs * 0.87), gh, (BOARD[0] - 26, T + STRING_GUIDE_HOLE)])}"/>')
+    o.append(f'<circle class="yellow" cx="{px(guide[0]):.1f}" cy="{pz(guide[1]):.1f}" r="{GUIDE_ROLLER_R * S:.1f}"/>')
+    half = STRING_GUIDE_L / 2 * math.cos(math.atan2(-STRING_GUIDE[1], GUIDE[0] - STRING_GUIDE[0]))
+    o.append(f'<rect class="redpart" x="{px(STRING_GUIDE[0] - half):.1f}" y="{pz(T + STRING_GUIDE_H):.1f}" width="{2 * half * S:.1f}" height="{STRING_GUIDE_H * S:.1f}"/>')
     # roller, stop sleeve, bails + coupler, cord
     o.append(f'<circle class="yellow" cx="{px(XR):.1f}" cy="{pz(ZR):.1f}" r="{7.2 * S:.1f}"/>')
     sx, sz = STOP_HOLES[56]
@@ -152,7 +173,7 @@ def side_view():
     o.append(f'<polyline class="cord" points="{pts([EYE, TOUCH[0], TOUCH[1], POST])}"/>')
     # lettered bolts
     letters = [("A", XP, ZP, -15, -9), ("B", XR, ZR, 15, -12), ("C", XS, ZS, -2, 22), ("D", sx, T + sz, 10, -21),
-               ("E", guide[0], guide[1], -17, 16), ("F", POST[0], POST[1], 17, -3)]
+               ("E", guide[0], guide[1], 4, -14), ("F", POST[0], POST[1], 17, -3)]
     for name, x, z, dx, dz in letters:
         o.append(f'<circle class="bolt" cx="{px(x):.1f}" cy="{pz(z):.1f}" r="3.4"/>')
         o.append(f'<text class="letter" x="{px(x) + dx:.1f}" y="{pz(z) + dz + 5:.1f}" text-anchor="middle">{name}</text>')
@@ -165,7 +186,7 @@ def side_view():
     o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(EYE[1] + 30) + 15:.1f}" text-anchor="end">folded back</text>')
     o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(126):.1f}" text-anchor="end">drive cord: from the coupler,</text>')
     o.append(f'<text class="note" x="{px(BOARD[1]):.1f}" y="{pz(126) + 15:.1f}" text-anchor="end">under roller B, up to horn bolt F</text>')
-    o.append(f'<text class="note" x="{px(BOARD[0] - 30):.1f}" y="{pz(0) + 15:.1f}">&#8592; pull string runs along the board, under the arm</text>')
+    o.append(f'<text class="note" x="{px(BOARD[0] - 30):.1f}" y="{pz(0) + 15:.1f}">&#8592; pull string: over the roller on E, through the red guide beside the arm, out to the handle</text>')
     o.append(f'<text class="note" x="{px(BALL[0]):.1f}" y="{pz(BALL[1] + 30):.1f}" text-anchor="middle">ball in the cup</text>')
     o.append(f'<text class="fire" x="{px(BOARD[1]) - 6:.1f}" y="{pz(T) + 14:.1f}" text-anchor="end">FRONT &#8594;</text>')
     o.append("</svg>")
@@ -214,6 +235,7 @@ figcaption { color: var(--muted); font-size: 12.5px; margin-top: 3px; }
 .coupler { stroke: var(--orange); stroke-width: 7; stroke-linecap: round; }
 .cord { fill: none; stroke: #00a6a0; stroke-width: 2; }
 .string { fill: none; stroke: var(--red); stroke-width: 1.6; }
+.redpart { fill: var(--red); stroke: #7a0010; stroke-width: 1; }
 .bolt { fill: #1b1f23; stroke: #fff; stroke-width: 1; }
 .hole { fill: #fff; stroke: #1b1f23; stroke-width: 1; }
 .screw { fill: #1b1f23; }
@@ -238,7 +260,7 @@ def main():
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>MTC-180 build sheet</title><style>{CSS}</style></head><body>
 <h1>MTC-180 build sheet</h1>
-<p class="sub">Floor-flush mousetrap launcher, cord-and-horn version (v5.1). Every number here comes from the CAD model. The model has never been built or fired, so read the checks as well as the steps.</p>
+<p class="sub">Floor-flush mousetrap launcher, cord-and-horn version (v5.1). Every number here comes from the CAD model. The first build threw the ball about 4.2 m; this sheet has the changes made after those shots (2 December 2026): the third-version stanchions, a sear with a deeper nose and a push-down tab, a small roller on bolt E, a red string guide, and a doubled drive cord.</p>
 
 <div class="warn"><strong>Three traps pull together and hit hard.</strong> Once the arm is latched, keep hands out of the arm's swing and away from the bails, and keep faces out of the line of fire. Fire only with everyone behind the launcher.</div>
 
@@ -249,14 +271,14 @@ def main():
 <div class="cols"><ul>
 <li>Board: {BOARD[1] - BOARD[0]:.0f} &#215; {BOARD[2]:.0f} mm, {T:.0f} mm thick (18&#189; &#215; 8 in, &#190; in plywood)</li>
 <li>3 Victor mousetraps</li>
-<li><b>5</b> M4 &#215; 45 mm bolts with nuts (the fifth is bolt E). 50 mm bolts work too</li>
+<li><b>5</b> M4 &#215; 45 mm bolts with nuts (the fifth is bolt E, through its small roller). 50 mm bolts work too</li>
 <li>1 M4 &#215; 16 mm bolt and a plain nut (cord post). A lock nut is too tall there</li>
 <li>6 M4 &#215; 6 mm screws and 6 ordinary M4 washers, 9 mm across (coupler). Wider washers do not sit in the coupler's seats</li>
 </ul><ul>
 <li>4 printed spacers: two {ARM_SPACER_D:.0f} mm ones for bolt A, two {SEAR_SPACER_D:.0f} mm ones for bolt C. With none, stack #8 washers instead: three or four a side on A, two a side on C</li>
 <li>About 15 #8 washers, 11 mm across: one on the cord post, the rest under bolt heads, nuts and foot screws</li>
-<li>6 pan-head screws, #6 &#215; &#190; in, with washers, for the stanchion feet. 6 flat-head wood screws, #6 &#215; &#190; in, for the traps. Longer screws come out under the board</li>
-<li>Cord that does not stretch and breaks at 100 lb or more: braided fishing line (80 lb at least), Dacron or Kevlar. About 300 mm for the drive cord and 400 mm for the pull string</li>
+<li>6 pan-head screws, #6 &#215; &#190; in, with washers, for the stanchion feet. 6 flat-head wood screws, #6 &#215; &#190; in, for the traps. 2 more #6 &#215; &#190; in screws for the red string guide. Longer screws come out under the board</li>
+<li>Cord that does not stretch and breaks at 100 lb or more: braided fishing line (80 lb at least), Dacron or Kevlar. About 600 mm for the drive cord, which is used doubled, and 400 mm for the pull string</li>
 <li>Rubber about 3 mm thick for the stop sleeve. Rubber splicing tape &#190; in wide, wound on, is the easy way</li>
 </ul></div>
 
@@ -271,9 +293,9 @@ def main():
 <tr><th></th><th>Bolt</th><th>Hole</th><th>What rides on it</th></tr>
 <tr><td class="k">A</td><td>M4 &#215; 45</td><td>{ZP - T:.0f} mm above the board, {d(XP):.0f} mm from the front edge</td><td>Green arm, cup to the back. Spacers each side.</td></tr>
 <tr><td class="k">B</td><td>M4 &#215; 45</td><td>{ZR - T:.0f} mm above the board, front hole</td><td>Yellow roller. It must spin freely.</td></tr>
-<tr><td class="k">C</td><td>M4 &#215; 45</td><td>{ZS - T:.0f} mm above the board, behind A</td><td>Yellow sear. Pointed nose forward, heavy tail back. It must swing freely.</td></tr>
+<tr><td class="k">C</td><td>M4 &#215; 45</td><td>{ZS - T:.0f} mm above the board, behind A</td><td>Yellow sear. Pointed nose forward, tail back, its tab out to the left behind the stanchions. It must swing freely.</td></tr>
 <tr><td class="k">D</td><td>M4 &#215; 45</td><td>The front one of the four top holes</td><td>Blue stop sleeve, wrapped in rubber. Front hole throws farthest.</td></tr>
-<tr><td class="k">E</td><td>M4 &#215; 45 or a nail</td><td>Small rear hole, {GUIDE[1]:.0f} mm above the board</td><td>Nothing. The pull string runs over it.</td></tr>
+<tr><td class="k">E</td><td>M4 &#215; 45</td><td>Small rear hole, {GUIDE[1]:.1f} mm above the board</td><td>Small yellow roller. The pull string runs over it.</td></tr>
 <tr><td class="k">F</td><td>M4 &#215; 16</td><td>Tip of the arm's horn</td><td>Loop of the drive cord, under the washer.</td></tr>
 </table>
 
@@ -284,33 +306,34 @@ def main():
 <li><b>Screw down the traps.</b> Side by side and touching, centred on the board, fronts on the 5 mm line. <b>The end where the bait pedal was faces the front edge</b>, so the snapped bails lie toward the front. Two flat-head screws per trap on its centre line, about 15 mm from each end, driven flush. Drill a 2 mm pilot hole first: the trap wood splits.</li>
 <li><b>Pad the landing.</b> Stick a strip of the rubber across all three traps where the snapped bails touch down. The bails only land there if the cord slips or breaks.</li>
 <li><b>Fit the orange coupler.</b> With the bails snapped forward, lift their tips and slide the coupler under all three from the front, smooth printed face down, cord hole at the front. Press each wire into its slot. Fix it with the six short M4 screws and washers from the top, each washer in its square seat beside a wire. The screws cut their own thread in the plastic: stop when the washer is down.</li>
-<li><b>Try a bolt in every hole.</b> An M4 bolt should slide through the holes in the stanchions, the arm's pivot and horn tip, the roller, the sear's pivot hole (the one nearer its nose) and the stop sleeve. Parts from the first print all bind (their stanchions have three stop holes, not four). Open any hole that binds with an 11/64 in (4.4 mm) drill bit: slow drill, light push, the part held flat on scrap wood. Never drill the coupler's six small holes: those screws cut their own thread.</li>
+<li><b>Try a bolt in every hole.</b> An M4 bolt should slide through the holes in the stanchions, the arm's pivot and horn tip, the roller, the small roller for bolt E, the sear's pivot hole (the one nearer its nose) and the stop sleeve. Parts from the first print all bind (their stanchions have three stop holes, not four). Open any hole that binds with an 11/64 in (4.4 mm) drill bit: slow drill, light push, the part held flat on scrap wood. Never drill the coupler's six small holes: those screws cut their own thread.</li>
 <li><b>Build the tower off the board.</b> Stand the two blue stanchions with their feet pointing outward. Put bolt B through with the roller between them and bolt D through the front top hole with the sleeve between them. Snug the nuts. The roller and sleeve now hold the two sides {GAP:.1f} mm apart.</li>
 <li><b>Screw the tower down.</b> Centred on the board, front of the feet on the {d(58.0):.0f} mm line. Check {XH - 58:.0f} mm from the feet to the traps' spring line. Six pan-head screws through the feet, a washer under each head. Countersunk screws would wedge the printed feet apart.</li>
 <li><b>Hang the arm on bolt A</b>, cup to the back, horn up and forward. Fit the M4 &#215; 16 bolt loosely through the horn tip: head and one of the wide washers on the stepped side, nut on the flat side. Put a {ARM_SPACER_D:.0f} mm printed spacer on bolt A each side of the arm to fill the {SIDE_PLAY:.1f} mm gaps: the arm must not slide sideways but must still swing freely. Leave the nuts on bolts A, B and C just short of tight, so the arm, roller and sear turn freely.</li>
-<li><b>Hang the sear on bolt C</b> with a {SEAR_SPACER_D:.0f} mm printed spacer each side of it, so it sits in the middle, under the arm. Let go of it: the tail must drop and the nose rise by its own weight. If it sticks, leave one spacer out. Push the cup down and listen for it clicking into the arm's notches.</li>
-<li><b>Fit bolt E and the pull string.</b> Tie the string to the hole in the sear's tail. Lead it up and over bolt E, then back along the board, under the arm, and out past the rear edge to the red handle. Leave it slack, so its weight does not lift the sear.</li>
+<li><b>Hang the sear on bolt C</b> with a {SEAR_SPACER_D:.0f} mm printed spacer each side of it, so it sits in the middle, under the arm. It goes in one way round only: nose forward, and its tab out to the <b>left</b> behind the left stanchion (left looking from the back toward the traps). Let go of it: the tail must drop and the nose rise by its own weight. If it sticks, leave one spacer out. Push the cup down and listen for it clicking into the arm's notches.</li>
+<li><b>Fit bolt E and the pull string.</b> Put bolt E through the stanchions with the small yellow roller between them. Screw the red string guide to the board right of the arm, its centre {d(STRING_GUIDE[0]):.0f} mm from the front edge and {-STRING_GUIDE[1]:.0f} mm right of the centre line, turned so its hole points at bolt E. Tie the string to the hole in the sear's tail. Lead it up the front of the roller and over it, back through the red guide, and out past the rear edge to the red handle. Leave it slack, so its weight does not lift the sear.</li>
 <li><b>Wrap the stop sleeve</b> with the rubber strip until it is about 20 mm across.</li>
-<li><b>Tie the drive cord.</b> Tie a fat knot in one end. Feed the cord through the coupler's centre hole from the smooth face, so the knot ends up on that face. Latch the arm in the <b>last</b> notch (six clicks). Fold the bails back toward the tower as far as they go and hold them there with a clamp or a strap round the board, or have a helper press on the coupler with a block of wood. Keep fingers off the bails. Lead the cord under the roller, loop it round the collar under the horn bolt's washer, pull it snug, tie it and tighten the nut. Let the bails up slowly until the cord takes the load. The working length is about {CORD_LEN:.0f} mm from the coupler hole to the horn bolt. <b>The launcher is now loaded.</b></li>
+<li><b>Tie the drive cord, doubled.</b> Fold the cord in half and use the two strands as one cord everywhere below: the drive cord's peak pull is more than one knotted strand holds. Tie a fat knot in the folded end. Feed the cord through the coupler's centre hole from the smooth face, so the knot ends up on that face. Latch the arm in the <b>last</b> notch (six clicks). Fold the bails back toward the tower as far as they go and hold them there with a clamp or a strap round the board, or have a helper press on the coupler with a block of wood. Keep fingers off the bails. Lead the cord under the roller, loop it round the collar under the horn bolt's washer, pull it snug, tie it and tighten the nut. Let the bails up slowly until the cord takes the load. The working length is about {CORD_LEN:.0f} mm from the coupler hole to the horn bolt. <b>The launcher is now loaded.</b></li>
 </ol>
 
 <h2>Check before the first shot</h2>
 <ul>
-<li><b>Cord length.</b> Latched in the last notch, the bails should stop 1 to 2 mm short of lying flat at the back. If they go flat before the sixth click, the cord is too short: re-tie it longer. If the gap is more than 5 mm, shorten it. Each 2 mm of extra cord costs about 15 cm.</li>
+<li><b>Cord length.</b> Latched in the last notch, the bails should stop 1 to 2 mm short of lying flat at the back. If they go flat before the sixth click, the cord is too short: re-tie it longer. If the gap is more than 5 mm, shorten it. Extra cord costs little from the front top hole, but each 2 mm costs about 40 cm from the second hole.</li>
+<li><b>Sixth click.</b> Press the sear's tab and push the cup down until the sear clicks into the last notch. The cup end may touch the board just past the click. The arm must not touch the roller on bolt E: it sits more than 2 mm below the arm.</li>
 <li><b>Horn nut.</b> Swing the arm by hand through its whole travel. The nut on the horn bolt passes a stanchion with only {NUT_CLEAR:.0f} mm to spare. If it rubs, move a spacer to that side.</li>
 <li><b>Coupler fit.</b> Its slots were sized from a photo of the traps and have not been tried on real ones. If a wire will not seat, open the slot with a knife or file. The screws and washers do the holding.</li>
 <li><b>Dry run.</b> Latch with no ball and pull the string. The arm should swing up, tap the rubber sleeve and come to rest just short of it, held there by the cord. The cord should stay in the roller's groove.</li>
 </ul>
 
 <h2>Shooting</h2>
-<p>Push the cup down until the sear clicks, drop the ball in the cup, stand behind, pull the string. More clicks throw farther. The rules need the ball within 3 in of the ground at the start, which means <b>four, five or six clicks</b>.</p>
+<p>Press the sear's tab down and push the cup down until the sear clicks, drop the ball in the cup, stand behind, pull the string. More clicks throw farther. The rules need the ball within 3 in of the ground at the start, which means <b>four, five or six clicks</b>.</p>
 <table>
 <tr><th>Clicks</th><th>Front top hole</th><th>Second</th><th>Third</th><th>Rear</th></tr>
-<tr><td>6 (most)</td><td>5.6 m</td><td>5.0 m</td><td>3.8 m</td><td>2.8 m</td></tr>
-<tr><td>5</td><td>4.3 m</td><td>3.9 m</td><td>2.8 m</td><td>1.9 m</td></tr>
-<tr><td>4</td><td>3.5 m</td><td>3.1 m</td><td>2.1 m</td><td>1.3 m</td></tr>
+<tr><td>6 (most)</td><td>5.8 m</td><td>4.8 m</td><td>3.6 m</td><td>2.7 m</td></tr>
+<tr><td>5</td><td>4.6 m</td><td>3.8 m</td><td>2.7 m</td><td>1.9 m</td></tr>
+<tr><td>4</td><td>3.7 m</td><td>3.0 m</td><td>2.1 m</td><td>1.3 m</td></tr>
 </table>
-<p>These distances are the model's, from the front edge of the board to where the ball lands, for springs as strong as the ones we measured: three traps pull 1.36 kg at the coupler's cord hole with the bails standing straight up. With springs 20% weaker, six clicks in the front hole gives about 4.4 m. Make the first shot with four clicks. Then fire a few shots at each setting you plan to use and write down where the ball lands. On first-print stanchions, with three top holes, the front hole is the column headed Second.</p>
+<p>These distances are the model's, from the front edge of the board to where the ball lands, for springs as strong as the ones we measured: three traps pull 1.36 kg at the coupler's cord hole with the bails standing straight up. With springs 20% weaker, six clicks in the front hole gives about 4.6 m. Make the first shot with four clicks. Then fire a few shots at each setting you plan to use and write down where the ball lands. On first-print stanchions, with three top holes, the front hole is the column headed Second.</p>
 </body></html>
 """
     OUT.write_text(html, encoding="utf-8")

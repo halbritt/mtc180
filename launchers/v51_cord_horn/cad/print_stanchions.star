@@ -1,5 +1,5 @@
-# Bambu Lab H2S plate of the two MTC-180 stanchions alone, second version (cad/stanchion_trigger.star):
-# 4.6 mm bolt holes and four stop holes. For reprinting the stanchions without the rest of the kit.
+# Bambu Lab H2S plate of the two MTC-180 stanchions alone, third version (cad/stanchion_trigger.star):
+# 4.6 mm bolt holes, four stop holes, and bolts B and E lower than in the second version. For reprinting the stanchions without the rest of the kit.
 #
 # Both stanchions are one object, base to base in the middle of the bed, blue PETG from AMS slot 2.
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
@@ -30,7 +30,7 @@ def place_stanchions(prefix="mtc180"):
 
 stanchions = place_stanchions()
 PROJECT = "mtc180_stanchions_h2s.3mf"
-PLATE = "MTC-180 v5.1 Stanchions, Second Version (H2S)"
+PLATE = "MTC-180 v5.1 Stanchions, Third Version (H2S)"
 TEMPLATE = asset("h2s_hf_petg_basic_4color.3mf")
 
 export(stanchions, PROJECT, flavor=flavor.bambu, plate=PLATE, name="blue_stanchions", extruder=SLOT_BLUE,
