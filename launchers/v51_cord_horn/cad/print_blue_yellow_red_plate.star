@@ -8,12 +8,12 @@
 # right-hand corners.
 #
 #   blue   #0086D6, slot 2 -> both stanchions, the stop sleeve and the six spacers
-#   yellow #FCE300, slot 3 -> cord roller and gravity sear
-#   red    #D6001C, slot 1 -> pull handle
+#   yellow #FCE300, slot 3 -> cord roller, gravity sear and bolt E's roller
+#   red    #D6001C, slot 1 -> pull handle and trigger-string guide
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
-load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers")
+load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller")
 load("spacers.star", "build_spacer", "ARM_SPACER_D", "ARM_SPACER_T", "SEAR_SPACER_D", "SEAR_SPACER_T", "COUNT_EACH")
-load("pull_handle.star", "build_pull_handle")
+load("pull_handle.star", "build_pull_handle", "build_string_guide")
 
 SLOT_RED = 1
 SLOT_BLUE = 2
@@ -35,9 +35,11 @@ SLEEVE_AT = (148.44, 229.27)   # incentre of the pocket between the upper cheek'
 ARM_SPACERS_AT = [(87.0, 187.0), (102.0, 187.0), (95.0, 201.0)]
 SEAR_SPACERS_AT = [(x, 2.0 * CHEEK_MID_Y - y) for x, y in ARM_SPACERS_AT]
 # Yellow in the top right-hand corner, red in the bottom right-hand corner.
-SEAR_AT = (284.0, 309.5)       # sear spans x 250..304.8, y 298..314.3
+SEAR_AT = (284.0, 303.5)       # sear spans x 230..304.8, y 297.6..315; its tab stands 31 mm tall
 ROLLER_AT = (316.0, 305.2)
+GUIDE_ROLLER_AT = (330.0, 290.0)
 HANDLE_AT = (300.0, 4.0)       # handle spans x 300..332, y 4..12.4
+STRING_GUIDE_AT = (316.0, 26.0)   # string guide spans x 300..332, y 20..32
 
 
 def place_parts(prefix="mtc180"):
@@ -59,7 +61,11 @@ def place_parts(prefix="mtc180"):
     sear = pawl.translate((SEAR_AT[0], SEAR_AT[1], 0.0), name=prefix + "_gravity_sear")
     handle = build_pull_handle(name=prefix + "_handle_raw").translate(
         (HANDLE_AT[0], HANDLE_AT[1], 0.0), name=prefix + "_pull_handle")
-    return {"blue": blue, "yellow": [roller_pl, sear], "red": [handle]}
+    guide_roller = build_guide_roller(prefix=prefix + "_gr").translate(
+        (GUIDE_ROLLER_AT[0], GUIDE_ROLLER_AT[1], 0.0), name=prefix + "_guide_roller")
+    string_guide = build_string_guide(name=prefix + "_sg_raw").translate(
+        (STRING_GUIDE_AT[0], STRING_GUIDE_AT[1], 0.0), name=prefix + "_string_guide")
+    return {"blue": blue, "yellow": [roller_pl, sear, guide_roller], "red": [handle, string_guide]}
 
 
 groups = place_parts()
@@ -70,9 +76,9 @@ TEMPLATE = asset("h2s_hf_petg_basic_4color.3mf")
 # One export() per colour: each call is one Bambu object, and Bambu prints objects one at a time.
 export(groups["blue"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="blue_stanchions_sleeve_and_spacers",
        extruder=SLOT_BLUE, template=TEMPLATE, tolerance=0.01)
-export(groups["yellow"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="yellow_roller_and_sear",
+export(groups["yellow"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="yellow_rollers_and_sear",
        extruder=SLOT_YELLOW, template=TEMPLATE, tolerance=0.01)
-export(groups["red"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="red_pull_handle",
+export(groups["red"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="red_handle_and_string_guide",
        extruder=SLOT_RED, template=TEMPLATE, tolerance=0.01)
 plate_images(PROJECT, background="studio")
 
@@ -95,9 +101,10 @@ def verify_parts_print_and_fit():
             c = distance(parts[i], parts[j])
             assert_true(not c.overlap and c.distance >= 3.0,
                         msg="%s and %s are %s mm apart on the plate" % (parts[i].name, parts[j].name, c.distance))
-    # Two stanchions, the stop sleeve and three spacers of each kind; the roller and the sear; the handle.
+    # Two stanchions, the stop sleeve and three spacers of each kind; two rollers and the sear; the handle and
+    # the string guide.
     counts = {n: len(g[n]) for n in COLOURS}
-    assert_true(counts == {"blue": 3 + 2 * COUNT_EACH, "yellow": 2, "red": 1}, msg="parts per colour: %s" % counts)
+    assert_true(counts == {"blue": 3 + 2 * COUNT_EACH, "yellow": 3, "red": 2}, msg="parts per colour: %s" % counts)
     return counts
 
 

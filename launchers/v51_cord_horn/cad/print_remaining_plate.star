@@ -1,4 +1,7 @@
-# Bambu Lab H2S plate for every MTC-180 v5.1 printed part except the throwing arm, one colour group per object.
+# Bambu Lab H2S plate for every MTC-180 v5.1 printed part except the throwing arm and the trigger-string guide,
+# one colour group per object. The string guide (2026-12-02) has no room here: beside the handle it comes within
+# 81 mm of the stanchions or the coupler. It prints on print_colour_plates.star, print_blue_yellow_red_plate.star
+# and print_changed_parts_plate.star.
 #
 # The plate is laid out for Bambu Studio's "print by object" sequence: each colour group is ONE object, printed
 # to full height before the next starts, so the whole plate costs 3 filament changes instead of one or more per
@@ -8,11 +11,11 @@
 # Filament slots follow the AMS as loaded on 2026-11-29 (all Bambu PETG Basic):
 #   1 red #D6001C    -> pull handle
 #   2 blue #0086D6   -> both stanchions + stop sleeve
-#   3 yellow #FCE300 -> cord roller + gravity sear
+#   3 yellow #FCE300 -> cord roller + gravity sear + bolt E's roller
 #   4 orange #FF671F -> 3-bail coupler
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
 load("../../shared/cad/bail_coupler.star", "build_bail_coupler")
-load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers")
+load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller")
 load("pull_handle.star", "build_pull_handle", "HANDLE_LEN", "HANDLE_W", "HANDLE_CHAMFER", "HANDLE_CORD_D")
 
 SLOT_RED = 1
@@ -32,8 +35,9 @@ CHEEK_MID_Y = 164.0
 CHEEK_GAP = 4.0
 SLEEVE_AT = (148.44, 229.27)   # incentre of the pocket between the upper cheek's slope and the hull's diagonal
 COUPLER_AT = (278.5, 136.25)   # coupler spans x 307..335, y 63..209.5
-SEAR_AT = (284.0, 309.5)       # sear spans x 250..304.8, y 298..314.3
+SEAR_AT = (284.0, 303.5)       # sear spans x 230..304.8, y 297.6..315; its tab stands 31 mm tall
 ROLLER_AT = (316.0, 305.2)
+GUIDE_ROLLER_AT = (222.0, 306.0)   # left of the sear: the corner below the roller is too close to the coupler
 HANDLE_AT = (206.0, 4.0)       # handle spans x 206..238, y 4..12.4
 
 
@@ -50,9 +54,11 @@ def place_parts(prefix="mtc180"):
         (COUPLER_AT[0], COUPLER_AT[1], 0.0), name=prefix + "_bail_coupler")
     handle = build_pull_handle(name=prefix + "_handle_raw").translate(
         (HANDLE_AT[0], HANDLE_AT[1], 0.0), name=prefix + "_pull_handle")
+    guide_roller = build_guide_roller(prefix=prefix + "_gr").translate(
+        (GUIDE_ROLLER_AT[0], GUIDE_ROLLER_AT[1], 0.0), name=prefix + "_guide_roller")
     return {
         "blue": [cheek_l, cheek_r, sleeve],
-        "yellow": [roller_pl, sear],
+        "yellow": [roller_pl, sear, guide_roller],
         "orange": [coupler],
         "red": [handle],
     }
@@ -66,7 +72,7 @@ TEMPLATE = asset("h2s_hf_petg_basic_4color.3mf")
 # One export() per colour group: each call is one Bambu object, and Bambu prints objects one at a time.
 export(groups["blue"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="blue_stanchions_and_stop_sleeve",
        extruder=SLOT_BLUE, template=TEMPLATE, tolerance=0.01)
-export(groups["yellow"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="yellow_roller_and_sear",
+export(groups["yellow"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="yellow_rollers_and_sear",
        extruder=SLOT_YELLOW, template=TEMPLATE, tolerance=0.01)
 export(groups["orange"], PROJECT, flavor=flavor.bambu, plate=PLATE, name="orange_bail_coupler",
        extruder=SLOT_ORANGE, template=TEMPLATE, tolerance=0.01)

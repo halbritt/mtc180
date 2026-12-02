@@ -14,6 +14,7 @@ cadpole test launchers/v51_cord_horn/cad/print_stanchions.star
 cadpole test launchers/v51_cord_horn/cad/print_coupler.star
 cadpole test launchers/v51_cord_horn/cad/print_colour_plates.star
 cadpole test launchers/v51_cord_horn/cad/print_blue_yellow_red_plate.star
+cadpole test launchers/v51_cord_horn/cad/print_changed_parts_plate.star
 """
 
 [tasks.export]
@@ -66,6 +67,10 @@ run = "true"
 [tasks.blue-yellow-red-plate]
 description = "Rebuild the one H2S plate of every blue, yellow and red part, printed by object (slots 2, 3, 1): project and Studio-sliced .gcode.3mf"
 run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_blue_yellow_red_plate.star mtc180_blue_yellow_red_h2s 2,3,1"
+
+[tasks.changed-parts-plate]
+description = "Rebuild the H2S plate of the parts changed after the first shots (third-version stanchions, sear with tab, bolt-E roller, string guide), printed by object (slots 2, 3, 1): project and Studio-sliced .gcode.3mf"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_changed_parts_plate.star mtc180_changed_parts_h2s 2,3,1"
 
 [tasks.arm-plate]
 description = "Rebuild the H2S plate of the throwing arm (green, as filament 1, with a 5 mm outer brim): project and Studio-sliced .gcode.3mf"

@@ -8,11 +8,23 @@
 #     (53 deg). analysis/horn_ball_sim.py: the throw is longest when nothing stops the arm before dead centre;
 #     there the cord starts to brake the arm and the ball leaves on its own. The first version's front hole
 #     (48 deg) stopped the arm 5 deg early.
+#
+# Third version (2026-12-02), after the first test shots (4.2 m). Same outline, feet, arm pivot, sear pivot and
+# stop holes; two bolt holes move, and the sear and a new roller change with them:
+#   - Bolt B, the cord roller, is 3 mm lower (22 mm above the board, was 25), so the cord pulls the cocked bails
+#     less end-on: 54 N on the cord at full cock instead of 84 N. analysis/horn_ball_sim.py: 5.82 m at the front
+#     hole instead of 5.63 m, but the cord's peak pull rises from 140 N to 238 N, so the drive cord is tied doubled.
+#     Much lower and the bails reach their pad before the horn's dead centre: below about 19 mm the throw falls
+#     to about 4.2 m.
+#   - Bolt E, the trigger-string bolt, is 3.5 mm lower (23.5 mm above the board, was 27) and carries a small
+#     roller. At 27 mm it sat 0.7 mm under the arm at notch 6, so the arm met it before the sear could click in.
+#   - The sear's nose follows the ramp of the tooth behind it and catches 2.9 mm of the locking step instead of
+#     1.4 mm; its tail runs out behind the stanchions to a tab on the left for pressing the sear home while cocking.
 
 XP = -96.0
 ZP = 72.0
 XR = 48.0
-ZR = 43.0
+ZR = 40.0
 XS = -116.0
 ZS = 33.0
 T_BOARD = 18.0
@@ -28,7 +40,22 @@ STOP_CIRCLE_R = 83.85
 STOP_HOLES = {56: (-109.5, 136.8), 48: (-120.9, 134.1), 40: (-131.8, 129.8), 32: (-142.0, 124.1)}
 STOP_ARM_DEG = {56: 56.4, 48: 48.4, 40: 40.3, 32: 32.4}
 STOP_SLEEVE_R = 10.0
-GUIDE_HOLE = (-150.0, 27.0)   # bolt E, the pull-string guide: (X, height above the board)
+GUIDE_HOLE = (-150.0, 23.5)   # bolt E, the trigger-string roller: (X, height above the board)
+GUIDE_ROLLER_OD = 7.4         # as small as a printed M4 roller gets: 1.3 mm wall round the 4.8 mm bore
+GUIDE_ROLLER_LEN = 19.4
+
+# Gravity sear, side view in the assembly: X forward, Z up, mm from bolt C. The nose's top follows the ramp of
+# the tooth behind it, 0.4 mm clear, for the closest notch spacing (8 deg): its front corner sits 33.06 mm from
+# the arm pivot, 2.94 mm inside the 36 mm tooth tips. The tail runs back past the stanchions (their back edge is
+# 42 mm behind bolt C) to the tab.
+SEAR_PROFILE = [
+    (-54.0, -11.5), (-4.0, -11.5), (15.0, -2.5), (20.8, 0.5), (20.0, 5.94), (17.78, 2.86), (15.8, 0.6),
+    (0.0, 4.8), (-10.0, 3.5), (-34.0, -2.5), (-54.0, -2.5),
+]
+SEAR_W = 14.0
+SEAR_STRING_HOLE = (-28.5, -6.5)
+SEAR_TAB_X = (-54.0, -46.0)   # the tab's front and back, behind the stanchions
+SEAR_TAB_REACH = 24.0         # the tab reaches 24 mm to the left of the sear's middle (17 mm past its side)
 
 
 def _teardrop_yz(sk, cy, cz, r):
@@ -86,16 +113,27 @@ def build_trigger_and_rollers(prefix="st"):
     roller = union([rl_b, rl_v1, rl_v2, rl_t], kernel=kernel.mesh, name=prefix + "_cord_roller")
     roller.material(preset=preset.petg_glossy, color="#FCE300", roughness=0.30)
 
-    # 3) Gravity-Counterweighted Ratchet Sear Pawl (zero rubber bands; sleek top nose clears adjacent ramps across all 6 notches)
+    # 3) Gravity sear with a push-down tab. It prints lying on its right side, the tab standing up from the tail,
+    #    so the side view is drawn upside down (Z -> -Y): in the assembly, rotate(-90, X) turns it back up and puts
+    #    the tab on the left (+Y).
+    flip = [(x, -z) for x, z in SEAR_PROFILE]
     pawl_sk = (
         sketch(XY, name=prefix + "_pw_sk")
-        .polygon([
-            (-34.0, -11.5), (-4.0, -11.5), (15.0, -2.5), (20.8, 0.5),
-            (20.0, 4.4), (18.6, 4.2), (15.8, 0.6), (0.0, 4.8), (-10.0, 3.5), (-34.0, -2.5),
-        ])
+        .polygon(flip)
         .circle(bore, center=(0.0, 0.0))
-        .circle(1.85, center=(-28.5, -6.5))
+        .circle(1.85, center=(SEAR_STRING_HOLE[0], -SEAR_STRING_HOLE[1]))
     )
-    pawl = extrude(pawl_sk, 14.0, name=prefix + "_gravity_sear")
+    body = extrude(pawl_sk, SEAR_W, name=prefix + "_sear_body")
+    tab = box(SEAR_TAB_X[1] - SEAR_TAB_X[0], 9.0, SEAR_W / 2.0 + SEAR_TAB_REACH,
+              at=(SEAR_TAB_X[0], 2.5, 0.0), name=prefix + "_sear_tab")
+    pawl = union([body, tab], kernel=kernel.mesh, name=prefix + "_gravity_sear")
     pawl.material(preset=preset.petg_glossy, color="#FCE300", roughness=0.32)
     return stop_sleeve, roller, pawl
+
+
+def build_guide_roller(prefix="st"):
+    # Plain tube on bolt E for the trigger string to run over; prints standing on end.
+    sk = sketch(XY, name=prefix + "_gr_sk").circle(GUIDE_ROLLER_OD / 2.0).circle(RUNNING_BORE_D / 2.0)
+    tube = extrude(sk, GUIDE_ROLLER_LEN, name=prefix + "_guide_roller")
+    tube.material(preset=preset.petg_glossy, color="#FCE300", roughness=0.30)
+    return tube

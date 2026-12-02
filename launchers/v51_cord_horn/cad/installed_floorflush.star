@@ -12,7 +12,8 @@
 load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "R_PULL", "X_M4", "M4_YS")
 load("throwing_arm.star", "build_throwing_arm", "L_BALL", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H", "NOTCH_PSIS")
 load("linkage.star", "XH", "R_ROLL_EFF", "TH_REST", "TH_COCK_FULL", "cord_path", "bail_angle")
-load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R")
+load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R", "GUIDE_HOLE", "GUIDE_ROLLER_OD", "GUIDE_ROLLER_LEN", "SEAR_STRING_HOLE")
+load("pull_handle.star", "build_string_guide", "GUIDE_HOLE_Z")
 
 stop_deg = param("stop_deg", 56, min=32, max=56, step=8, doc="Stop hole, named by the arm angle at which the sleeve stops the arm (56 = front, longest throw; 48, 40, 32)")
 notch = param("notch", 6, min=1, max=6, step=1, doc="Ratchet sear range notch (6 = max throw, 1 = short; see `mise run camsim`)")
@@ -101,8 +102,23 @@ stop_rubber.material(color="#2d3436", roughness=0.9)
 
 roller_posed = roller_raw.translate((0.0, 0.0, -9.7)).rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((XR, 0.0, ZR), name="cord_roller_posed")
 pull_prog = math.clamp((stroke + 0.20) / 0.20, 0.0, 1.0) if stroke <= 0.0 else 1.0
-pawl_deg = pull_prog * 21.0
-pawl_posed = pawl_raw.translate((0.0, 0.0, -7.0)).rotate(90.0, axis=(1.0, 0.0, 0.0)).rotate(pawl_deg, axis=(0.0, 1.0, 0.0)).translate((XS, 0.0, ZS), name="gravity_sear_posed")
+SEAR_PULL_DEG = 12.0       # the nose clears the tooth tips at 8.1 deg; the tail meets the bolt-E roller past 12
+pawl_deg = pull_prog * SEAR_PULL_DEG
+
+
+def pose_sear(body, deg, name):
+    # The sear prints on its right side with the side view upside down; rotate(-90, X) stands it up, tab to the left.
+    return body.translate((0.0, 0.0, -7.0)).rotate(-90.0, axis=(1.0, 0.0, 0.0)).rotate(deg, axis=(0.0, 1.0, 0.0)).translate((XS, 0.0, ZS), name=name)
+
+
+pawl_posed = pose_sear(pawl_raw, pawl_deg, "gravity_sear_posed")
+
+# Bolt E's roller, and the red string guide on the board behind the stanchions, right of the arm.
+GX, GZ = GUIDE_HOLE[0], T_BOARD + GUIDE_HOLE[1]
+guide_roller_posed = build_guide_roller(prefix="assy").translate((0.0, 0.0, -GUIDE_ROLLER_LEN / 2.0)).rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((GX, 0.0, GZ), name="guide_roller_posed")
+STRING_GUIDE_AT = (-215.0, -30.0)    # close enough that the string drops away from the cocked arm faster than its underside does
+SG_YAW = math.atan2(-STRING_GUIDE_AT[1], GX - STRING_GUIDE_AT[0])      # its hole points at the roller
+string_guide_posed = build_string_guide(name="sg_raw").rotate(SG_YAW, axis=(0.0, 0.0, 1.0)).translate((STRING_GUIDE_AT[0], STRING_GUIDE_AT[1], T_BOARD + 0.01), name="string_guide_posed")
 
 bx_c, bz_c = cord_eye
 t1x, t1z = XR + R_ROLL_EFF * math.cos(cord_ab), ZR + R_ROLL_EFF * math.sin(cord_ab)
@@ -113,14 +129,43 @@ dc2 = sweep_along(sketch(YZ.offset(t2x), name="dc2_sk").circle(0.95, center=(0.0
 for dc in [dc1, dc2]:
     dc.material(color="#00cec9", roughness=0.4)
 
-px_t = XS - 28.5 * math.cos(pawl_deg) - 7.5 * math.sin(pawl_deg)
-pz_t = ZS + 28.5 * math.sin(pawl_deg) - 7.5 * math.cos(pawl_deg)
-trig_tail_x = -280.0 - pull_prog * 22.0
-tc1 = sweep_along(sketch(YZ.offset(px_t), name="tc1_sk").circle(0.90, center=(0.0, pz_t)), curve((px_t, 0.0, pz_t), name="tp1").line((-150.0, 0.0, T_BOARD + 27.0)), name="pull_string_inner")
-tc2 = sweep_along(sketch(YZ.offset(-150.0), name="tc2_sk").circle(0.90, center=(0.0, T_BOARD + 27.0)), curve((-150.0, 0.0, T_BOARD + 27.0), name="tp2").line((trig_tail_x, 0.0, T_BOARD + 27.0)), name="pull_string_outer")
-for tc in [tc1, tc2]:
+# Trigger string: sear tail hole -> up the front of the bolt-E roller, over its top -> red guide -> handle.
+hx_s, hz_s = SEAR_STRING_HOLE[0], SEAR_STRING_HOLE[1] - 1.0      # the string's centre, against the hole's lower edge
+px_t = XS + hx_s * math.cos(pawl_deg) + hz_s * math.sin(pawl_deg)
+pz_t = ZS - hx_s * math.sin(pawl_deg) + hz_s * math.cos(pawl_deg)
+RS = GUIDE_ROLLER_OD / 2.0 + 0.9
+gd = math.sqrt((GX - STRING_GUIDE_AT[0]) * (GX - STRING_GUIDE_AT[0]) + STRING_GUIDE_AT[1] * STRING_GUIDE_AT[1])
+gux, guy = (STRING_GUIDE_AT[0] - GX) / gd, STRING_GUIDE_AT[1] / gd      # plan direction, roller -> guide
+SG_HOLE = (STRING_GUIDE_AT[0], STRING_GUIDE_AT[1], T_BOARD + GUIDE_HOLE_Z)
+
+
+def _touch(qx, qz, side):
+    # Where a string from (qx, qz) touches the roller, in the side view; side +1 is the far side going round anticlockwise.
+    dx, dz = qx - GX, qz - GZ
+    a = math.atan2(dz, dx) + side * math.acos(RS / math.sqrt(dx * dx + dz * dz))
+    return GX + RS * math.cos(a), GZ + RS * math.sin(a), a
+
+
+t1x, t1z, a1 = _touch(px_t, pz_t, 1.0)
+t2x, t2z, a2 = _touch(GX - gd, SG_HOLE[2], -1.0)
+if a2 < a1:
+    a2 = a2 + 360.0
+am = 0.5 * (a1 + a2)
+trig_tail = (SG_HOLE[0] + gux * (28.0 + pull_prog * 22.0), SG_HOLE[1] + guy * (28.0 + pull_prog * 22.0), SG_HOLE[2])
+
+
+def _string(path, name):
+    return sweep_along(sketch(path.start_plane, name=name + "_sk").circle(0.90), path, name=name)
+
+
+tc1 = _string(curve((px_t, 0.0, pz_t), name="tp1").line((t1x, 0.0, t1z)), "pull_string_sear")
+tcw = _string(curve((t1x, 0.0, t1z), name="tpw").arc((t2x, 0.0, t2z), via=(GX + RS * math.cos(am), 0.0, GZ + RS * math.sin(am))), "pull_string_wrap")
+tc2 = _string(curve((t2x, 0.0, t2z), name="tp2").line(SG_HOLE), "pull_string_to_guide")
+tc3 = _string(curve(SG_HOLE, name="tp3").line(trig_tail), "pull_string_to_handle")
+trigger_string = [tc1, tcw, tc2, tc3]
+for tc in trigger_string:
     tc.material(color="#ff5252", roughness=0.45)
-pull_handle = cylinder(4.2, 32.0, name="ph_r").translate((0.0, 0.0, -16.0)).rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((trig_tail_x, 0.0, T_BOARD + 27.0), name="rear_pull_handle")
+pull_handle = cylinder(4.2, 32.0, name="ph_r").translate((0.0, 0.0, -16.0)).rotate(90.0, axis=(1.0, 0.0, 0.0)).rotate(SG_YAW, axis=(0.0, 0.0, 1.0)).translate(trig_tail, name="rear_pull_handle")
 pull_handle.material(preset=preset.petg_glossy, color="#D6001C")
 
 bx0 = XP + (-L_BALL - 1.30) * math.cos(psi_arm) + 1.30 * math.sin(psi_arm)
@@ -170,7 +215,7 @@ def verify_floor_flush_rubric_and_clearances():
         assert_true(not ds.overlap and ds.distance > 2.0, msg="Bail coupler too close to %s: %s mm" % (sp.name, ds.distance))
     for bl in bails:
         assert_true(not distance(coupler_posed, bl).overlap, msg="Bail coupler overlaps %s" % bl.name)
-    for obs in [base_board, st_r, st_l, roller_posed, front_bail_pad] + traps_wood:
+    for obs in [base_board, st_r, st_l, roller_posed, front_bail_pad, guide_roller_posed, string_guide_posed] + traps_wood:
         assert_true(not distance(arm_posed, obs).overlap, msg="Arm hits %s at stroke=%s" % (obs.name, stroke))
         assert_true(not distance(coupler_posed, obs).overlap, msg="Coupler hits %s at stroke=%s" % (obs.name, stroke))
         assert_true(not distance(ball, obs).overlap, msg="Ball hits %s at stroke=%s" % (obs.name, stroke))
@@ -179,9 +224,40 @@ def verify_floor_flush_rubric_and_clearances():
     if stroke <= -0.20:
         dsp = distance(arm_posed, pawl_posed)
         assert_true(not dsp.overlap and dsp.distance < 0.85, msg="Sear pawl fails to engage tooth at notch=%s (gap=%s, overlap=%s)" % (notch, dsp.distance, dsp.overlap))
-    if stroke > 0.05:
+    if stroke > -0.04:
+        # From 9.6 deg of pull (stroke -0.04) the nose is below the tooth tips and the arm may go.
         assert_true(not distance(arm_posed, pawl_posed).overlap, msg="Arm hits sear pawl at stroke=%s" % stroke)
+    # The sear, tab and tail clear the stanchions, the board and bolt E's roller wherever the string puts them.
+    for obs in [st_r, st_l, base_board, guide_roller_posed]:
+        assert_true(not distance(pawl_posed, obs).overlap, msg="Sear hits %s at stroke=%s" % (obs.name, stroke))
+    assert_true(not distance(guide_roller_posed, st_r).overlap and not distance(guide_roller_posed, st_l).overlap, msg="bolt-E roller longer than the gap")
+    if stroke <= 0.0:
+        # Cocked: the trigger string runs clear of the arm, the ball and the stanchions.
+        for tc in trigger_string:
+            for obs in [arm_posed, ball, st_r, st_l, base_board]:
+                assert_true(not distance(tc, obs).overlap, msg="%s runs through %s at notch %s, stroke=%s" % (tc.name, obs.name, notch, stroke))
+    if stroke <= -0.20 and notch == 6:
+        # Cocking to notch 6 pushes the arm a little past the notch until the sear clicks in. The cup end meets the
+        # board about 1 deg past (the nose clears the step at the notch itself, so that is room enough); bolt E's
+        # roller must stay out of the way: more than 2 mm below the arm, which is 2 deg at its distance.
+        over = build_throwing_arm(name="arm_over").translate((0.0, 0.0, -W_ARM / 2.0)).rotate(90.0, axis=(1.0, 0.0, 0.0)).rotate(psi_cock - 0.8, axis=(0.0, 1.0, 0.0)).translate((XP, 0.0, ZP), name="arm_overtravel")
+        for obs in [guide_roller_posed, base_board, string_guide_posed, pawl_posed]:
+            assert_true(not distance(over, obs).overlap, msg="arm pushed 0.8 deg past notch 6 hits %s" % obs.name)
+        gap_e = distance(arm_posed, guide_roller_posed)
+        assert_true(not gap_e.overlap and gap_e.distance > 2.0, msg="bolt-E roller only %s mm under the arm at notch 6" % gap_e.distance)
     return arm_posed.volume()
+
+
+def verify_sear_tab():
+    # Pressed down while cocking, the sear turns nose-up until the nose meets the bottom of the notch, about
+    # 3.4 deg; at 3 deg the tail and tab must still be off the board and behind the stanchions.
+    pressed = pose_sear(pawl_raw, -3.0, "sear_pressed")
+    for obs in [st_r, st_l, base_board]:
+        assert_true(not distance(pressed, obs).overlap, msg="pressed sear hits %s" % obs.name)
+    lo, hi = pawl_posed.bbox()
+    assert_true(hi[1] > Y_CHEEK + 9.0 + 4.0, msg="tab reaches only %s mm to the left" % hi[1])
+    assert_true(lo[1] > -7.1, msg="sear sticks out to the right: %s" % lo[1])
+    return hi[1]
 
 
 def _dead_centre():
@@ -205,7 +281,9 @@ def verify_stop_holes():
     # The other holes stop the arm before dead centre, as the first stanchions' front hole did.
     stop_at = STOP_ARM_DEG[stop_deg]
     if stop_deg == 56:
-        assert_true(stop_at >= PSI_DEAD + 2.5, msg="front stop at %s deg is less than 2.5 deg past dead centre (%s)" % (stop_at, PSI_DEAD))
+        # The ball leaves about 0.4 deg past dead centre (analysis/horn_ball_sim.py); with the roller at 22 mm
+        # dead centre is at 54.2 deg, so the 56.4 deg stop still meets the arm after the ball has gone.
+        assert_true(stop_at >= PSI_DEAD + 1.5, msg="front stop at %s deg is less than 1.5 deg past dead centre (%s)" % (stop_at, PSI_DEAD))
         assert_true(stop_at <= PSI_BOARD - 5.0, msg="front stop at %s deg is less than 5 deg short of the horn reaching the board (%s)" % (stop_at, PSI_BOARD))
     else:
         assert_true(stop_at <= PSI_DEAD - 4.0, msg="stop at %s deg is less than 4 deg before dead centre (%s)" % (stop_at, PSI_DEAD))
@@ -227,3 +305,4 @@ def verify_stop_holes():
 test("floor-flush rubric compliance + IMG_4479 spring clearance (>2mm) + 8-pose sweep", verify_floor_flush_rubric_and_clearances, sweep={"stroke": [-0.20, -0.02, 0.06, 0.25, 0.50, 0.75, 0.98, 1.30]})
 test("all 6 ratchet quadrant notches engage gravity sear cleanly + Notches 4-6 < 3 in", verify_floor_flush_rubric_and_clearances, sweep={"notch": [1, 2, 3, 4, 5, 6]})
 test("each stop hole stops the arm where its name says; the front one past dead centre, short of the board", verify_stop_holes, sweep={"stop_deg": [32, 40, 48, 56], "stroke": [1.0]})
+test("the sear's tab reaches out to the left behind the stanchions and clears them and the board when pressed", verify_sear_tab)

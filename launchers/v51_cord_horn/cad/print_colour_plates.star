@@ -1,13 +1,13 @@
 # Bambu Lab H2S plates of every MTC-180 v5.1 part but the arm and the coupler, one plate per colour, so each prints
 # from a single AMS slot with no filament change:
 #   blue   #0086D6, slot 2 -> both stanchions, the stop sleeve and the six spacers
-#   yellow #FCE300, slot 3 -> cord roller and gravity sear
-#   red    #D6001C, slot 1 -> pull handle
+#   yellow #FCE300, slot 3 -> cord roller, gravity sear and bolt E's roller
+#   red    #D6001C, slot 1 -> pull handle and trigger-string guide
 # The arm (print_throwing_arm.star) and the coupler (print_coupler.star) have plates of their own.
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
-load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers")
+load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller")
 load("spacers.star", "build_spacer", "ARM_SPACER_D", "ARM_SPACER_T", "SEAR_SPACER_D", "SEAR_SPACER_T", "COUNT_EACH")
-load("pull_handle.star", "build_pull_handle", "HANDLE_LEN", "HANDLE_W")
+load("pull_handle.star", "build_pull_handle", "build_string_guide", "HANDLE_LEN", "HANDLE_W")
 
 SLOT_RED = 1
 SLOT_BLUE = 2
@@ -30,6 +30,8 @@ SPACER_PITCH = 16.0
 # Yellow: the sear and the roller side by side in the middle of the bed.
 SEAR_CENTRE = (170.0, 160.0)
 ROLLER_AT = (170.0, 190.0)
+GUIDE_ROLLER_AT = (195.0, 190.0)
+STRING_GUIDE_AT = (170.0, 185.0)
 
 
 def place_blue(prefix="mtc180"):
@@ -55,13 +57,17 @@ def place_yellow(prefix="mtc180"):
     sear = pawl.translate((SEAR_CENTRE[0] - (lo[0] + hi[0]) / 2.0, SEAR_CENTRE[1] - (lo[1] + hi[1]) / 2.0, 0.0),
                           name=prefix + "_gravity_sear")
     roller_pl = roller.translate((ROLLER_AT[0], ROLLER_AT[1], 0.0), name=prefix + "_cord_roller")
-    return [roller_pl, sear]
+    guide_roller = build_guide_roller(prefix=prefix + "_gr").translate(
+        (GUIDE_ROLLER_AT[0], GUIDE_ROLLER_AT[1], 0.0), name=prefix + "_guide_roller")
+    return [roller_pl, sear, guide_roller]
 
 
 def place_red(prefix="mtc180"):
     handle = build_pull_handle(name=prefix + "_handle_raw").translate(
         (BED_X / 2.0 - HANDLE_LEN / 2.0, BED_Y / 2.0 - HANDLE_W / 2.0, 0.0), name=prefix + "_pull_handle")
-    return [handle]
+    string_guide = build_string_guide(name=prefix + "_sg_raw").translate(
+        (STRING_GUIDE_AT[0], STRING_GUIDE_AT[1], 0.0), name=prefix + "_string_guide")
+    return [handle, string_guide]
 
 
 TEMPLATE = asset("h2s_hf_petg_basic_4color.3mf")
@@ -69,10 +75,10 @@ PLATES = [
     # (project, plate title, Bambu object name, slot, parts)
     ("mtc180_blue_parts_h2s.3mf", "MTC-180 v5.1 Blue: Stanchions, Stop Sleeve and Spacers (H2S)",
      "blue_stanchions_sleeve_and_spacers", SLOT_BLUE, place_blue()),
-    ("mtc180_yellow_parts_h2s.3mf", "MTC-180 v5.1 Yellow: Roller and Sear (H2S)",
-     "yellow_roller_and_sear", SLOT_YELLOW, place_yellow()),
-    ("mtc180_red_handle_h2s.3mf", "MTC-180 v5.1 Red: Pull Handle (H2S)",
-     "red_pull_handle", SLOT_RED, place_red()),
+    ("mtc180_yellow_parts_h2s.3mf", "MTC-180 v5.1 Yellow: Rollers and Sear (H2S)",
+     "yellow_rollers_and_sear", SLOT_YELLOW, place_yellow()),
+    ("mtc180_red_handle_h2s.3mf", "MTC-180 v5.1 Red: Pull Handle and String Guide (H2S)",
+     "red_handle_and_string_guide", SLOT_RED, place_red()),
 ]
 for project, title, obj, slot, parts in PLATES:
     # One export() is one Bambu object: every part of a plate prints together, layer by layer.
@@ -96,8 +102,9 @@ def verify_colour_plates():
                 assert_true(not c.overlap and c.distance >= 3.0,
                             msg="%s and %s are %s mm apart on the %s plate" % (parts[i].name, parts[j].name, c.distance, colour))
         counts[colour] = len(parts)
-    # Two stanchions, the stop sleeve and three spacers of each kind; the roller and the sear; the handle.
-    assert_true(counts == {"blue": 3 + 2 * COUNT_EACH, "yellow": 2, "red": 1}, msg="parts per plate: %s" % counts)
+    # Two stanchions, the stop sleeve and three spacers of each kind; two rollers and the sear; the handle and
+    # the string guide.
+    assert_true(counts == {"blue": 3 + 2 * COUNT_EACH, "yellow": 3, "red": 2}, msg="parts per plate: %s" % counts)
     return counts
 
 

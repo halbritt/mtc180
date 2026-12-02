@@ -1,6 +1,6 @@
 # Bambu Lab H2S plate of the one-piece spacers alone (spacers.star): three for the arm, three for the sear.
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
-load("stanchion_trigger.star", "build_trigger_and_rollers", "Y_CHEEK")
+load("stanchion_trigger.star", "build_trigger_and_rollers", "Y_CHEEK", "SEAR_W")
 load("throwing_arm.star", "W_ARM")
 load("spacers.star", "build_spacer", "FIRST_LAYER", "LAYER", "BORE_D", "ARM_SPACER_D", "ARM_SPACER_T", "SEAR_SPACER_D",
      "SEAR_SPACER_T", "COUNT_EACH")
@@ -76,8 +76,10 @@ def verify_spacers_fit_between_the_stanchions():
     lo, hi = stop_sleeve.bbox()
     narrow = hi[2] - lo[2]            # the stop sleeve's length: the gap when its nut is tight
     wide = 2.0 * Y_CHEEK              # the gap as drawn
+    # The sear's body between the stanchions; its tab (2026-12-02) stands out behind them and is not in the gap.
     lo, hi = pawl.bbox()
-    sear_w = hi[2] - lo[2]
+    assert_true(hi[2] - lo[2] > SEAR_W, msg="the sear has lost its tab: %s mm" % (hi[2] - lo[2]))
+    sear_w = SEAR_W
     arm_play_narrow = narrow - (W_ARM + 2.0 * ARM_SPACER_T)
     arm_play_wide = wide - (W_ARM + 2.0 * ARM_SPACER_T)
     sear_play_narrow = narrow - (sear_w + 2.0 * SEAR_SPACER_T)
