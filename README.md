@@ -32,7 +32,7 @@ A second, simpler build that shares the same base, flat traps and `mtc180_bail_c
 | 7A | `143 mm` | `124° / 56° / 4.5 m/s` | `1.9 m` | `1.1 m` | `1.6 m` / `2.3 m` |
 | 9A | `164 mm` | `138° / 64° / 3.8 m/s` | `1.1 m` | `0.6 m` | `0.9 m` / `1.4 m` |
 
-*(`mise run sim` prints all 20 positions. These are model numbers: the spring energy (`2.12 J` for three traps) and its torque curve are assumed, not measured, and nothing here has been printed or fired. Calibrate the table on the real machine before Day 2.)*
+*(`mise run sim` prints all 20 positions. These are model numbers: the spring energy (`2.12 J` for three traps) matches one measurement, three traps pulling `1.36 kg` at the coupler's cord hole with the bails upright, but the torque curve is assumed and nothing here has been printed or fired. Calibrate the table on the real machine before Day 2.)*
 
 - **Rail faces:** the ball rides on a 3 mm wide flat face on top of each rail, tilted 20° to lie tangent to the ball, with the contact lines 14.9 mm apart. A dimple at the contact point bears on the face, where a sharp edge would drop into it. The faces do not raise friction; they add 2.4 g to the arm, which costs about 2% of carry in the model.
 - **Day 2 adjustment:** the ball rests against a small backstop block between the rails. Ten holes at 10 mm pitch, and the block's off-centre screw gives 5 mm half-steps when turned round ("A"/"B"), so each step moves the landing point by about 0.1–0.2 m. Moving the ball outward shortens and steepens the throw.
@@ -111,7 +111,7 @@ Metres past the board's front edge, and the ball's speed as it leaves. A stop ho
 | **Notch #2** | `+25.5°` (`4.94"`) | `90°` | **`1.80 m`** / `4.4 m/s` | `1.54 m` / `4.1 m/s` | `0.80 m` / `3.3 m/s` | `0.08 m` / `2.2 m/s` |
 | **Notch #1 (Short)** | `+34.5°` (`5.86"`) | `67°` | `1.03 m` / `3.5 m/s` | `0.75 m` / `3.1 m/s` | `0.10 m` / `2.0 m/s` | — |
 
-- These are model numbers (`2.12 J` assumed for three traps over `180°`). With springs `20%` weaker, full cock at hole `56` lands at `4.4 m`; `20%` stronger, `6.9 m`. Air drag takes off about `4%`. Calibrate on the real machine before Day 2.
+- These are model numbers. The spring energy, `2.12 J` for three traps over `180°`, matches the first measurement (2026-12-01): three traps pull `1.36 kg` at the coupler's cord hole with the bails upright, and the model says `1.35 kg`. How fast the torque rises toward full cock is still assumed, and nothing has been fired yet. With springs `20%` weaker, full cock at hole `56` lands at `4.4 m`; `20%` stronger, `6.9 m`. Air drag takes off about `4%`. Calibrate on the real machine before Day 2.
 - **Strict `< 3"` Day 2 mode:** Notches **#6, #5, and #4** all hold the cocked golf ball strictly within `3.00"` of the floor (`1.08"`, `2.02"`, `2.96"`). Combining Notches `#6/#5/#4` with the four stop holes covers **`1.3 m` to `5.6 m`** without ever exceeding `3.00"` ball height.
 - **Tying the cord:** push the arm down into Notch #6 (`-8.2°`) and tie the non-stretch loop onto the `Ø8.0 mm` horn collar so the bails sit `~2°` off flat back (`171°`); tighten the `M4 × 16` bolt + washer + rear hex nut (a cord `2 mm` too long costs about `0.16 m` at hole `56`).
 - Distances are measured from the board's front edge; the ball leaves the cup about `0.36 m` behind it. `mise run camsim` is the earlier model, with the ball fixed to the arm until the stop and carry measured from the release point.

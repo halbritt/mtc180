@@ -11,9 +11,11 @@ to stay on the cord, the cord goes slack and the arm coasts.
 `--cam R` runs the same model for the previous design, a circular cam of
 effective radius R on the arm (cord wraps the cam, constant lever arm).
 
-Spring model is ASSUMED, not measured: 2.12 J for three traps over 180 deg,
-torque linear in angle, rest torque = 0.5 x cocked torque.  Nothing here has
-been printed or fired.
+Spring model: 2.12 J for three traps over 180 deg, torque linear in angle, rest
+torque = 0.5 x cocked torque.  Measured 2026-12-01 on the printed coupler: three
+traps pull 1.36 kg at the cord eye with the bails upright (model 1.354 kg).  For
+a linear spring that fixes the energy (torque at 90 deg x pi = 2.13 J); the
+slope, the 0.5 ratio, is still assumed.  Nothing has been fired yet.
 
     mise run camsim                                # range table for the geometry in cad/*.star
     mise run camsim -- --cam 96.5 --th-cock 156    # the old cam, as it was drawn

@@ -11,8 +11,10 @@ Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation 
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
 
 What the model leaves out: air drag (see --drag), the arm's stop taking a finite distance, the ball touching
-anything but the cup, and all of the spring uncertainty that `cam_launch_sim.py` describes. The spring energy
-(2.12 J for three traps) is ASSUMED, not measured. Nothing here has been checked against a real shot.
+anything but the cup, and the spring uncertainty that `cam_launch_sim.py` describes. The spring energy (2.12 J
+for three traps) agrees with one measurement, three traps pulling 1.36 kg at the cord eye with the bails upright
+(2026-12-01); how the torque rises toward full cock is still assumed. Nothing here has been checked against a
+real shot.
 
     mise run hornsim                  # stop-angle sweep at full cock, with the sensitivity cases
     mise run hornsim -- --retain      # check: a cup the ball cannot leave reproduces cam_launch_sim.py
@@ -406,7 +408,7 @@ def main():
     free, rows = sweep(m, stops)
     print("notch %d: arm latched at %+.1f deg, bails at %.1f deg; horn dead centre at arm %.1f deg; horn tip on the board at %.1f deg" % (
         a.notch, m.psi_cock, m.kin.at(m.psi_cock)[0], m.kin.psi_dead, m.psi_board))
-    print("cup: %s; friction %.2f; spring energy %.2f J (assumed)" % ("outer wall added, ball cannot leave (check case)" if a.retain else "as drawn, 6.3 mm outer lip", a.mu, m.e))
+    print("cup: %s; friction %.2f; spring energy %.2f J (three traps measured 1.36 kg at the eye at 90 deg, about 2.13 J)" % ("outer wall added, ball cannot leave (check case)" if a.retain else "as drawn, 6.3 mm outer lip", a.mu, m.e))
     print("no stop: " + describe(free))
     print("         the bare arm then runs on to %.1f deg and is turned back by the %s%s" % (
         free["psi_max"], free["arm_end"], " with %.2f J left" % free["arm_hit_j"] if free["arm_end"] != "cord" else ""))

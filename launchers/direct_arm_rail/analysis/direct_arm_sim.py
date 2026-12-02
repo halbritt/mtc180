@@ -5,8 +5,9 @@ The arm is rigid; the ball either rolls without slipping on the two rail faces o
 without friction (the two limits of what the real ball can do). Spring torque falls linearly
 from the cocked value to `ratio` times that at rest; total spring energy over 180 deg is `E`.
 
-ASSUMPTIONS THAT ARE NOT MEASURED: E = 2.12 J for three traps (the repo's working figure) and
-ratio = 0.5. Measure the traps (pull the bail with a luggage scale at 0/90/180 deg) and rerun.
+E = 2.12 J for three traps agrees with a measurement (2026-12-01): three traps pull 1.36 kg at the
+coupler's cord eye, 50.8 mm from the hinge, with the bails upright, which is 2.13 J for a linear
+spring. NOT MEASURED: ratio = 0.5. Pull the bails with a luggage scale near 0 and 171 deg and rerun.
 
     uv run --with numpy --with scipy python3 launchers/direct_arm_rail/analysis/direct_arm_sim.py
 """
