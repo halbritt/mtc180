@@ -15,6 +15,7 @@ cadpole test launchers/v51_cord_horn/cad/print_coupler.star
 cadpole test launchers/v51_cord_horn/cad/print_colour_plates.star
 cadpole test launchers/v51_cord_horn/cad/print_blue_yellow_red_plate.star
 cadpole test launchers/v51_cord_horn/cad/print_changed_parts_plate.star
+cadpole test launchers/v51_cord_horn/cad/print_coupler_4trap.star
 """
 
 [tasks.export]
@@ -101,6 +102,14 @@ uv run --with pillow --with numpy python3 launchers/shared/scripts/crop_gif.py l
 cadpole animate launchers/direct_arm_rail/cad/installed_direct.star --frames 64 --size 1080x780 --view product --lighting product --backdrop studio --no-grid -o launchers/direct_arm_rail/exports/mtc180_direct_launch.gif
 uv run --with pillow --with numpy python3 launchers/shared/scripts/crop_gif.py launchers/direct_arm_rail/exports/mtc180_direct_launch.gif launchers/direct_arm_rail/docs/images/mtc180_direct_launch.gif
 """
+
+[tasks.four-traps]
+description = "Scale the horn model to a measured three-trap shot (--shot METRES) and say what four traps side by side would throw"
+run = "uv run --with numpy python3 launchers/v51_cord_horn/analysis/four_traps.py"
+
+[tasks.four-trap-coupler-plate]
+description = "Rebuild the H2S plate of the four-trap bail coupler (orange PETG, AMS slot 4): project and Studio-sliced .gcode.3mf"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_coupler_4trap.star mtc180_coupler_4trap_h2s 4"
 
 [tasks.fea]
 description = "Run CalculiX 2.23 C3D8I two-phase FDM PETG (solid shell + 15% gyroid) FEA on v5 bail coupler & throwing arm"

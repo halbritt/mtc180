@@ -13,12 +13,14 @@ pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees
 What the model leaves out: air drag (see --drag), the arm's stop taking a finite distance, the ball touching
 anything but the cup, and the spring uncertainty that `cam_launch_sim.py` describes. The spring energy (2.12 J
 for three traps) agrees with one measurement, three traps pulling 1.36 kg at the cord eye with the bails upright
-(2026-12-01); how the torque rises toward full cock is still assumed. Nothing here has been checked against a
-real shot.
+(2026-12-01); how the torque rises toward full cock is still assumed. Real shots fall short of it: the third-version
+build, at notch 6 behind the front hole, went less than 5 m against the model's 5.8 m (2026-12-02).
+`four_traps.py` scales the model to a measured shot and says what a fourth trap would add.
 
     mise run hornsim                  # stop-angle sweep at full cock, with the sensitivity cases
     mise run hornsim -- --retain      # check: a cup the ball cannot leave reproduces cam_launch_sim.py
     mise run hornsim -- --notch 5     # another notch
+    mise run hornsim -- --traps 4     # four traps side by side on the four-trap coupler
 """
 import argparse
 import ast
@@ -108,8 +110,12 @@ class Kinematics:
 
 
 class Model:
-    def __init__(self, notch=6, mu=0.3, e=base.E_SPRING, ratio=base.RATIO, retain=False, k=1.0e6, zeta=0.3,
-                 cord_extra=0.0):
+    def __init__(self, notch=6, mu=0.3, e=None, ratio=base.RATIO, retain=False, k=1.0e6, zeta=0.3,
+                 cord_extra=0.0, traps=3):
+        # Each trap adds its spring and its share of the bail side (bail wires, coupler, screws) alike.
+        e = base.E_SPRING * traps / 3.0 if e is None else e
+        self.i_bail = I_BAIL * traps / 3.0
+        self.traps = traps
         self.psi_cock = base.NOTCH_PSIS[notch - 1]
         cord = base.cord_len(base.TH_COCK_FULL, base.NOTCH_PSIS[5]) + cord_extra
         self.kin = Kinematics(self.psi_cock, cord=cord)
@@ -200,8 +206,9 @@ class Model:
         tension = 0.0
         if taut:
             tq = self.spring(th_c)
-            acc = (-h1 * tq + self.arm_gravity(psi) - I_BAIL * h1 * h2 * w * w + t_arm) / (I_ARM + I_BAIL * h1 * h1)
-            tension = (tq + I_BAIL * (h1 * acc + h2 * w * w)) / lev_b
+            i_bail = self.i_bail
+            acc = (-h1 * tq + self.arm_gravity(psi) - i_bail * h1 * h2 * w * w + t_arm) / (I_ARM + i_bail * h1 * h1)
+            tension = (tq + i_bail * (h1 * acc + h2 * w * w)) / lev_b
             if tension < 0.0 or loose:
                 taut, th, wb, tension = False, th_c, h1 * w, 0.0
             else:
@@ -212,13 +219,13 @@ class Model:
             w += (self.arm_gravity(psi) + t_arm) / I_ARM * dt
             psi += w * dt
             if th > base.TH_REST:
-                wb -= self.spring(th) / I_BAIL * dt
+                wb -= self.spring(th) / self.i_bail * dt
                 th += math.degrees(wb * dt)
                 if th <= base.TH_REST:
                     th, wb = base.TH_REST, 0.0
             th_c, h1, h2, lev_b, loose = kin.at(math.degrees(psi))
             if not loose and th <= th_c:               # the bails take up the slack: the cord snaps taut
-                w = (I_ARM * w + I_BAIL * h1 * wb) / (I_ARM + I_BAIL * h1 * h1)
+                w = (I_ARM * w + self.i_bail * h1 * wb) / (I_ARM + self.i_bail * h1 * h1)
                 th, wb, taut = th_c, h1 * w, True
         s[0], s[1], s[2], s[3], s[4] = psi, w, th, wb, taut
         return tension
@@ -252,7 +259,7 @@ class Model:
             cord_peak = max(cord_peak, self.arm_step(s, t_arm, dt))
             for limit, what in ((stop_rad, "stop"), (board_rad, "board")):
                 if limit is not None and s[0] >= limit:
-                    hit = (what, 0.5 * (I_ARM + I_BAIL * self.kin.at(math.degrees(limit))[1] ** 2) * s[1] ** 2)
+                    hit = (what, 0.5 * (I_ARM + self.i_bail * self.kin.at(math.degrees(limit))[1] ** 2) * s[1] ** 2)
                     s[0], s[1], s[3] = limit, 0.0, 0.0
                     return
 
@@ -400,15 +407,16 @@ def main():
     ap.add_argument("--retain", action="store_true", help="check case: give the cup an outer wall the ball cannot climb")
     ap.add_argument("--drag", type=float, default=0.45, help="drag coefficient used for the with-air figures")
     ap.add_argument("--quick", action="store_true", help="only the stop-angle sweep")
+    ap.add_argument("--traps", type=int, default=3, help="mousetraps on the coupler (3, or 4 on the four-trap coupler)")
     a = ap.parse_args()
 
-    m = Model(notch=a.notch, mu=a.mu, retain=a.retain)
+    m = Model(notch=a.notch, mu=a.mu, retain=a.retain, traps=a.traps)
     lo = int(math.ceil(max(m.psi_cock + 6.0, 10.0)))
     stops = [float(s) for s in range(lo, int(m.psi_board) + 1)]
     free, rows = sweep(m, stops)
     print("notch %d: arm latched at %+.1f deg, bails at %.1f deg; horn dead centre at arm %.1f deg; horn tip on the board at %.1f deg" % (
         a.notch, m.psi_cock, m.kin.at(m.psi_cock)[0], m.kin.psi_dead, m.psi_board))
-    print("cup: %s; friction %.2f; spring energy %.2f J (three traps measured 1.36 kg at the eye at 90 deg, about 2.13 J)" % ("outer wall added, ball cannot leave (check case)" if a.retain else "as drawn, 6.3 mm outer lip", a.mu, m.e))
+    print("cup: %s; friction %.2f; %d traps, spring energy %.2f J (three traps measured 1.36 kg at the eye at 90 deg, about 2.13 J)" % ("outer wall added, ball cannot leave (check case)" if a.retain else "as drawn, 6.3 mm outer lip", a.mu, a.traps, m.e))
     print("no stop: " + describe(free))
     print("         the bare arm then runs on to %.1f deg and is turned back by the %s%s" % (
         free["psi_max"], free["arm_end"], " with %.2f J left" % free["arm_hit_j"] if free["arm_end"] != "cord" else ""))
@@ -457,19 +465,19 @@ def main():
     print("every notch, metres past the front edge (speed m/s, angle up):")
     print("  notch   " + "".join("hole %-19d" % n for n in names))
     for notch in range(6, 0, -1):
-        got = at_stops(Model(notch=notch, mu=a.mu), hole_angles)
+        got = at_stops(Model(notch=notch, mu=a.mu, traps=a.traps), hole_angles)
         print("    %d     %s" % (notch, "    ".join("%5.2f (%4.2f, %4.1f)" % (g["beyond"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
 
     print()
     print("sensitivity: earliest best stop, and what each hole gives (metres past the front edge)")
     print("  case                      best stop    there   " + "".join("hole %-5d" % n for n in names))
     cases = [("as above", {}), ("no friction", dict(mu=0.0)), ("friction 0.6", dict(mu=0.6)),
-             ("springs -20%", dict(e=base.E_SPRING * 0.8)), ("springs +20%", dict(e=base.E_SPRING * 1.2)),
+             ("springs -20%", dict(e=base.E_SPRING * a.traps / 3.0 * 0.8)), ("springs +20%", dict(e=base.E_SPRING * a.traps / 3.0 * 1.2)),
              ("rest/cocked torque 0.3", dict(ratio=0.3)), ("rest/cocked torque 0.7", dict(ratio=0.7)),
              ("softer contact (k/5)", dict(k=2.0e5)), ("bouncier contact", dict(zeta=0.1)),
              ("cord 2 mm long", dict(cord_extra=2.0))]
     for label, kw in cases:
-        mm_ = Model(notch=a.notch, **dict(dict(mu=a.mu), **kw))
+        mm_ = Model(notch=a.notch, **dict(dict(mu=a.mu, traps=a.traps), **kw))
         _, rr = sweep(mm_, stops)
         got = {s_: r_ for s_, r_ in zip(stops, rr) if r_ is not None}
         top = max(r_["beyond"] for r_ in got.values())

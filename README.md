@@ -173,6 +173,27 @@ The first build threw the ball about `4.2 m`. Four things changed, from what the
 
 **4 h 5 min, 178 g** (blue 165.7 g, yellow 9.4 g, red 2.5 g), **printed by object**: blue (slot 2), yellow (slot 3), then red (slot 1), **2 filament changes**. Red PETG Basic must be in slot 1 before the red object starts. Do not move the parts in Bambu Studio: the layout keeps the 81 mm by-object clearance. `mise run changed-parts-plate` rebuilds it (`launchers/v51_cord_horn/cad/print_changed_parts_plate.star`). Everything else from the first build stays: the arm, the coupler, the stop sleeve, the cord roller, the spacers and the pull handle. The new stanchions fit the same foot screw holes, so the board does not need redrilling. The sear prints with its tab standing up, `31 mm` tall, so it is the tallest part on the plate.
 
+### Four traps (2026-12-02)
+
+With the third-version parts, the launcher still fell short of `5 m` at notch 6 behind the front hole, where the model says `5.82 m`. The spring energy was measured, so the loss lies between the springs and the ball: friction, cord stretch, flex. `launchers/v51_cord_horn/analysis/four_traps.py` lumps it into one factor, the share of the modelled energy that reaches the shot, and finds that factor from a measured three-trap shot. A fourth trap adds its spring and its share of the bails and coupler alike. In the model, distance then rises about in step with the spring energy, so a fourth trap adds about a third:
+
+| Three traps, notch 6, hole `56` | Four traps, same losses | Peak cord pull | Cord while cocked | Arm meets the stop with |
+| --- | --- | --- | --- | --- |
+| `3.58 m` | `4.95 m` | `266 N` | `47 N` | `0.29 J` |
+| `3.90 m` | `5.38 m` | `286 N` | `50 N` | `0.31 J` |
+| `4.22 m` | `5.80 m` | `307 N` | `54 N` | `0.34 J` |
+| `4.55 m` | `6.23 m` | `327 N` | `58 N` | `0.36 J` |
+| `4.86 m` | `6.65 m` | `348 N` | `61 N` | `0.38 J` |
+| `5.82 m` (the model, no losses) | `7.93 m` | `410 N` | `72 N` | `0.45 J` |
+
+Four traps reach `5 m` if three reached `3.6 m` or more. `mise run four-traps -- --shot 4.6` runs it for a measured shot (metres past the board's front edge, to the first bounce) and gives four traps' range table. `mise run hornsim -- --traps 4` is the full model with four traps.
+
+- **The traps:** four Victor traps butted side by side, the joint between the middle two on the board's centre line. Each trap's centre line is `23.1 mm` or `69.2 mm` from the board's centre line, and the outer traps' sides are `9.8 mm` from the board's edges. The hinge line stays where it is, so the trap screws go `19.8 mm` and `88.2 mm` from the front edge on each trap's centre line. The three traps already there move `23.1 mm` sideways, so drill new pilot holes. Strip the new trap the same way: off with the bait pedal and the loose trigger wire, springs untouched.
+- **The coupler:** the [four-trap coupler](https://artifact.harm.org/g3s6d7/mtc180_coupler_4trap_h2s.gcode.3mf?download=1) ([project](https://artifact.harm.org/g3s6d7/mtc180_coupler_4trap_h2s.3mf?download=1)) is the three-trap one a trap wider: `193 mm` long, `8` `M4 × 6` screws with washers, the cord eye on the centre line at the same radius. **39 min, 20 g** of orange PETG Basic from slot 4. The drive cord, the arm and the stanchions stay as they are. `mise run four-trap-coupler-plate` rebuilds it (`launchers/v51_cord_horn/cad/print_coupler_4trap.star`). The assembly's tests run its eight poses with four traps too (`cadpole test -p traps=4`): the coupler clears every spring and bail and stays on the board.
+- **The rubber landing strip** runs across all four traps, about `190 mm`.
+- **Loads:** keep the drive cord doubled. Two knotted strands of `100 lb` braid hold about `445 N`; the peak is about `325 N` at the losses of a `4.5 m` three-trap shot, `410 N` with none. Carry a spare cord tied to length. The cord holds less while cocked than the first build's `84 N`, so the sear is fine, but cocking and the trigger pull get about a third heavier than with three traps. The arm meets the stop more gently than at holes `48` and `40` with three traps.
+- **Day 2:** the low end stays where it is. Notch 4 behind hole `32`, the shortest throw within the 3-inch rule, goes `1.3 m` with four traps at the losses of a `4.5 m` three-trap shot.
+
 ### Blue, yellow and red on one plate (by object)
 
 [Sliced plate, ready to print](https://artifact.harm.org/0nt6fe/mtc180_blue_yellow_red_h2s.gcode.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.gcode.3mf`) · [Editable Bambu Studio project](https://artifact.harm.org/0nt6fe/mtc180_blue_yellow_red_h2s.3mf?download=1) (`launchers/v51_cord_horn/exports/mtc180_blue_yellow_red_h2s.3mf`)

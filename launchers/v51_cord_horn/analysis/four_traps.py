@@ -1,0 +1,80 @@
+"""What a fourth trap adds, scaled to a measured three-trap shot.
+
+The third-version build fell short of 5 m at notch 6 behind the front stop hole (2026-12-02), where
+`horn_ball_sim.py` says 5.8 m. The spring energy itself was measured (2026-12-01), so the shortfall is
+somewhere between the springs and the ball: friction at the roller and pivots, the cord stretching, the arm
+flexing, the bails slapping the board. This script lumps all of it into one factor k, the share of the
+modelled spring energy that reaches the shot, and finds k from a measured three-trap distance. It then
+runs four traps side by side with the same k. A fourth trap adds its spring and its share of the bail side
+(bail wires, coupler, screws) alike.
+
+    mise run four-traps                       # the table, for k from 1.0 down to 0.6
+    mise run four-traps -- --shot 4.6         # a three-trap shot of 4.6 m past the board's front edge
+"""
+import argparse
+import math
+import pathlib
+import sys
+from multiprocessing import Pool
+
+import numpy as np
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import horn_ball_sim as hb  # noqa: E402
+
+base = hb.base
+HOLES = (56, 48, 40, 32)
+KS = (1.0, 0.9, 0.85, 0.8, 0.75, 0.7, 0.65, 0.6)
+
+
+def shot(args):
+    """One shot: (traps, k, notch, hole) -> results at that stop hole."""
+    traps, k, notch, hole = args
+    m = hb.Model(notch=notch, traps=traps, e=base.E_SPRING * traps / 3.0 * k)
+    r = hb.at_stops(m, [hb.stop_angle(hb.STOP_HOLES[hole])])[0]
+    th0, _, _, lev_b, _ = m.kin.at(m.psi_cock)
+    if r is None:
+        return dict(beyond=float("nan"), air=float("nan"), speed=float("nan"), cord=float("nan"), hit=float("nan"),
+                    hold=m.spring(th0) / lev_b)
+    return dict(beyond=r["beyond"], air=hb.flight(r["x"], r["z"], r["vx"], r["vz"], cd=0.45)["beyond"],
+                speed=r["speed"], cord=r["cord_peak"], hit=r["arm_hit_j"], hold=m.spring(th0) / lev_b)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--shot", type=float, help="a measured three-trap shot at notch 6, front hole: metres past the board's front edge")
+    a = ap.parse_args()
+
+    jobs = [(t, k, 6, 56) for t in (3, 4) for k in KS]
+    with Pool() as pool:
+        res = dict(zip(jobs, pool.map(shot, jobs)))
+    print("notch 6, front hole (56), metres past the board's front edge to the first bounce; 'air' with drag (Cd 0.45)")
+    print("    k    3 traps  (air)   m/s  peak cord N  cocked N  |  4 traps  (air)   m/s  peak cord N  cocked N  stop J")
+    for k in KS:
+        p, q = res[(3, k, 6, 56)], res[(4, k, 6, 56)]
+        print("  %.2f    %5.2f  (%5.2f)  %4.2f     %4.0f       %4.0f    |   %5.2f  (%5.2f)  %4.2f     %4.0f       %4.0f     %4.2f" % (
+            k, p["beyond"], p["air"], p["speed"], p["cord"], p["hold"], q["beyond"], q["air"], q["speed"], q["cord"], q["hold"], q["hit"]))
+    d3 = np.array([res[(3, k, 6, 56)]["beyond"] for k in KS])
+    d4 = np.array([res[(4, k, 6, 56)]["beyond"] for k in KS])
+    need = float(np.interp(5.0, d4[::-1], d3[::-1]))
+    print()
+    print("four traps reach 5 m if three traps reach %.2f m (same k)" % need)
+
+    if a.shot is None:
+        return
+    k = float(np.interp(a.shot, d3[::-1], np.array(KS)[::-1]))
+    print()
+    print("a three-trap shot of %.2f m is k = %.2f; four traps at that k:" % (a.shot, k))
+    jobs = [(4, k, n, h) for n in (6, 5, 4) for h in HOLES]
+    with Pool() as pool:
+        got = dict(zip(jobs, pool.map(shot, jobs)))
+    print("  notch   " + "".join("hole %-6d" % h for h in HOLES))
+    for n in (6, 5, 4):
+        print("    %d    " % n + "".join("%6.2f     " % got[(4, k, n, h)]["beyond"] for h in HOLES))
+    g = got[(4, k, 6, 56)]
+    print("  notch 6, hole 56: %.2f m/s, peak cord %.0f N, cord %.0f N while cocked, arm meets the stop with %.2f J" % (
+        g["speed"], g["cord"], g["hold"], g["hit"]))
+
+
+if __name__ == "__main__":
+    main()

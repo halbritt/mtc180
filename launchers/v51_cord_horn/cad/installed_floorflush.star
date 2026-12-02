@@ -9,7 +9,7 @@
 #      holes (48, 40, 32 deg) stop the arm before dead centre for shorter, steeper throws.
 #   6. Zero rubber bands: gravity-counterweighted ratchet sear verified across all 6 range notches + rear pull-string.
 
-load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "R_PULL", "X_M4", "M4_YS")
+load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "WIRE_HALF_CC", "Z_WIRE", "R_PULL", "X_M4", "M4_YS", "trap_centres", "coupler_half_width")
 load("throwing_arm.star", "build_throwing_arm", "L_BALL", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H", "NOTCH_PSIS")
 load("linkage.star", "XH", "R_ROLL_EFF", "TH_REST", "TH_COCK_FULL", "cord_path", "bail_angle")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R", "GUIDE_HOLE", "GUIDE_ROLLER_OD", "GUIDE_ROLLER_LEN", "SEAR_STRING_HOLE")
@@ -18,6 +18,7 @@ load("pull_handle.star", "build_string_guide", "GUIDE_HOLE_Z")
 stop_deg = param("stop_deg", 56, min=32, max=56, step=8, doc="Stop hole, named by the arm angle at which the sleeve stops the arm (56 = front, longest throw; 48, 40, 32)")
 notch = param("notch", 6, min=1, max=6, step=1, doc="Ratchet sear range notch (6 = max throw, 1 = short; see `mise run camsim`)")
 stroke = param("stroke", -0.20, min=-0.20, max=1.40, step=0.02)
+traps = param("traps", 3, min=3, max=4, step=1, doc="Mousetraps butted side by side on the board; 4 takes the four-trap coupler (2026-12-02)")
 
 ZH = T_BOARD + 8.0 + 3.50
 NOTCH_LIST = list(reversed(NOTCH_PSIS))
@@ -34,12 +35,13 @@ _, cord_eye, cord_ab, cord_post, cord_ah = cord_path(theta_bail, psi_arm, LINK)
 base_board = box(470.0, 204.0, T_BOARD, at=(-292.0, -102.0, 0.0), name="floor_flush_base_board")
 base_board.material(color="#c79c6b", roughness=0.48)
 
-front_bail_pad = box(18.0, 144.0, 2.20, at=(XH + 31.0, -72.0, T_BOARD + 8.02), name="front_bail_rubber_pad")
+PAD_HALF = TRAP_PITCH * traps / 2.0 + 2.775     # the rubber strip runs 2.8 mm past the outer traps' sides
+front_bail_pad = box(18.0, 2.0 * PAD_HALF, 2.20, at=(XH + 31.0, -PAD_HALF, T_BOARD + 8.02), name="front_bail_rubber_pad")
 front_bail_pad.material(color="#2d3436", roughness=0.9)
 
 bails, traps_wood, springs_fixed, springs_moving = [], [], [], []
 c45 = 3.0 * math.cos(45.0)
-for idx, yc in enumerate([-TRAP_PITCH, 0.0, TRAP_PITCH]):
+for idx, yc in enumerate(trap_centres(traps)):
     t = str(idx + 1)
     tb = box(98.4, 46.1, 8.0, at=(XH - 49.2, yc - 23.05, T_BOARD + 0.01), name="victor_wood_" + t)
     tb.material(color="#e0bc87", roughness=0.6)
@@ -66,7 +68,7 @@ for idx, yc in enumerate([-TRAP_PITCH, 0.0, TRAP_PITCH]):
     sp_leg.material(preset=preset.steel, color="#2f3640")
     springs_moving.append(sp_leg)
 
-coupler_posed = build_bail_coupler(name="coupler_raw").translate((0.0, 0.0, -Z_WIRE)).rotate(-theta_bail, axis=(0.0, 1.0, 0.0)).translate((XH, 0.0, ZH), name="mtc180_bail_coupler_posed")
+coupler_posed = build_bail_coupler(name="coupler_raw", traps=traps).translate((0.0, 0.0, -Z_WIRE)).rotate(-theta_bail, axis=(0.0, 1.0, 0.0)).translate((XH, 0.0, ZH), name="mtc180_bail_coupler_posed")
 arm_posed = (
     build_throwing_arm(name="arm_raw")
     .translate((0.0, 0.0, -W_ARM / 2.0))
@@ -210,6 +212,10 @@ def verify_floor_flush_rubric_and_clearances():
     for fl_part in traps_wood + [st_r, st_l]:
         df = distance(fl_part, base_board)
         assert_true(not df.overlap and df.distance < 0.05, msg="%s not flat on floor-flush board (gap=%s)" % (fl_part.name, df.distance))
+    # Every trap, the rubber strip and the coupler at any angle stay inside the board's 204 mm width, 3 mm in.
+    for part in traps_wood + [front_bail_pad, coupler_posed]:
+        lo_p, hi_p = part.bbox()
+        assert_true(lo_p[1] >= -99.0 and hi_p[1] <= 99.0, msg="%s reaches past the board's side: y %s .. %s" % (part.name, lo_p[1], hi_p[1]))
     for sp in springs_moving + springs_fixed:
         ds = distance(coupler_posed, sp)
         assert_true(not ds.overlap and ds.distance > 2.0, msg="Bail coupler too close to %s: %s mm" % (sp.name, ds.distance))
@@ -306,3 +312,4 @@ test("floor-flush rubric compliance + IMG_4479 spring clearance (>2mm) + 8-pose 
 test("all 6 ratchet quadrant notches engage gravity sear cleanly + Notches 4-6 < 3 in", verify_floor_flush_rubric_and_clearances, sweep={"notch": [1, 2, 3, 4, 5, 6]})
 test("each stop hole stops the arm where its name says; the front one past dead centre, short of the board", verify_stop_holes, sweep={"stop_deg": [32, 40, 48, 56], "stroke": [1.0]})
 test("the sear's tab reaches out to the left behind the stanchions and clears them and the board when pressed", verify_sear_tab)
+test("four traps side by side: the wider coupler clears every spring and bail, stays on the board, 8-pose sweep", verify_floor_flush_rubric_and_clearances, sweep={"traps": [4], "stroke": [-0.20, -0.02, 0.06, 0.25, 0.50, 0.75, 0.98, 1.30]})
