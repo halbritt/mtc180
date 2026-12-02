@@ -14,9 +14,10 @@ give the check. From the side (IMG_4541) the ball stays seated to about 29 degre
 arm's 6.3 mm lip and leaves at 56 degrees up. That clip's frame steps are uneven, so its speed is not used.
 Two other clips (IMG_4540 at 240 frames a second, IMG_4538 at 120 with its sound) time the flight at 1.27-1.28 s,
 so the ball left at about 6.1 m/s upward and 7.3 m/s in all. With the lip as drawn and the full spring energy
-the model says 8.9 m/s at 43 degrees. With the lip 1.5 mm lower and 75% of the energy it says 7.5 m/s at 55
-degrees, and the shot lands 4.9 m past the board's front edge, as measured. LIP_DROP carries the 1.5 mm into
-every run; the energy share is --energy, 1.0 unless given. Part of the missing quarter may be the cock: in the
+the model says 8.9 m/s at 43 degrees. A 3-D fit of the downrange clip's flight puts that throw's first landing
+4.5 m from the rest spot, 4.0 m past the board's front edge, after leaving at 6.7-7.1 m/s and 58-60 degrees up.
+The filmed throws fit the lip about 1.5 mm lower and about 70% (65-75%) of the energy. LIP_DROP carries the 1.5 mm into
+every run; the energy share is --energy, 1.0 unless given. Part of the missing energy may be the cock: in the
 side clip the latched arm sits about 4 degrees above notch 6, which leaves about 12% of the spring work unwound.
 Between 4 and 6.5 mm of lip the launch angle falls from 70 to 43 degrees: on that cliff, small differences in
 how the ball sits move a shot by metres. The arm now has 3 mm more lip (cad/throwing_arm.star), which keeps the
@@ -443,7 +444,7 @@ def main():
     ap.add_argument("--traps", type=int, default=3, help="mousetraps on the coupler (3, or 4 on the four-trap coupler)")
     ap.add_argument("--first-arm", action="store_true", help="the first arm's 6.3 mm lip instead of the raised one")
     ap.add_argument("--lip-drop", type=float, default=LIP_DROP, help="mm the printed lip acts lower than drawn (fitted: %.1f)" % LIP_DROP)
-    ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the filmed shots fit 0.75)")
+    ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the filmed shots fit about 0.70)")
     a = ap.parse_args()
 
     cup = dict(mu=a.mu, traps=a.traps, lip=LIP_FIRST if a.first_arm else LIP_RAISED, lip_drop=a.lip_drop,
