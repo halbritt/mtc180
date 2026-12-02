@@ -9,14 +9,18 @@ driving it.
 
 The lip decides the launch angle. Late in the swing the ball is flung outward along the arm, climbs the lip and
 leaves with that outward speed added, which tips its flight upward. A little climbing helps; too much sends the
-ball up steeply and short. A slow-motion video of a four-trap shot at notch 6 behind the front hole (IMG_4541,
-2026-12-02, 120 frames a second) gives the check. The arm and bails kept to this model's timing frame by frame,
-so the springs deliver their energy. The ball stayed seated to about 29 degrees of arm, rolled over the first
-arm's 6.3 mm lip in the next frame, and left at 8.6 m/s and 56 degrees up. With that lip as drawn the model says
-8.9 m/s at 43 degrees. With the lip 1.5 mm lower it says 8.7 m/s at 56 degrees, matching the video, so LIP_DROP
-carries that 1.5 mm into every run. Between 4 and 6.5 mm of lip the launch angle falls from 70 to 43 degrees: on
-that cliff, small differences in how the ball sits move a shot by metres. The arm now has 3 mm more lip
-(cad/throwing_arm.star), which keeps the ball off the cliff.
+ball up steeply and short. Slow-motion videos of four-trap shots at notch 6 behind the front hole (2026-12-02)
+give the check. From the side (IMG_4541) the ball stays seated to about 29 degrees of arm, rolls over the first
+arm's 6.3 mm lip and leaves at 56 degrees up. That clip's frame steps are uneven, so its speed is not used.
+Two other clips (IMG_4540 at 240 frames a second, IMG_4538 at 120 with its sound) time the flight at 1.27-1.28 s,
+so the ball left at about 6.1 m/s upward and 7.3 m/s in all. With the lip as drawn and the full spring energy
+the model says 8.9 m/s at 43 degrees. With the lip 1.5 mm lower and 75% of the energy it says 7.5 m/s at 55
+degrees, and the shot lands 4.9 m past the board's front edge, as measured. LIP_DROP carries the 1.5 mm into
+every run; the energy share is --energy, 1.0 unless given. Part of the missing quarter may be the cock: in the
+side clip the latched arm sits about 4 degrees above notch 6, which leaves about 12% of the spring work unwound.
+Between 4 and 6.5 mm of lip the launch angle falls from 70 to 43 degrees: on that cliff, small differences in
+how the ball sits move a shot by metres. The arm now has 3 mm more lip (cad/throwing_arm.star), which keeps the
+ball off the cliff.
 
 Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
@@ -439,9 +443,11 @@ def main():
     ap.add_argument("--traps", type=int, default=3, help="mousetraps on the coupler (3, or 4 on the four-trap coupler)")
     ap.add_argument("--first-arm", action="store_true", help="the first arm's 6.3 mm lip instead of the raised one")
     ap.add_argument("--lip-drop", type=float, default=LIP_DROP, help="mm the printed lip acts lower than drawn (fitted: %.1f)" % LIP_DROP)
+    ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the filmed shots fit 0.75)")
     a = ap.parse_args()
 
-    cup = dict(mu=a.mu, traps=a.traps, lip=LIP_FIRST if a.first_arm else LIP_RAISED, lip_drop=a.lip_drop)
+    cup = dict(mu=a.mu, traps=a.traps, lip=LIP_FIRST if a.first_arm else LIP_RAISED, lip_drop=a.lip_drop,
+               e=base.E_SPRING * a.traps / 3.0 * a.energy)
     m = Model(notch=a.notch, retain=a.retain, **cup)
     lo = int(math.ceil(max(m.psi_cock + 6.0, 10.0)))
     stops = [float(s) for s in range(lo, int(m.psi_board) + 1)]
@@ -507,7 +513,7 @@ def main():
     print("sensitivity: earliest best stop, and what each hole gives (metres from the ball's rest spot)")
     print("  case                      best stop    there   " + "".join("hole %-5d" % n for n in names))
     cases = [("as above", {}), ("no friction", dict(mu=0.0)), ("friction 0.6", dict(mu=0.6)),
-             ("springs -20%", dict(e=base.E_SPRING * a.traps / 3.0 * 0.8)), ("springs +20%", dict(e=base.E_SPRING * a.traps / 3.0 * 1.2)),
+             ("springs -20%", dict(e=cup["e"] * 0.8)), ("springs +20%", dict(e=cup["e"] * 1.2)),
              ("rest/cocked torque 0.3", dict(ratio=0.3)), ("rest/cocked torque 0.7", dict(ratio=0.7)),
              ("softer contact (k/5)", dict(k=2.0e5)), ("bouncier contact", dict(zeta=0.1)),
              ("cord 2 mm long", dict(cord_extra=2.0)),
