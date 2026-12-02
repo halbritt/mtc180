@@ -83,6 +83,10 @@ run = "uv run --with pillow python3 launchers/v51_cord_horn/scripts/make_build_s
 description = "Rewrite launchers/v51_cord_horn/docs/drill_template.pdf, the full-size paper template for the board's screw holes"
 run = "uv run --with reportlab python3 launchers/v51_cord_horn/scripts/make_drill_template.py"
 
+[tasks.spring-physics]
+description = "Rewrite launchers/v51_cord_horn/docs/spring_physics.pdf, the one-page physics notes on the spring model and measurement, from its HTML source (WeasyPrint)"
+run = "uv run --with weasyprint weasyprint launchers/v51_cord_horn/docs/spring_physics.html launchers/v51_cord_horn/docs/spring_physics.pdf"
+
 [tasks.animate]
 description = "Render and tight-crop the 64-frame floor-flush catapult + rear trigger + golf-ball launch animated GIF"
 run = """

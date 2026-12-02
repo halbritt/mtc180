@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MTC-180 spring physics</title>
+<!-- Source of spring_physics.pdf. Rebuild with `mise run spring-physics` (WeasyPrint, one Letter page). -->
+<style>
+@page { size: Letter; margin: 0.4in 0.5in 0.45in;
+  @bottom-left { content: "Model: launchers/v51_cord_horn/analysis/horn_ball_sim.py (front hole, sixth notch). Published trap: A. Kaw, mathforcollege.com, \201CRegression \2013  Physical Problem\201D, Table 1."; font: 7pt "DejaVu Sans", Arial, sans-serif; color: #5f5b54; vertical-align: top; padding-top: 6pt; } }
+:root { --ink: #1c1b19; --dim: #5f5b54; --line: #cfc9bd; --accent: #c2410c; --fill: #fbe3d3; --wood: #e9d5b0; --orange: #f08a24; }
+* { box-sizing: border-box; }
+html { background: #fff; }
+body { margin: 0; color: var(--ink); background: #fff; font: 8.65pt/1.32 "DejaVu Sans", "Liberation Sans", Arial, sans-serif; }
+header { border-bottom: 1.5pt solid var(--accent); padding-bottom: 4pt; margin-bottom: 7pt; }
+h1 { font-size: 15.5pt; margin: 0; line-height: 1.15; }
+.sub { color: var(--dim); margin: 2pt 0 0; font-size: 8.8pt; }
+.cols { column-count: 2; column-gap: 0.26in; }
+h2 { font-size: 8.6pt; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin: 6pt 0 2pt; break-after: avoid; }
+h2:first-child { margin-top: 0; }
+p { margin: 0 0 4pt; }
+ol { margin: 0 0 4pt; padding-left: 13pt; }
+ul { margin: 0 0 4pt; padding-left: 11pt; }
+li { margin: 0 0 1.5pt; }
+.eq { font-family: "DejaVu Serif", "Liberation Serif", serif; background: #f6f3ee; border-left: 2pt solid var(--accent); padding: 2.5pt 7pt; margin: 3pt 0 5pt; break-inside: avoid; }
+.eq b { font-family: "DejaVu Sans", Arial, sans-serif; color: var(--accent); }
+figure { margin: 3pt 0 6pt; break-inside: avoid; }
+figure svg { width: 84%; height: auto; display: block; margin: 0 auto; }
+figcaption { color: var(--dim); font-size: 7.9pt; line-height: 1.3; margin-top: 1pt; }
+.result { border: 1pt solid var(--accent); border-radius: 4pt; padding: 3pt 7pt; margin: 3pt 0 5pt; break-inside: avoid; }
+.result table { border-collapse: collapse; width: 100%; font-size: 8.8pt; }
+.result td { padding: 0.8pt 0; }
+.result td.n { text-align: right; font-weight: bold; }
+.small { font-size: 8.2pt; color: var(--dim); }
+</style>
+</head>
+<body>
+<header>
+<h1>How strong are three mousetraps?</h1>
+<p class="sub">What we modeled, what we measured, and how. MTC-180 golf-ball launcher, first spring measurement, 1 December 2026.</p>
+</header>
+
+<div class="cols">
+
+<h2>The question</h2>
+<p>The launcher throws a golf ball with energy stored in three mousetrap springs. A computer model predicts how far it goes, but it needs one number: how much energy the springs store. The model started with an estimate, <b>2.12 J</b> for three traps. Then we measured.</p>
+
+<h2>Torque, not just force</h2>
+<p>A mousetrap spring is a <i>torsion</i> spring. It twists, and it swings the bail (the U-shaped wire) around the hinge. The size of a twist is the torque:</p>
+<div class="eq">τ = F × r &nbsp;&nbsp;<b>torque (N·m) = force (N) × lever (m)</b></div>
+<p>Here r is the distance from the hinge, and the force must be at right angles to the lever. Push closer to the hinge and the same spring needs a bigger force, so a force means nothing without its <i>r</i>. The torque grows as the spring is wound further; the model assumes a straight line, with the torque at 0° half that at 180°.</p>
+
+<h2>Energy is the area under the graph</h2>
+<p>Winding through a small angle Δθ takes work τ·Δθ, the rotation version of W = F·d, with the angle in radians. Add up the small pieces and the stored energy is the <b>area under the torque–angle graph</b>. A straight line makes that area a trapezoid, and a trapezoid has the same area as a rectangle at its middle height. With 180° = π radians:</p>
+<div class="eq">E = τ(90°) × π</div>
+<p>So one measurement at 90° checks the energy, if the line is straight.</p>
+
+<figure>
+<svg viewBox="0 0 340 236" role="img" aria-label="Torque against bail angle: the model's straight line, the measured point at 90 degrees, and a published trap's data">
+  <polygon points="50,200 50,119 330,38 330,200" fill="#fbe3d3"/>
+  <g stroke="#cfc9bd" stroke-width="0.6">
+    <line x1="50" y1="155" x2="330" y2="155"/><line x1="50" y1="110" x2="330" y2="110"/>
+    <line x1="50" y1="65" x2="330" y2="65"/><line x1="50" y1="20" x2="330" y2="20"/>
+  </g>
+  <line x1="50" y1="78.5" x2="330" y2="78.5" stroke="#5f5b54" stroke-width="1" stroke-dasharray="4 3"/>
+  <line x1="190" y1="200" x2="190" y2="78" stroke="#5f5b54" stroke-width="0.8" stroke-dasharray="2 2"/>
+  <line x1="50" y1="119" x2="330" y2="38" stroke="#c2410c" stroke-width="2.2"/>
+  <g fill="#fff" stroke="#5f5b54" stroke-width="1.1">
+    <circle cx="112.2" cy="98.5" r="3"/><circle cx="135.6" cy="87.1" r="3"/><circle cx="151.1" cy="75.8" r="3"/>
+    <circle cx="190" cy="64.5" r="3"/><circle cx="221.1" cy="30.6" r="3"/>
+  </g>
+  <circle cx="190" cy="78" r="4.2" fill="#1c1b19"/>
+  <line x1="50" y1="200" x2="330" y2="200" stroke="#1c1b19" stroke-width="1"/>
+  <line x1="50" y1="200" x2="50" y2="20" stroke="#1c1b19" stroke-width="1"/>
+  <g font-size="9" text-anchor="middle">
+    <text x="50" y="212">0</text><text x="120" y="212">45</text><text x="190" y="212">90</text>
+    <text x="260" y="212">135</text><text x="330" y="212">180</text>
+    <text x="190" y="228">bail angle θ (degrees): 0 = flat forward, 180 = flat back</text>
+  </g>
+  <g font-size="9" text-anchor="end">
+    <text x="45" y="203">0</text><text x="45" y="158">0.25</text><text x="45" y="113">0.50</text>
+    <text x="45" y="68">0.75</text><text x="45" y="23">1.00</text>
+  </g>
+  <text x="11" y="110" font-size="9" text-anchor="middle" transform="rotate(-90 11 110)">torque, three traps (N·m)</text>
+  <text x="262" y="172" font-size="9.5" text-anchor="middle">area = stored energy = 2.12 J</text>
+  <text x="197" y="94" font-size="9" font-weight="bold">measured: 0.678 N·m</text>
+  <text x="326" y="54" font-size="9" text-anchor="end" fill="#c2410c">model</text>
+  <text x="215" y="27" font-size="8.5" text-anchor="end">another trap, published (× 3)</text>
+</svg>
+<figcaption>Model line, our measured point and another trap's published data (× 3). The shaded trapezoid and the dashed rectangle have equal areas.</figcaption>
+</figure>
+
+<h2>The prediction, before measuring</h2>
+<div class="eq">τ(90°) = 2.12 J ÷ π = 0.675 N·m</div>
+<p>The orange coupler joins the three bails. Its cord hole is r = 50.8 mm (2.00 in) from the hinge:</p>
+<div class="eq">F = τ ÷ r = 0.675 ÷ 0.0508 = 13.3 N</div>
+<p>A luggage scale shows kilograms, so it should read F ÷ g = 13.3 ÷ 9.81 = <b>1.35 kg</b>.</p>
+
+<h2>Method</h2>
+<figure>
+<svg viewBox="0 0 320 178" role="img" aria-label="Side view of the measurement: trap on the board, bail upright, coupler on top, scale pulling level toward the back">
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c2410c"/></marker>
+    <marker id="ak" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1c1b19"/></marker>
+  </defs>
+  <rect x="10" y="146" width="300" height="14" fill="#e9d5b0" stroke="#b8a27a" stroke-width="0.8"/>
+  <rect x="55" y="134" width="110" height="12" fill="#f3e6cc" stroke="#b8a27a" stroke-width="0.8"/>
+  <line x1="110" y1="130" x2="20.7" y2="119" stroke="#5f5b54" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <text x="20" y="112" font-size="8.5" fill="#5f5b54">rest (7°)</text>
+  <line x1="110" y1="130" x2="110" y2="44" stroke="#1c1b19" stroke-width="2.2"/>
+  <circle cx="110" cy="130" r="3.6" fill="#1c1b19"/>
+  <text x="116" y="127" font-size="8.5">hinge</text>
+  <path d="M110,100 A30,30 0 0 0 87,110.7" fill="none" stroke="#c2410c" stroke-width="1.4" marker-end="url(#ah)"/>
+  <text x="40" y="92" font-size="8.5" fill="#c2410c">spring</text>
+  <rect x="97" y="30" width="26" height="20" rx="2" fill="#f08a24" stroke="#a85a10" stroke-width="0.8"/>
+  <circle cx="110" cy="40" r="3.4" fill="#fff" stroke="#a85a10" stroke-width="0.8"/>
+  <line x1="110" y1="40" x2="225" y2="40" stroke="#1c1b19" stroke-width="1"/>
+  <line x1="140" y1="22" x2="196" y2="22" stroke="#c2410c" stroke-width="1.8" marker-end="url(#ah)"/>
+  <text x="152" y="17" font-size="9.5" font-weight="bold" fill="#c2410c">F, level</text>
+  <rect x="225" y="31" width="52" height="18" rx="4" fill="#fff" stroke="#1c1b19" stroke-width="1"/>
+  <text x="251" y="43.5" font-size="8.5" text-anchor="middle">scale</text>
+  <line x1="277" y1="40" x2="304" y2="40" stroke="#1c1b19" stroke-width="2.4"/>
+  <line x1="150" y1="44" x2="150" y2="128" stroke="#1c1b19" stroke-width="0.8" marker-start="url(#ak)" marker-end="url(#ak)"/>
+  <text x="156" y="84" font-size="9">r = 50.8 mm</text>
+  <text x="156" y="96" font-size="8.5" fill="#5f5b54">hinge to cord hole</text>
+  <text x="14" y="172" font-size="8.5" fill="#5f5b54">← front</text>
+  <text x="306" y="172" font-size="8.5" fill="#5f5b54" text-anchor="end">back →</text>
+  <text x="91" y="34" font-size="8.5" fill="#5f5b54" text-anchor="end">orange coupler,</text>
+  <text x="91" y="45" font-size="8.5" fill="#5f5b54" text-anchor="end">bails upright (90°)</text>
+</svg>
+</figure>
+<ol>
+<li>Screw the traps to the board, bolt the coupler to the bails and hook a luggage scale through its cord hole.</li>
+<li>Pull the bails back until they stand straight up (90°).</li>
+<li>Pull at right angles to the bails: level, toward the back. A slanted pull reads high, by 15% at 30° off.</li>
+<li>Read the scale while letting the bails ease back slowly.</li>
+</ol>
+
+<h2>Result</h2>
+<div class="result"><table>
+<tr><td>Scale reading</td><td class="n">1.36 kg</td></tr>
+<tr><td>Force, F = 1.36 kg × 9.81 m/s²</td><td class="n">13.3 N</td></tr>
+<tr><td>Torque, τ = 13.3 N × 0.0508 m</td><td class="n">0.678 N·m</td></tr>
+<tr><td>Energy, E = 0.678 N·m × π</td><td class="n">2.13 J</td></tr>
+<tr><td>Model</td><td class="n">2.12 J</td></tr>
+</table></div>
+<p>The two agree within what the scale can show: a reading good to ±0.05 kg is ±4%, so the 0.4% difference is luck, not precision. Other errors: the angle of the pull and of the bails, and friction in the hinges, which makes pulling read higher than easing back.</p>
+<p><b>Sanity check.</b> The first reading was written down as 14 kg, ten times the prediction, so we read the scale again. Predicting first catches mistakes like that.</p>
+<p><b>Cross-check.</b> A published measurement of another mousetrap found 1.2 lb at 47 mm at 90°, or 0.251 N·m per trap. Ours is 0.226 N·m per trap, 10% less: the same size, from a different trap.</p>
+
+<h2>What we still don't know</h2>
+<ul>
+<li><b>The slope.</b> One point fixes the line's height at 90°, not its tilt; the published trap gets stiffer faster. Next readings: 30° (model 1.05 kg) and 150° (1.66 kg).</li>
+<li><b>Where the energy goes.</b> From full cock (171°) to their rest pad (7°) the bails give up 1.92 J. The model follows bails, coupler, cord, arm and ball with Newton's second law in steps of a millionth of a second: torque gives acceleration, then a new speed and angle. The ball leaves at 7.5 m/s: ½mv² = ½ × 0.0459 kg × (7.5 m/s)² = 1.29 J, about two-thirds of 1.92 J. The rest is lost when the arm, bails and coupler hit their stops.</li>
+<li><b>How far it flies.</b> At about 34° above level, R = v² sin 2θ ÷ g = 7.5² × sin 68° ÷ 9.81 = 5.3 m. Counting where and how high the ball starts, the model says 5.6 m past the board; air drag would take off about 4%. Only firing it will tell.</li>
+</ul>
+
+</div>
+</body>
+</html>
