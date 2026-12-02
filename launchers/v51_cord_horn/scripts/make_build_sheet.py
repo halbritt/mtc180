@@ -330,11 +330,11 @@ def main():
 <p>Press the sear's tab down and push the cup down until the sear clicks, drop the ball in the cup, stand behind, pull the string. More clicks throw farther. The rules need the ball within 3 in of the ground at the start, which means <b>four, five or six clicks</b>.</p>
 <table>
 <tr><th>Clicks</th><th>Front top hole</th><th>Second</th><th>Third</th><th>Rear</th></tr>
-<tr><td>6 (most)</td><td>5.8 m</td><td>4.8 m</td><td>3.6 m</td><td>2.7 m</td></tr>
-<tr><td>5</td><td>4.6 m</td><td>3.8 m</td><td>2.7 m</td><td>1.9 m</td></tr>
-<tr><td>4</td><td>3.7 m</td><td>3.0 m</td><td>2.1 m</td><td>1.3 m</td></tr>
+<tr><td>6 (most)</td><td>6.3 m</td><td>5.3 m</td><td>4.1 m</td><td>3.2 m</td></tr>
+<tr><td>5</td><td>5.1 m</td><td>4.2 m</td><td>3.2 m</td><td>2.3 m</td></tr>
+<tr><td>4</td><td>4.2 m</td><td>3.5 m</td><td>2.5 m</td><td>1.8 m</td></tr>
 </table>
-<p>These distances are the model's, from the front edge of the board to where the ball lands, for springs as strong as the ones we measured: three traps pull 1.36 kg at the coupler's cord hole with the bails standing straight up. With springs 20% weaker, six clicks in the front hole gives about 4.6 m. Make the first shot with four clicks. Then fire a few shots at each setting you plan to use and write down where the ball lands. On first-print stanchions, with three top holes, the front hole is the column headed Second.</p>
+<p>These distances are the model's, from where the ball sits in the cocked cup to where it first lands, for springs as strong as the ones we measured: three traps pull 1.36 kg at the coupler's cord hole with the bails standing straight up. With springs 20% weaker, six clicks in the front hole gives about 5.0 m. The real launcher has thrown shorter than the model: less than 5 m with six clicks in the front hole. Make the first shot with four clicks. Then fire a few shots at each setting you plan to use and write down where the ball lands. On first-print stanchions, with three top holes, the front hole is the column headed Second.</p>
 </body></html>
 """
     OUT.write_text(html, encoding="utf-8")

@@ -10,6 +10,9 @@ the horn's dead centre, where the cord starts to brake the arm instead of drivin
 Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
 
+Distances are measured as the competition measures them (2026-12-02): from where the ball sits at rest in the
+cocked cup to where it first lands. At notch 6 the cocked ball sits 0.45 m behind the board's front edge.
+
 What the model leaves out: air drag (see --drag), the arm's stop taking a finite distance, the ball touching
 anything but the cup, and the spring uncertainty that `cam_launch_sim.py` describes. The spring energy (2.12 J
 for three traps) agrees with one measurement, three traps pulling 1.36 kg at the cord eye with the bails upright
@@ -241,12 +244,13 @@ class Model:
         if start is None:
             bx, bz = self.seat()
             st = dict(t=0.0, arm=[math.radians(self.psi_cock), 0.0, self.kin.at(self.psi_cock)[0], 0.0, True],
-                      bx=bx, bz=bz, bvx=0.0, bvz=0.0, spin=0.0, t_last=0.0, n_peak=0.0, cord_peak=0.0)
+                      bx=bx, bz=bz, bvx=0.0, bvz=0.0, spin=0.0, t_last=0.0, n_peak=0.0, cord_peak=0.0, x0=bx)
         else:
             st = dict(start)
         t, s = st["t"], list(st["arm"])
         bx, bz, bvx, bvz, spin = st["bx"], st["bz"], st["bvx"], st["bvz"], st["spin"]
         t_last, n_peak, cord_peak = st["t_last"], st["n_peak"], st["cord_peak"]
+        x0 = st["x0"]                                      # the ball at rest in the cocked cup: distances start here
         last = dict(psi=math.degrees(s[0]), w=s[1])
         saved = {}
         todo = sorted(m for m in marks if m > math.degrees(s[0]))
@@ -273,7 +277,7 @@ class Model:
                 arm(t_arm)
                 if todo and math.degrees(s[0]) >= todo[0]:
                     saved[todo.pop(0)] = dict(t=t, arm=list(s), bx=bx, bz=bz, bvx=bvx, bvz=bvz, spin=spin,
-                                              t_last=t_last, n_peak=n_peak, cord_peak=cord_peak)
+                                              t_last=t_last, n_peak=n_peak, cord_peak=cord_peak, x0=x0)
             bvx += fx / M_BALL * dt
             bvz += (fz / M_BALL - G) * dt
             spin += ts / I_BALL * dt
@@ -297,9 +301,15 @@ class Model:
         out = dict(marks=saved, stop=stop, psi_last=last["psi"], t_last=t_last * 1e3, arm_rate=last["w"],
                    speed=math.hypot(bvx, bvz), elev=math.degrees(math.atan2(bvz, bvx)), spin=spin, x=bx, z=bz,
                    vx=bvx, vz=bvz, n_peak=n_peak, cord_peak=cord_peak, cord_peak_ball=cord_peak_ball, free=free,
-                   arm_end=hit[0] if hit else "cord", arm_hit_j=hit[1] if hit else 0.0, psi_max=psi_max)
+                   arm_end=hit[0] if hit else "cord", arm_hit_j=hit[1] if hit else 0.0, psi_max=psi_max, x0=x0)
         out.update(flight(bx, bz, bvx, bvz))
+        out["shot"] = out["land_x"] - x0                  # from the ball's rest spot to its first landing
         return out
+
+
+def shot_with_air(r, cd):
+    """A run's shot (from the ball's rest spot to the first landing) with air drag."""
+    return flight(r["x"], r["z"], r["vx"], r["vz"], cd=cd)["land_x"] - r["x0"]
 
 
 def flight(x, z, vx, vz, cd=0.0):
@@ -390,8 +400,8 @@ def sweep(model, stops):
 
 
 def describe(r):
-    return "ball leaves at arm %5.1f deg, %5.1f ms: %5.2f m/s at %5.1f deg up, lands %5.2f m past the front edge (carry %5.2f m)" % (
-        r["psi_last"], r["t_last"], r["speed"], r["elev"], r["beyond"], r["carry"])
+    return "ball leaves at arm %5.1f deg, %5.1f ms: %5.2f m/s at %5.1f deg up, lands %5.2f m from its rest spot (%5.2f m past the front edge)" % (
+        r["psi_last"], r["t_last"], r["speed"], r["elev"], r["shot"], r["beyond"])
 
 
 def at_stops(model, angles):
@@ -421,18 +431,19 @@ def main():
     print("         the bare arm then runs on to %.1f deg and is turned back by the %s%s" % (
         free["psi_max"], free["arm_end"], " with %.2f J left" % free["arm_hit_j"] if free["arm_end"] != "cord" else ""))
     print()
-    print("  arm stop   ball leaves at         speed   angle up   lands past     carry   with air    arm hits   peak cord")
-    print("     deg     arm deg   ms            m/s      deg     front edge m      m     (Cd %.2f) m   stop, J       N" % a.drag)
+    print("distances from the ball's rest spot in the cocked cup to its first landing (it sits %.2f m behind the board's front edge)" % (FRONT_EDGE_X - free["x0"]))
+    print("  arm stop   ball leaves at         speed   angle up    shot     past the    with air    arm hits   peak cord")
+    print("     deg     arm deg   ms            m/s      deg        m     front edge m (Cd %.2f) m  stop, J       N" % a.drag)
     best = None
     for s, r in zip(stops, rows):
         if r is None:
             continue
-        air = flight(r["x"], r["z"], r["vx"], r["vz"], cd=a.drag)["beyond"]
+        air = shot_with_air(r, a.drag)
         early = "" if r["psi_last"] > s - 0.3 else "   ball gone before the stop"
-        print("   %5.1f     %6.1f  %6.1f        %6.2f   %6.1f      %6.2f      %6.2f     %6.2f       %5.2f      %4.0f%s" % (
-            s, r["psi_last"], r["t_last"], r["speed"], r["elev"], r["beyond"], r["carry"], air,
+        print("   %5.1f     %6.1f  %6.1f        %6.2f   %6.1f    %6.2f      %6.2f     %6.2f       %5.2f      %4.0f%s" % (
+            s, r["psi_last"], r["t_last"], r["speed"], r["elev"], r["shot"], r["beyond"], air,
             r["arm_hit_j"] if r["arm_end"] == "stop" else float("nan"), r["cord_peak"], early))
-        if best is None or r["beyond"] > best[1]["beyond"] + 0.005:      # the earliest stop within 5 mm of the best
+        if best is None or r["shot"] > best[1]["shot"] + 0.005:      # the earliest stop within 5 mm of the best
             best = (s, r)
     s, r = best
     print()
@@ -442,7 +453,7 @@ def main():
 
     print()
     print("stops you can build (sleeve on bolt D; the arm's top edge runs into it):")
-    print("  hole and sleeve                                  arm stops   lands past front edge   arm hits stop   peak cord")
+    print("  hole and sleeve                                  arm stops   shot, from the rest spot   arm hits stop   peak cord")
     names = sorted(STOP_HOLES, reverse=True)
     builds = [("hole %d, rubber to 20 mm" % n, STOP_HOLES[n], SLEEVE_R) for n in names]
     if 48 in STOP_HOLES:        # ways to stop the arm later without the front hole, for the first stanchions
@@ -452,7 +463,7 @@ def main():
         if r is None:
             print("  %-46s  %5.1f deg   the arm does not get that far from this notch" % (label, ang))
             continue
-        print("  %-46s  %5.1f deg        %5.2f m              %4.2f J        %3.0f N" % (label, ang, r["beyond"], r["arm_hit_j"], r["cord_peak"]))
+        print("  %-46s  %5.1f deg        %5.2f m                 %4.2f J        %3.0f N" % (label, ang, r["shot"], r["arm_hit_j"], r["cord_peak"]))
     for n in names:
         hole = STOP_HOLES[n]
         print("  hole %d: X %.1f mm, %.1f mm above the board, %.2f mm from the arm pivot" % (
@@ -462,14 +473,14 @@ def main():
 
     hole_angles = [stop_angle(STOP_HOLES[n]) for n in names]
     print()
-    print("every notch, metres past the front edge (speed m/s, angle up):")
+    print("every notch, metres from the ball's rest spot to its first landing (speed m/s, angle up):")
     print("  notch   " + "".join("hole %-19d" % n for n in names))
     for notch in range(6, 0, -1):
         got = at_stops(Model(notch=notch, mu=a.mu, traps=a.traps), hole_angles)
-        print("    %d     %s" % (notch, "    ".join("%5.2f (%4.2f, %4.1f)" % (g["beyond"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
+        print("    %d     %s" % (notch, "    ".join("%5.2f (%4.2f, %4.1f)" % (g["shot"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
 
     print()
-    print("sensitivity: earliest best stop, and what each hole gives (metres past the front edge)")
+    print("sensitivity: earliest best stop, and what each hole gives (metres from the ball's rest spot)")
     print("  case                      best stop    there   " + "".join("hole %-5d" % n for n in names))
     cases = [("as above", {}), ("no friction", dict(mu=0.0)), ("friction 0.6", dict(mu=0.6)),
              ("springs -20%", dict(e=base.E_SPRING * a.traps / 3.0 * 0.8)), ("springs +20%", dict(e=base.E_SPRING * a.traps / 3.0 * 1.2)),
@@ -480,10 +491,10 @@ def main():
         mm_ = Model(notch=a.notch, **dict(dict(mu=a.mu, traps=a.traps), **kw))
         _, rr = sweep(mm_, stops)
         got = {s_: r_ for s_, r_ in zip(stops, rr) if r_ is not None}
-        top = max(r_["beyond"] for r_ in got.values())
-        bs = min(q for q in got if got[q]["beyond"] > top - 0.005)
-        f = [g["beyond"] if g else float("nan") for g in at_stops(mm_, hole_angles)]
-        print("  %-24s   %5.0f     %6.2f    %s" % (label, bs, got[bs]["beyond"], "".join("%6.2f    " % x for x in f)))
+        top = max(r_["shot"] for r_ in got.values())
+        bs = min(q for q in got if got[q]["shot"] > top - 0.005)
+        f = [g["shot"] if g else float("nan") for g in at_stops(mm_, hole_angles)]
+        print("  %-24s   %5.0f     %6.2f    %s" % (label, bs, got[bs]["shot"], "".join("%6.2f    " % x for x in f)))
 
 
 if __name__ == "__main__":
