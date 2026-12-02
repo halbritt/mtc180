@@ -16,6 +16,14 @@ W_ARM = 12.0
 BOLT_HOLE_D = 4.60   # pivot bore and cord-post bore: M4 clearance as printed; 4.2 mm came out too tight
 POST_COLLAR_D = 8.00 # collar the cord loop turns on; 7.6 mm before the bore grew, which keeps its wall at 1.7 mm
 NOTCH_PSIS = [-8.20, -0.20, 7.80, 16.50, 25.50, 34.50]
+# Outer lip of the cup, in the arm frame relative to the cup's origin (-L_BALL, 0): its face runs up from the floor at
+# (-16.5, -20.3) to (-LIP_TOP_X, LIP_TOP_Y), and a flat land runs on to the arm's end at -21.0. The first arm's lip was
+# 6.3 mm high (top at -18.8, -14.0). A slow-motion video of a four-trap shot (IMG_4541, 2026-12-02) showed the ball
+# rolling up and over it in the last 25 degrees of the swing and leaving at 56 degrees up instead of about 43; the
+# launch model reproduces that shot if the lip acts 1.5 mm lower than drawn, and puts the launch angle on a cliff there
+# (analysis/horn_ball_sim.py). 3 mm more lip keeps the ball seated longer, about 2.5 mm clear of that cliff.
+LIP_TOP_X = 19.4
+LIP_TOP_Y = -11.0
 
 
 def build_throwing_arm(name="mtc180_throwing_arm", layer=None):
@@ -37,7 +45,7 @@ def build_throwing_arm(name="mtc180_throwing_arm", layer=None):
     pts.extend([
         (-52.0, 35.0), (-118.0, 4.0),
         (-L_BALL + 24.8, 4.0), (-L_BALL + 24.8, 17.0), (-L_BALL + 20.3, 17.0),
-        (-L_BALL + 20.3, -20.3), (-L_BALL - 16.5, -20.3), (-L_BALL - 18.8, -14.0), (-L_BALL - 21.0, -14.0),
+        (-L_BALL + 20.3, -20.3), (-L_BALL - 16.5, -20.3), (-L_BALL - LIP_TOP_X, LIP_TOP_Y), (-L_BALL - 21.0, LIP_TOP_Y),
     ])
 
     sk = (

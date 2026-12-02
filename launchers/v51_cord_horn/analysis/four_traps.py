@@ -1,12 +1,16 @@
 """What a fourth trap adds, scaled to a measured three-trap shot.
 
-The third-version build fell short of 5 m at notch 6 behind the front stop hole (2026-12-02), where
-`horn_ball_sim.py` says 5.8 m. The spring energy itself was measured (2026-12-01), so the shortfall is
-somewhere between the springs and the ball: friction at the roller and pivots, the cord stretching, the arm
-flexing, the bails slapping the board. This script lumps all of it into one factor k, the share of the
-modelled spring energy that reaches the shot, and finds k from a measured three-trap distance. It then
-runs four traps side by side with the same k. A fourth trap adds its spring and its share of the bail side
-(bail wires, coupler, screws) alike.
+The third-version build fell short of 5 m at notch 6 behind the front stop hole (2026-12-02). This script
+was written on the guess that energy leaked out between the springs and the ball: friction at the roller and
+pivots, the cord stretching, the arm flexing, the bails slapping the board. It lumps all of that into one factor
+k, the share of the modelled spring energy that reaches the shot, and finds k from a measured three-trap
+distance. It then runs four traps side by side with the same k. A fourth trap adds its spring and its share of
+the bail side (bail wires, coupler, screws) alike.
+
+A slow-motion video of a four-trap shot later showed the guess was wrong. The arm kept to the model's timing, so
+the springs deliver their energy; the ball rolled over the cup's low lip and left too steeply (`horn_ball_sim.py`).
+With that fitted into the model, k near 1 is the expected case. The factor still shows what a shortfall of
+energy would cost.
 
     mise run four-traps                       # the table, for k from 1.0 down to 0.6
     mise run four-traps -- --shot 4.6         # a three-trap shot of 4.6 m, from the ball's rest spot to its first landing

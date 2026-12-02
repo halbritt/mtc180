@@ -2,10 +2,21 @@
 
 `cam_launch_sim.py` treats the ball as fixed to the arm until the arm meets its stop. This model drops that
 assumption. The ball is a rigid sphere that rests in the arm's cup and touches it only through contact forces:
-the floor that pushes it, the inner wall on the pivot side, and the low lip on the outer side (6.3 mm high,
-meeting the ball about 45 degrees below its equator). The ball can slide, roll, climb the lip and leave the
-cup at any time. The cord, horn and bails are the same linkage as in `cam_launch_sim.py`, here followed past
-the horn's dead centre, where the cord starts to brake the arm instead of driving it.
+the floor that pushes it, the inner wall on the pivot side, and the lip on the outer side. The ball can slide,
+roll, climb the lip and leave the cup at any time. The cord, horn and bails are the same linkage as in
+`cam_launch_sim.py`, here followed past the horn's dead centre, where the cord starts to brake the arm instead of
+driving it.
+
+The lip decides the launch angle. Late in the swing the ball is flung outward along the arm, climbs the lip and
+leaves with that outward speed added, which tips its flight upward. A little climbing helps; too much sends the
+ball up steeply and short. A slow-motion video of a four-trap shot at notch 6 behind the front hole (IMG_4541,
+2026-12-02, 120 frames a second) gives the check. The arm and bails kept to this model's timing frame by frame,
+so the springs deliver their energy. The ball stayed seated to about 29 degrees of arm, rolled over the first
+arm's 6.3 mm lip in the next frame, and left at 8.6 m/s and 56 degrees up. With that lip as drawn the model says
+8.9 m/s at 43 degrees. With the lip 1.5 mm lower it says 8.7 m/s at 56 degrees, matching the video, so LIP_DROP
+carries that 1.5 mm into every run. Between 4 and 6.5 mm of lip the launch angle falls from 70 to 43 degrees: on
+that cliff, small differences in how the ball sits move a shot by metres. The arm now has 3 mm more lip
+(cad/throwing_arm.star), which keeps the ball off the cliff.
 
 Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
@@ -16,14 +27,14 @@ cocked cup to where it first lands. At notch 6 the cocked ball sits 0.45 m behin
 What the model leaves out: air drag (see --drag), the arm's stop taking a finite distance, the ball touching
 anything but the cup, and the spring uncertainty that `cam_launch_sim.py` describes. The spring energy (2.12 J
 for three traps) agrees with one measurement, three traps pulling 1.36 kg at the cord eye with the bails upright
-(2026-12-01); how the torque rises toward full cock is still assumed. Real shots fall short of it: the third-version
-build, at notch 6 behind the front hole, went less than 5 m against the model's 5.8 m (2026-12-02).
-`four_traps.py` scales the model to a measured shot and says what a fourth trap would add.
+(2026-12-01); how the torque rises toward full cock is still assumed. The video above bears the energy out.
 
     mise run hornsim                  # stop-angle sweep at full cock, with the sensitivity cases
     mise run hornsim -- --retain      # check: a cup the ball cannot leave reproduces cam_launch_sim.py
     mise run hornsim -- --notch 5     # another notch
     mise run hornsim -- --traps 4     # four traps side by side on the four-trap coupler
+    mise run hornsim -- --first-arm   # the first arm, with the 6.3 mm lip
+    mise run hornsim -- --lip-drop 0  # the lip exactly as drawn
 """
 import argparse
 import ast
@@ -56,16 +67,23 @@ I_BAIL = base.I_BAIL
 GROOVE_HALF = 2.6
 SEAT = math.sqrt(21.335 ** 2 - GROOVE_HALF ** 2) - 20.3      # ball centre is this far off the origin on x and y
 EFF = 21.335 - SEAT                                          # effective floor depth / wall distance
-WALL_TOP, LIP_FOOT_X, LIP_TOP_X, LIP_TOP_Y, ARM_END_X, ARM_BOTTOM = 17.0, -16.5, -18.8, -14.0, -21.0, -23.8
+WALL_TOP, LIP_FOOT_X, ARM_END_X, ARM_BOTTOM = 17.0, -16.5, -21.0, -23.8
+LIP_RAISED = (-base._const("cad/throwing_arm.star", "LIP_TOP_X"), base._const("cad/throwing_arm.star", "LIP_TOP_Y"))
+LIP_FIRST = (-18.8, -14.0)     # the first arm's lip top, 6.3 mm above the floor
+LIP_DROP = 1.5                 # mm the printed lip acts lower than drawn: fitted to the IMG_4541 shot (see above)
 
 
-def cup_outline(retain=False):
-    """Polyline of the cup surfaces the ball can touch, in mm in the arm frame."""
+def cup_outline(retain=False, lip=LIP_RAISED, drop=LIP_DROP):
+    """Polyline of the cup surfaces the ball can touch, in mm in the arm frame.
+
+    `lip` is the top of the lip's face as drawn; `drop` lowers it along that face."""
     pts = [(24.8, 4.0), (24.8, WALL_TOP), (EFF, WALL_TOP), (EFF, -EFF)]
     if retain:      # check case: an outer wall as tall as the inner one, touching the seated ball
         pts += [(-SEAT - 21.335, -EFF), (-SEAT - 21.335, WALL_TOP)]
     else:
-        pts += [(LIP_FOOT_X, -EFF), (LIP_TOP_X, LIP_TOP_Y), (ARM_END_X, LIP_TOP_Y), (ARM_END_X, ARM_BOTTOM)]
+        f = (lip[1] - drop + EFF) / (lip[1] + EFF)
+        top = (LIP_FOOT_X + (lip[0] - LIP_FOOT_X) * f, lip[1] - drop)
+        pts += [(LIP_FOOT_X, -EFF), top, (ARM_END_X, top[1]), (ARM_END_X, ARM_BOTTOM)]
     return [((x - L_BALL) * MM, y * MM) for x, y in pts]
 
 
@@ -114,7 +132,7 @@ class Kinematics:
 
 class Model:
     def __init__(self, notch=6, mu=0.3, e=None, ratio=base.RATIO, retain=False, k=1.0e6, zeta=0.3,
-                 cord_extra=0.0, traps=3):
+                 cord_extra=0.0, traps=3, lip=LIP_RAISED, lip_drop=LIP_DROP):
         # Each trap adds its spring and its share of the bail side (bail wires, coupler, screws) alike.
         e = base.E_SPRING * traps / 3.0 if e is None else e
         self.i_bail = I_BAIL * traps / 3.0
@@ -124,7 +142,8 @@ class Model:
         self.kin = Kinematics(self.psi_cock, cord=cord)
         self.mu, self.e, self.ratio = mu, e, ratio
         self.k, self.c = k, 2.0 * zeta * math.sqrt(k * M_BALL)
-        self.cup = cup_outline(retain)
+        self.cup = cup_outline(retain, lip, lip_drop)
+        self.lip_h = lip[1] - lip_drop + EFF                   # mm of lip above the floor the ball sees
         # The horn tip (8.8 mm radius about the cord post) meets the board here: the last possible stop.
         self.psi_board = base.HORN_A + math.degrees(math.asin((base.ZP - base.T_BOARD - 8.8) / base.HORN_R))
 
@@ -418,15 +437,20 @@ def main():
     ap.add_argument("--drag", type=float, default=0.45, help="drag coefficient used for the with-air figures")
     ap.add_argument("--quick", action="store_true", help="only the stop-angle sweep")
     ap.add_argument("--traps", type=int, default=3, help="mousetraps on the coupler (3, or 4 on the four-trap coupler)")
+    ap.add_argument("--first-arm", action="store_true", help="the first arm's 6.3 mm lip instead of the raised one")
+    ap.add_argument("--lip-drop", type=float, default=LIP_DROP, help="mm the printed lip acts lower than drawn (fitted: %.1f)" % LIP_DROP)
     a = ap.parse_args()
 
-    m = Model(notch=a.notch, mu=a.mu, retain=a.retain, traps=a.traps)
+    cup = dict(mu=a.mu, traps=a.traps, lip=LIP_FIRST if a.first_arm else LIP_RAISED, lip_drop=a.lip_drop)
+    m = Model(notch=a.notch, retain=a.retain, **cup)
     lo = int(math.ceil(max(m.psi_cock + 6.0, 10.0)))
     stops = [float(s) for s in range(lo, int(m.psi_board) + 1)]
     free, rows = sweep(m, stops)
     print("notch %d: arm latched at %+.1f deg, bails at %.1f deg; horn dead centre at arm %.1f deg; horn tip on the board at %.1f deg" % (
         a.notch, m.psi_cock, m.kin.at(m.psi_cock)[0], m.kin.psi_dead, m.psi_board))
-    print("cup: %s; friction %.2f; %d traps, spring energy %.2f J (three traps measured 1.36 kg at the eye at 90 deg, about 2.13 J)" % ("outer wall added, ball cannot leave (check case)" if a.retain else "as drawn, 6.3 mm outer lip", a.mu, a.traps, m.e))
+    lip = "%s arm's lip, %.1f mm above the floor the ball sees (%.1f mm lower than drawn)" % (
+        "first" if a.first_arm else "raised", m.lip_h, a.lip_drop)
+    print("cup: %s; friction %.2f; %d traps, spring energy %.2f J (three traps measured 1.36 kg at the eye at 90 deg, about 2.13 J)" % ("outer wall added, ball cannot leave (check case)" if a.retain else lip, a.mu, a.traps, m.e))
     print("no stop: " + describe(free))
     print("         the bare arm then runs on to %.1f deg and is turned back by the %s%s" % (
         free["psi_max"], free["arm_end"], " with %.2f J left" % free["arm_hit_j"] if free["arm_end"] != "cord" else ""))
@@ -476,7 +500,7 @@ def main():
     print("every notch, metres from the ball's rest spot to its first landing (speed m/s, angle up):")
     print("  notch   " + "".join("hole %-19d" % n for n in names))
     for notch in range(6, 0, -1):
-        got = at_stops(Model(notch=notch, mu=a.mu, traps=a.traps), hole_angles)
+        got = at_stops(Model(notch=notch, **cup), hole_angles)
         print("    %d     %s" % (notch, "    ".join("%5.2f (%4.2f, %4.1f)" % (g["shot"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
 
     print()
@@ -486,9 +510,11 @@ def main():
              ("springs -20%", dict(e=base.E_SPRING * a.traps / 3.0 * 0.8)), ("springs +20%", dict(e=base.E_SPRING * a.traps / 3.0 * 1.2)),
              ("rest/cocked torque 0.3", dict(ratio=0.3)), ("rest/cocked torque 0.7", dict(ratio=0.7)),
              ("softer contact (k/5)", dict(k=2.0e5)), ("bouncier contact", dict(zeta=0.1)),
-             ("cord 2 mm long", dict(cord_extra=2.0))]
+             ("cord 2 mm long", dict(cord_extra=2.0)),
+             ("lip 1 mm lower", dict(lip_drop=a.lip_drop + 1.0)), ("lip 1 mm higher", dict(lip_drop=a.lip_drop - 1.0)),
+             ("lip as drawn", dict(lip_drop=0.0))]
     for label, kw in cases:
-        mm_ = Model(notch=a.notch, **dict(dict(mu=a.mu, traps=a.traps), **kw))
+        mm_ = Model(notch=a.notch, **dict(cup, **kw))
         _, rr = sweep(mm_, stops)
         got = {s_: r_ for s_, r_ in zip(stops, rr) if r_ is not None}
         top = max(r_["shot"] for r_ in got.values())

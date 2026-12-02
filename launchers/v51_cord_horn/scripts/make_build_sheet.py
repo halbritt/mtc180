@@ -330,11 +330,15 @@ def main():
 <p>Press the sear's tab down and push the cup down until the sear clicks, drop the ball in the cup, stand behind, pull the string. More clicks throw farther. The rules need the ball within 3 in of the ground at the start, which means <b>four, five or six clicks</b>.</p>
 <table>
 <tr><th>Clicks</th><th>Front top hole</th><th>Second</th><th>Third</th><th>Rear</th></tr>
-<tr><td>6 (most)</td><td>6.3 m</td><td>5.3 m</td><td>4.1 m</td><td>3.2 m</td></tr>
-<tr><td>5</td><td>5.1 m</td><td>4.2 m</td><td>3.2 m</td><td>2.3 m</td></tr>
-<tr><td>4</td><td>4.2 m</td><td>3.5 m</td><td>2.5 m</td><td>1.8 m</td></tr>
+<tr><td>6 (most)</td><td>6.0 m</td><td>5.1 m</td><td>4.1 m</td><td>3.2 m</td></tr>
+<tr><td>5</td><td>4.7 m</td><td>4.0 m</td><td>3.1 m</td><td>2.3 m</td></tr>
+<tr><td>4</td><td>4.0 m</td><td>3.3 m</td><td>2.5 m</td><td>1.8 m</td></tr>
+<tr><th colspan="5">Four traps, on the four-trap coupler</th></tr>
+<tr><td>6 (most)</td><td>8.0 m</td><td>6.6 m</td><td>5.1 m</td><td>4.0 m</td></tr>
+<tr><td>5</td><td>6.1 m</td><td>5.1 m</td><td>3.9 m</td><td>2.9 m</td></tr>
+<tr><td>4</td><td>5.3 m</td><td>4.2 m</td><td>3.1 m</td><td>2.2 m</td></tr>
 </table>
-<p>These distances are the model's, from where the ball sits in the cocked cup to where it first lands, for springs as strong as the ones we measured: three traps pull 1.36 kg at the coupler's cord hole with the bails standing straight up. With springs 20% weaker, six clicks in the front hole gives about 5.0 m. The real launcher has thrown shorter than the model: less than 5 m with six clicks in the front hole. Make the first shot with four clicks. Then fire a few shots at each setting you plan to use and write down where the ball lands. On first-print stanchions, with three top holes, the front hole is the column headed Second.</p>
+<p>These distances are the model's, from where the ball sits in the cocked cup to where it first lands, for springs as strong as the ones we measured: three traps pull 1.36 kg at the coupler's cord hole with the bails standing straight up. They are for the arm printed after 2 December, whose cup has a 3 mm taller outer lip. On the first arm the ball rolls over the low lip late in the swing and flies up too steeply, and a shot can land metres short. With four traps in the front hole the drive cord peaks at about 440 N, the limit of a doubled 100 lb braid: tie it with three strands, or shoot from the second hole. Make the first shot with four clicks. Then fire a few shots at each setting you plan to use and write down where the ball lands. On first-print stanchions, with three top holes, the front hole is the column headed Second.</p>
 </body></html>
 """
     OUT.write_text(html, encoding="utf-8")

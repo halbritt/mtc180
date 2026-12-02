@@ -173,10 +173,10 @@ pull_handle.material(preset=preset.petg_glossy, color="#D6001C")
 bx0 = XP + (-L_BALL - 1.30) * math.cos(psi_arm) + 1.30 * math.sin(psi_arm)
 bz0 = ZP + (L_BALL + 1.30) * math.sin(psi_arm) + 1.30 * math.cos(psi_arm)
 ft = math.clamp((stroke - 1.0) * 0.12, 0.0, 0.05)
-# Ball speed (mm/s) and direction (deg above horizontal) as it leaves, at full cock, from `mise run hornsim`.
-# With the front stop the ball leaves at arm 53.4 deg, 3 deg before the arm reaches its stop; the animation keeps it
-# in the cup until the stop.
-FLIGHT = {56: (7530.0, 44.1), 48: (7170.0, 46.7), 40: (6410.0, 53.1), 32: (5870.0, 59.3)}
+# Ball speed (mm/s) and direction (deg above horizontal) as it leaves, at full cock, three traps, from
+# `mise run hornsim` (the arm with the taller lip, 2026-12-02). With the front stop the ball leaves at arm 54.6 deg,
+# 2 deg before the arm reaches its stop; the animation keeps it in the cup until the stop.
+FLIGHT = {56: (7590.0, 37.8), 48: (6910.0, 43.3), 40: (6220.0, 50.9), 32: (5740.0, 57.9)}
 v0, launch_deg = FLIGHT[stop_deg]
 ball = sphere(21.335, center=(bx0 + v0 * math.cos(launch_deg) * ft, 0.0, bz0 + v0 * math.sin(launch_deg) * ft - 0.5 * 9806.65 * ft * ft), name="regulation_golf_ball")
 ball.material(preset=preset.abs, color="#f5f6fa", roughness=0.24, texture="dots", scale=4.2)
