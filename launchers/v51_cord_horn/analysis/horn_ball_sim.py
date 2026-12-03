@@ -32,6 +32,8 @@ or more longer than the design length (--cord) lets the bails reach the pad befo
 their momentum goes into the pad, and the throw drops by more than a metre. Inside that, a shorter cord adds nothing
 and the arm cannot latch at notch 6 once it is 0.5 mm short, but the cord's peak load rises steeply as it lengthens
 toward the cliff. The 5.2 m shot, with the cord at its design length, fits 74% of the energy, inside the band above.
+With six clicks confirmed the owner then threw 5.4 m past the front edge every shot (2026-12-03): 76%, the share
+to use for range tables (--energy 0.76). The short latch read from the side clip was not the missing energy.
 
 Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
@@ -455,7 +457,7 @@ def main():
     ap.add_argument("--traps", type=int, default=3, help="mousetraps on the coupler (3, or 4 on the four-trap coupler)")
     ap.add_argument("--first-arm", action="store_true", help="the first arm's 6.3 mm lip instead of the raised one")
     ap.add_argument("--lip-drop", type=float, default=LIP_DROP, help="mm the printed lip acts lower than drawn (fitted: %.1f)" % LIP_DROP)
-    ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the filmed shots fit about 0.70)")
+    ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the owner's four-trap shots fit 0.76)")
     ap.add_argument("--cord", type=float, default=0.0,
                     help="mm the cord is longer than the design length, which holds the bails at %.0f deg at notch 6" % base.TH_COCK_FULL)
     a = ap.parse_args()
