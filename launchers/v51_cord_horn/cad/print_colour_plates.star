@@ -2,12 +2,12 @@
 # from a single AMS slot with no filament change:
 #   blue   #0086D6, slot 2 -> both stanchions, the stop sleeve and the six spacers
 #   yellow #FCE300, slot 3 -> cord roller, gravity sear and bolt E's roller
-#   red    #D6001C, slot 1 -> pull handle and trigger-string guide
+#   red    #D6001C, slot 1 -> T-handle and trigger-string guide
 # The arm (print_throwing_arm.star) and the coupler (print_coupler.star) have plates of their own.
 # Printer, process and filament settings come from assets/h2s_hf_petg_basic_4color.3mf (scripts/make_plate_template.py).
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller")
 load("spacers.star", "build_spacer", "ARM_SPACER_D", "ARM_SPACER_T", "SEAR_SPACER_D", "SEAR_SPACER_T", "COUNT_EACH")
-load("pull_handle.star", "build_pull_handle", "build_string_guide", "HANDLE_LEN", "HANDLE_W")
+load("pull_handle.star", "build_t_handle", "build_string_guide", "t_handle_tip_x")
 
 SLOT_RED = 1
 SLOT_BLUE = 2
@@ -32,6 +32,7 @@ SEAR_CENTRE = (170.0, 160.0)
 ROLLER_AT = (170.0, 190.0)
 GUIDE_ROLLER_AT = (195.0, 190.0)
 STRING_GUIDE_AT = (170.0, 185.0)
+T_HANDLE_Y = 130.0               # the T-handle's crossbar centre: it spans y 98..162, clear of the string guide
 
 
 def place_blue(prefix="mtc180"):
@@ -63,8 +64,8 @@ def place_yellow(prefix="mtc180"):
 
 
 def place_red(prefix="mtc180"):
-    handle = build_pull_handle(name=prefix + "_handle_raw").translate(
-        (BED_X / 2.0 - HANDLE_LEN / 2.0, BED_Y / 2.0 - HANDLE_W / 2.0, 0.0), name=prefix + "_pull_handle")
+    handle = build_t_handle(name=prefix + "_handle_raw").translate(
+        (BED_X / 2.0 - t_handle_tip_x() / 2.0, T_HANDLE_Y, 0.0), name=prefix + "_t_handle")
     string_guide = build_string_guide(name=prefix + "_sg_raw").translate(
         (STRING_GUIDE_AT[0], STRING_GUIDE_AT[1], 0.0), name=prefix + "_string_guide")
     return [handle, string_guide]
@@ -77,7 +78,7 @@ PLATES = [
      "blue_stanchions_sleeve_and_spacers", SLOT_BLUE, place_blue()),
     ("mtc180_yellow_parts_h2s.3mf", "MTC-180 v5.1 Yellow: Rollers and Sear (H2S)",
      "yellow_rollers_and_sear", SLOT_YELLOW, place_yellow()),
-    ("mtc180_red_handle_h2s.3mf", "MTC-180 v5.1 Red: Pull Handle and String Guide (H2S)",
+    ("mtc180_red_handle_h2s.3mf", "MTC-180 v5.1 Red: T-Handle and String Guide (H2S)",
      "red_handle_and_string_guide", SLOT_RED, place_red()),
 ]
 for project, title, obj, slot, parts in PLATES:
@@ -102,7 +103,7 @@ def verify_colour_plates():
                 assert_true(not c.overlap and c.distance >= 3.0,
                             msg="%s and %s are %s mm apart on the %s plate" % (parts[i].name, parts[j].name, c.distance, colour))
         counts[colour] = len(parts)
-    # Two stanchions, the stop sleeve and three spacers of each kind; two rollers and the sear; the handle and
+    # Two stanchions, the stop sleeve and three spacers of each kind; two rollers and the sear; the T-handle and
     # the string guide.
     assert_true(counts == {"blue": 3 + 2 * COUNT_EACH, "yellow": 3, "red": 2}, msg="parts per plate: %s" % counts)
     return counts

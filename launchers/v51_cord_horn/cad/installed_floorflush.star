@@ -13,7 +13,7 @@ load("../../shared/cad/bail_coupler.star", "build_bail_coupler", "TRAP_PITCH", "
 load("throwing_arm.star", "build_throwing_arm", "L_BALL", "W_ARM", "HORN_R", "HORN_A", "POST_Z", "POST_H", "NOTCH_PSIS")
 load("linkage.star", "XH", "R_ROLL_EFF", "TH_REST", "TH_COCK_FULL", "cord_path", "bail_angle")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R", "GUIDE_HOLE", "GUIDE_ROLLER_OD", "GUIDE_ROLLER_LEN", "SEAR_STRING_HOLE")
-load("pull_handle.star", "build_string_guide", "GUIDE_HOLE_Z")
+load("pull_handle.star", "build_string_guide", "GUIDE_HOLE_Z", "build_t_handle", "t_handle_tip_x", "T_CORD_Z")
 load("cord_toggle.star", "build_cord_toggle")
 
 stop_deg = param("stop_deg", 56, min=32, max=56, step=8, doc="Stop hole, named by the arm angle at which the sleeve stops the arm (56 = front, longest throw; 48, 40, 32)")
@@ -163,7 +163,9 @@ t2x, t2z, a2 = _touch(GX - gd, SG_HOLE[2], -1.0)
 if a2 < a1:
     a2 = a2 + 360.0
 am = 0.5 * (a1 + a2)
-trig_tail = (SG_HOLE[0] + gux * (28.0 + pull_prog * 22.0), SG_HOLE[1] + guy * (28.0 + pull_prog * 22.0), SG_HOLE[2])
+# The string ends at the red T-handle's stem tip: the handle lies on the board behind the guide, and the pull draws it
+# 22 mm further back.
+trig_tail = (SG_HOLE[0] + gux * (28.0 + pull_prog * 22.0), SG_HOLE[1] + guy * (28.0 + pull_prog * 22.0), T_BOARD + T_CORD_Z)
 
 
 def _string(path, name):
@@ -177,8 +179,9 @@ tc3 = _string(curve(SG_HOLE, name="tp3").line(trig_tail), "pull_string_to_handle
 trigger_string = [tc1, tcw, tc2, tc3]
 for tc in trigger_string:
     tc.material(color="#ff5252", roughness=0.45)
-pull_handle = cylinder(4.2, 32.0, name="ph_r").translate((0.0, 0.0, -16.0)).rotate(90.0, axis=(1.0, 0.0, 0.0)).rotate(SG_YAW, axis=(0.0, 0.0, 1.0)).translate(trig_tail, name="rear_pull_handle")
-pull_handle.material(preset=preset.petg_glossy, color="#D6001C")
+th_tip = t_handle_tip_x()
+pull_handle = build_t_handle(name="th_raw").rotate(SG_YAW, axis=(0.0, 0.0, 1.0)).translate(
+    (trig_tail[0] - th_tip * math.cos(SG_YAW), trig_tail[1] - th_tip * math.sin(SG_YAW), trig_tail[2] - T_CORD_Z), name="rear_pull_handle")
 
 bx0 = XP + (-L_BALL - 1.30) * math.cos(psi_arm) + 1.30 * math.sin(psi_arm)
 bz0 = ZP + (L_BALL + 1.30) * math.sin(psi_arm) + 1.30 * math.cos(psi_arm)
@@ -262,6 +265,14 @@ def verify_floor_flush_rubric_and_clearances():
         for tc in trigger_string:
             for obs in [arm_posed, ball, st_r, st_l, base_board]:
                 assert_true(not distance(tc, obs).overlap, msg="%s runs through %s at notch %s, stroke=%s" % (tc.name, obs.name, notch, stroke))
+        # The T-handle rests on the board behind the string guide (pulled, it is in the hand, past the rear edge),
+        # clear of the guide, the cocked arm and the ball.
+        lo_h, hi_h = pull_handle.bbox()
+        if stroke <= -0.20:
+            assert_true(lo_h[0] > -292.0 and abs(lo_h[2] - T_BOARD) < 0.01, msg="T-handle off the board: %s .. %s" % (lo_h, hi_h))
+        for obs in [string_guide_posed, arm_posed, ball]:
+            dh = distance(pull_handle, obs)
+            assert_true(not dh.overlap and dh.distance > 3.0, msg="T-handle %s mm from %s at notch %s, stroke=%s" % (dh.distance, obs.name, notch, stroke))
     if stroke <= -0.20 and notch == 6:
         # Cocking to notch 6 pushes the arm a little past the notch until the sear clicks in. The cup end meets the
         # board about 1 deg past (the nose clears the step at the notch itself, so that is room enough); bolt E's
