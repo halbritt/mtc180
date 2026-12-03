@@ -1114,15 +1114,22 @@ function seatBallInCup(
   segWorldZ: Float64Array,
   out: Float64Array
 ): { bx: number; bz: number; uElastic: number } {
-  const cacheKey = `${psiDeg.toFixed(5)}|${lBallEffMm.toFixed(5)}|${rBallM.toFixed(6)}|${g.toFixed(5)}|${kContact}|${muEff.toFixed(3)}|${retainBallInCup ? 1 : 0}`
+  // The seat depends on the cup's outline and the pivot as well: two cups (a lip changed) must not share an entry.
+  const cacheKey =
+    `${psiDeg.toFixed(5)}|${lBallEffMm.toFixed(5)}|${rBallM.toFixed(6)}|${g.toFixed(5)}|${kContact}|${muEff.toFixed(3)}` +
+    `|${retainBallInCup ? 1 : 0}|${pxM.toFixed(6)}|${pzM.toFixed(6)}|${mBall}|${iBall}` +
+    `|${Array.from(cupX, (v) => v.toFixed(7)).join(',')}|${Array.from(cupY, (v) => v.toFixed(7)).join(',')}`
   const cached = seatCupCache.get(cacheKey)
   if (cached !== undefined) return cached
 
   const psiRad = psiDeg * DEG_TO_RAD
   const c = Math.cos(psiRad)
   const s = Math.sin(psiRad)
-  const restOffMm = !retainBallInCup && psiDeg < -1.0 ? 3.48 : seatMm
-  const x0 = (-lBallEffMm - restOffMm) * 1e-3
+  // Let the ball roll from the cup's nominal seat to where it rests with the arm latched, as horn_ball_sim.py's
+  // seat() does: light velocity damping (10 ms time constant) over up to 0.2 s. At the cocked notches the arm leans the ball outward
+  // against the lip's face, and where it comes to rest depends on the lip (the old fixed 3.48 mm outward start
+  // and 3 ms of heavy damping left a taller lip's ball unsettled, so the shot began with a contact transient).
+  const x0 = (-lBallEffMm - seatMm) * 1e-3
   const y0 = seatMm * 1e-3
   let bx = pxM + x0 * c + y0 * s
   let bz = pzM - x0 * s + y0 * c
@@ -1131,7 +1138,7 @@ function seatBallInCup(
   let spin = 0
   const cSeat = 1.9 * Math.sqrt(kContact * mBall)
   const dtSeat = 1e-5
-  for (let step = 0; step < 300; step++) {
+  for (let step = 0; step < 20000; step++) {
     evalCupContact(
       psiRad, 0, bx, bz, bvx, bvz, spin,
       pxM, pzM, rBallM, kContact, cSeat, muEff,
@@ -1140,15 +1147,15 @@ function seatBallInCup(
     const fx = out[0]
     const fz = out[1]
     const ts = out[2]
-    bvx = (bvx + (fx / mBall) * dtSeat) * 0.97
-    bvz = (bvz + (fz / mBall - g) * dtSeat) * 0.97
-    spin = (spin + (ts / iBall) * dtSeat) * 0.97
+    bvx = (bvx + (fx / mBall) * dtSeat) * 0.999
+    bvz = (bvz + (fz / mBall - g) * dtSeat) * 0.999
+    spin = (spin + (ts / iBall) * dtSeat) * 0.999
     bx += bvx * dtSeat
     bz += bvz * dtSeat
     if (
-      step >= 80 &&
-      Math.hypot(fx, fz - mBall * g) < 1e-5 * mBall * g &&
-      Math.hypot(bvx, bvz) < 1e-5
+      step >= 2000 &&
+      Math.hypot(fx, fz - mBall * g) < 1e-4 * mBall * g &&
+      Math.hypot(bvx, bvz) < 1e-6
     ) {
       break
     }
@@ -3122,12 +3129,47 @@ export function solveLaunch(
             rng
           )
         : sampleSpringBankEnergy(effModel, env, rng)
-  const spring = createTorsionSpringSpec(effModel, bankEnergyJ)
+  // Only the fitted share of the bank's energy drives the shot (trapBank.driveEfficiency); the rest is booked as
+  // friction loss below, so the reported stored energy stays what the springs hold.
+  const driveEff = effModel.trapBank.driveEfficiency ?? 1
+  const spring = createTorsionSpringSpec(effModel, bankEnergyJ * driveEff)
+  const release = dispatchLaunch()
+  if (driveEff === 1) return release
+  const budget = release.energyBudget
+  const lumpedLossJ = budget.springInitialJ * (1 / driveEff - 1)
+  return {
+    ...release,
+    energyBudget: {
+      ...budget,
+      springInitialJ: budget.springInitialJ / driveEff,
+      frictionLossJ: budget.frictionLossJ + lumpedLossJ,
+    },
+    springTotalStoredJ:
+      release.springTotalStoredJ === undefined ? undefined : release.springTotalStoredJ / driveEff,
+    springResidualPeJ:
+      release.springResidualPeJ === undefined ? undefined : release.springResidualPeJ / driveEff,
+  }
 
-  switch (model.topology) {
-    case 'cord_horn':
-      if (effModel.linkage.kind === 'cord_horn' && effModel.linkage.freeCupProfile) {
-        return solveFreeCupCordHornLaunch(
+  function dispatchLaunch(): LaunchReleaseState {
+    switch (model.topology) {
+      case 'cord_horn':
+        if (effModel.linkage.kind === 'cord_horn' && effModel.linkage.freeCupProfile) {
+          return solveFreeCupCordHornLaunch(
+            effModel,
+            adj,
+            spring,
+            env,
+            dtS,
+            cycleTimeS,
+            cockJitterDeg,
+            seatingJitterM,
+            yawRad,
+            stopJitterDeg,
+            includeBallRot,
+            options.retainBallInCup ?? false
+          )
+        }
+        return solveCordLinkageLaunch(
           effModel,
           adj,
           spring,
@@ -3138,76 +3180,64 @@ export function solveLaunch(
           seatingJitterM,
           yawRad,
           stopJitterDeg,
-          includeBallRot,
-          options.retainBallInCup ?? false
+          includeBallRot
         )
-      }
-      return solveCordLinkageLaunch(
-        effModel,
-        adj,
-        spring,
-        env,
-        dtS,
-        cycleTimeS,
-        cockJitterDeg,
-        seatingJitterM,
-        yawRad,
-        stopJitterDeg,
-        includeBallRot
-      )
-    case 'circular_cam':
-      return solveCordLinkageLaunch(
-        effModel,
-        adj,
-        spring,
-        env,
-        dtS,
-        cycleTimeS,
-        cockJitterDeg,
-        seatingJitterM,
-        yawRad,
-        stopJitterDeg,
-        includeBallRot
-      )
-    case 'direct_rail':
-      return solveDirectRailLaunch(
-        effModel,
-        adj,
-        spring,
-        env,
-        dtS,
-        cycleTimeS,
-        cockJitterDeg,
-        seatingJitterM,
-        yawRad,
-        stopJitterDeg
-      )
-    case 'direct_cup':
-    case 'tilted_cradle':
-      return solveCoaxialCupOrTiltedLaunch(
-        effModel,
-        adj,
-        spring,
-        env,
-        dtS,
-        cycleTimeS,
-        cockJitterDeg,
-        seatingJitterM,
-        yawRad,
-        stopJitterDeg,
-        includeBallRot
-      )
-    case 'inclined_ramp':
-      return solveInclinedRampLaunch(
-        effModel,
-        adj,
-        spring,
-        env,
-        dtS,
-        cycleTimeS,
-        cockJitterDeg,
-        seatingJitterM,
-        yawRad
-      )
+      case 'circular_cam':
+        return solveCordLinkageLaunch(
+          effModel,
+          adj,
+          spring,
+          env,
+          dtS,
+          cycleTimeS,
+          cockJitterDeg,
+          seatingJitterM,
+          yawRad,
+          stopJitterDeg,
+          includeBallRot
+        )
+      case 'direct_rail':
+        return solveDirectRailLaunch(
+          effModel,
+          adj,
+          spring,
+          env,
+          dtS,
+          cycleTimeS,
+          cockJitterDeg,
+          seatingJitterM,
+          yawRad,
+          stopJitterDeg
+        )
+      case 'direct_cup':
+      case 'tilted_cradle':
+        return solveCoaxialCupOrTiltedLaunch(
+          effModel,
+          adj,
+          spring,
+          env,
+          dtS,
+          cycleTimeS,
+          cockJitterDeg,
+          seatingJitterM,
+          yawRad,
+          stopJitterDeg,
+          includeBallRot
+        )
+      case 'inclined_ramp':
+        return solveInclinedRampLaunch(
+          effModel,
+          adj,
+          spring,
+          env,
+          dtS,
+          cycleTimeS,
+          cockJitterDeg,
+          seatingJitterM,
+          yawRad
+        )
+      default:
+        throw new Error(`solveLaunch: no launch solver for topology ${model.topology}.`)
+    }
   }
 }

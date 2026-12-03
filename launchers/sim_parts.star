@@ -18,8 +18,9 @@ v51_post_screw = (
 )
 v51_post_screw.material(preset=preset.steel, color="#b2bec3")
 
-# 2) Shared 3-bail coupler centered at trap hinge (0, 0, 0)
+# 2) Shared 3-bail coupler centered at trap hinge (0, 0, 0), and the four-trap one (2026-12-02)
 bail_coupler = build_bail_coupler(name="bc_raw").translate((0.0, 0.0, -Z_WIRE), name="bail_coupler")
+bail_coupler_4 = build_bail_coupler(name="bc4_raw", traps=4).translate((0.0, 0.0, -Z_WIRE), name="bail_coupler_4")
 
 # 3) v5.1 Stanchions (in board frame where X=0 is XH=124), roller, CoP stop sleeve + rubber, gravity sear
 v51_stanchion_r = build_stanchion_cheek(side=1, name="sr_raw").rotate(90.0, axis=(1.0, 0.0, 0.0)).translate((0.0, -Y_CHEEK, T_BOARD + 0.01), name="v51_stanchion_r")

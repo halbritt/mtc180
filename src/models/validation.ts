@@ -239,6 +239,12 @@ export function validateLauncherModel(model: LauncherModel): LauncherModel {
   assertFinitePair(tb.hingePosMm, `${id}.trapBank.hingePosMm`)
   assertNonNegative(tb.trapPitchMm, `${id}.trapBank.trapPitchMm`)
   assertNonNegative(tb.bearingFrictionNm, `${id}.trapBank.bearingFrictionNm`)
+  if (tb.driveEfficiency !== undefined) {
+    assertFinite(tb.driveEfficiency, `${id}.trapBank.driveEfficiency`)
+    if (tb.driveEfficiency <= 0 || tb.driveEfficiency > 1) {
+      throw new RangeError(`${id}.trapBank.driveEfficiency must be in (0, 1].`)
+    }
+  }
 
   const isTrebuchet =
     model.topology === 'gravity_trebuchet' ||

@@ -13,7 +13,7 @@ describe('sequence — Timed Multi-Shot Events', () => {
     const v51 = getLauncherModel('v51_cord_horn')
     const fixed: LauncherModel = {
       ...v51,
-      cycleTiming: { cockPerTrapS: 5, loadS: 5, aimAdjustS: 0, humanSigmaS: 0 },
+      cycleTiming: { cockPerTrapS: 3.75, loadS: 5, aimAdjustS: 0, humanSigmaS: 0 },
       tolerances: {
         cockAngleSigmaDeg: 0,
         seatingOffsetSigmaM: 0,
@@ -33,7 +33,7 @@ describe('sequence — Timed Multi-Shot Events', () => {
     expect(shortWin.shotsCompleted).toBe(0)
     expect(shortWin.shotsAttempted).toBe(1)
 
-    // t_cycle = 5 * 3 + 5 = 20 s
+    // t_cycle = 3.75 s per trap * 4 traps + 5 = 20 s
     const exact6 = simulateSequence(fixed, adj, env, { windowS: 120, seed: 1 })
     expect(exact6.shotsCompleted).toBe(6)
     expect(exact6.shotsAttempted).toBe(6)

@@ -206,10 +206,10 @@ describe('Tier 1 — F2: Declarative Launcher Schema', () => {
     expect(oneOrTwoTrap.length).toBeGreaterThanOrEqual(2)
   })
 
-  it('F2-T1.3: v5.1 schema encodes exact repo geometry, 3 traps, and rubric dimensions', async () => {
+  it('F2-T1.3: v5.1 schema encodes exact repo geometry, 4 traps, and rubric dimensions', async () => {
     const modelsMod = await loadModelsModule()
     const v51 = findModel(modelsMod, 'cord_horn')
-    expect(v51.trapBank.count).toBe(3)
+    expect(v51.trapBank.count).toBe(4)
     expect(v51.arm.lengthBallM).toBeCloseTo(0.1713, 2)
     expect(v51.rubricCompliance.baseFits2ft).toBe(true)
     expect(v51.rubricCompliance.diameterMm).toBeLessThan(REPO_CONSTANTS.MAX_DIAMETER_MM)
@@ -391,8 +391,10 @@ describe('Tier 1 — F5: Linear Torsion Spring & Bank', () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
+    // nominalEnergyJ is a three-trap baseline that the bank scales by trap count: sample a three-trap bank.
     const v51ZeroTol: LauncherModel = {
       ...v51,
+      trapBank: { ...v51.trapBank, count: 3 },
       tolerances: {
         ...v51.tolerances,
         cockAngleSigmaDeg: 0,
@@ -464,8 +466,9 @@ describe('Tier 1 — F6: Linkage, Cam & String Kinematics', () => {
       createSeededRng(1)
     )
     expect(rel48.leftCradle).toBe(true)
-    expect(rel48.launchSpeedMps).toBeGreaterThan(6.9)
-    expect(rel48.launchSpeedMps).toBeLessThan(7.4)
+    // horn_ball_sim.py, four traps at the fitted 77%, no hinge friction: 6.85 m/s at hole 48, 7.70 at hole 56
+    expect(rel48.launchSpeedMps).toBeGreaterThan(6.6)
+    expect(rel48.launchSpeedMps).toBeLessThan(7.1)
 
     const rel56: LaunchReleaseState = solverMod.solveLaunch(
       v51,
@@ -474,8 +477,8 @@ describe('Tier 1 — F6: Linkage, Cam & String Kinematics', () => {
       createSeededRng(1)
     )
     expect(rel56.leftCradle).toBe(true)
-    expect(rel56.launchSpeedMps).toBeGreaterThan(7.25)
-    expect(rel56.launchSpeedMps).toBeLessThan(7.7)
+    expect(rel56.launchSpeedMps).toBeGreaterThan(7.45)
+    expect(rel56.launchSpeedMps).toBeLessThan(7.95)
   })
 
   it('F6-T1.2: v5.0 circular cam reproduces mid-stroke cord slack and slower speed (~5.21 m/s)', async () => {
@@ -637,7 +640,7 @@ describe('Tier 1 — F7: Configuration-Dependent Inertia & Losses', () => {
 })
 
 describe('Tier 1 — F8: Cradle / Rail Separation & Spin', () => {
-  it('F8-T1.1: v5.1 free 6.3 mm-lip V-cup releases ball 1-11 deg steeper than 90 - stopDeg across holes', async () => {
+  it('F8-T1.1: v5.1 free V-cup with the raised lip releases the ball within a few degrees of 90 - stopDeg, steeper toward the front', async () => {
     const modelsMod = await loadModelsModule()
     const solverMod = await loadLaunchSolverModule()
     const v51 = findModel(modelsMod, 'cord_horn')
@@ -650,13 +653,14 @@ describe('Tier 1 — F8: Cradle / Rail Separation & Spin', () => {
         createSeededRng(15)
       )
       expect(rel.leftCradle).toBe(true)
+      // The raised lip (2026-12-02) keeps the ball nearly seated: horn_ball_sim.py gives +0.4 to +1.8 deg here.
+      // The first arm's 6.3 mm lip let it climb out up to 11 deg steeper.
       const diffFromTangential = rel.launchAngleDeg - (90 - stopDeg)
-      expect(diffFromTangential).toBeGreaterThan(1.0)
-      expect(diffFromTangential).toBeLessThan(12.0)
+      expect(diffFromTangential).toBeGreaterThan(-1.5)
+      expect(diffFromTangential).toBeLessThan(5.0)
       diffs.push(diffFromTangential)
     }
-    expect(diffs[1]).toBeGreaterThan(diffs[0])
-    expect(diffs[2]).toBeGreaterThan(diffs[1])
+    expect(diffs[2]).toBeGreaterThan(diffs[0])
     const rel56: LaunchReleaseState = solverMod.solveLaunch(
       v51,
       adjustKeys(v51, { notch: 6, stop: 56 }),
@@ -664,8 +668,8 @@ describe('Tier 1 — F8: Cradle / Rail Separation & Spin', () => {
       createSeededRng(15)
     )
     expect(rel56.leftCradle).toBe(true)
-    expect(rel56.launchAngleDeg).toBeGreaterThan(40)
-    expect(rel56.launchAngleDeg).toBeLessThan(48)
+    expect(rel56.launchAngleDeg).toBeGreaterThan(35)
+    expect(rel56.launchAngleDeg).toBeLessThan(40)
     expect(rel56.launchSpeedMps).toBeGreaterThan(7.2)
   })
 

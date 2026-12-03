@@ -188,11 +188,13 @@ describe('launch_solver (Python Reference Parity)', () => {
     }
 
     const expected: ReadonlyArray<readonly [number, number, number, number, number]> = [
-      // [stopDeg, speedMps, elevDeg, beyondM, cordPeakN]
-      [56, 7.53, 43.9, 5.63, 140],
-      [48, 7.17, 46.6, 5.04, 83],
-      [40, 6.40, 53.0, 3.76, 34],
-      [32, 5.87, 59.3, 2.77, 34],
+      // [stopDeg, speedMps, elevDeg, beyondM, cordPeakN]: horn_ball_sim.py Model(traps=4, k=2.5e5) at 77% of the
+      // spring energy (the model's driveEfficiency), raised lip acting 1.5 mm low, roller 22 mm above the board
+      // (2026-12-03)
+      [56, 7.70, 37.1, 5.73, 335],
+      [48, 6.85, 43.4, 4.61, 90],
+      [40, 6.13, 51.1, 3.49, 27],
+      [32, 5.66, 58.0, 2.62, 27],
     ]
     for (const [stopDeg, expV, expElev, expBeyond, expCord] of expected) {
       const rel = solveLaunch(
@@ -209,7 +211,7 @@ describe('launch_solver (Python Reference Parity)', () => {
       expect(Math.abs((rel.peakCordTensionN ?? 0) - expCord)).toBeLessThan(8)
     }
 
-    // Check case: retained cup reproduces cam_launch_sim.py (~6.91 m/s at Hole 48)
+    // Check case: retained cup (horn_ball_sim.py --retain, same settings: 6.61 m/s at 41.5 deg at Hole 48)
     const rRetain48 = solveLaunch(
       v51Zero,
       { notch: 6, stopDeg: 48, yawDeg: 0 },
@@ -218,8 +220,8 @@ describe('launch_solver (Python Reference Parity)', () => {
       { deterministic: true, retainBallInCup: true }
     )
     expect(rRetain48.leftCradle).toBe(true)
-    expect(Math.abs(rRetain48.launchSpeedMps - 6.90)).toBeLessThan(0.08)
-    expect(Math.abs(rRetain48.launchAngleDeg - 41.6)).toBeLessThan(1.0)
+    expect(Math.abs(rRetain48.launchSpeedMps - 6.61)).toBeLessThan(0.08)
+    expect(Math.abs(rRetain48.launchAngleDeg - 41.5)).toBeLessThan(1.0)
   })
 
   it('matches analysis/cam_launch_sim.py for v5.0 circular cam (th_cock=156 deg, mid-stroke slack)', () => {
@@ -239,7 +241,7 @@ describe('launch_solver (Python Reference Parity)', () => {
     expect(r50.cordSlackAtDeg!).toBeGreaterThan(45)
     expect(r50.cordSlackAtDeg!).toBeLessThan(60)
 
-    // With v5.1 stanchions (--cam 96.5 --th-cock 156) -> ~5.21 m/s
+    // With v5.1 third-version stanchions, roller 22 mm above the board (--cam 96.5 --th-cock 156) -> 5.16 m/s
     const v50OnV51Stanchions: LauncherModel = {
       ...v50Zero,
       trapBank: { ...v50Zero.trapBank, hingePosMm: V51_CORD_HORN.trapBank.hingePosMm },
@@ -259,7 +261,7 @@ describe('launch_solver (Python Reference Parity)', () => {
       makeRng(1),
       { includeBallRotInertiaInCup: false, deterministic: true }
     )
-    expect(r50V51.launchSpeedMps).toBeCloseTo(5.21, 1)
+    expect(r50V51.launchSpeedMps).toBeCloseTo(5.16, 1)
   })
 
   it('matches analysis/direct_arm_sim.py for direct_arm_rail 1A rolling & sliding and 10B drop', () => {

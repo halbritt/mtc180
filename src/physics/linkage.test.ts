@@ -30,28 +30,28 @@ import { solveLaunch } from './launch_solver'
 import { createNominalEnv, createSeededRng } from './simulate'
 
 describe('linkage kinematics across all 7 topologies', () => {
-  it('supports 1-arg hornSide(psiDeg) and computeHornLeverArmMm with dead-center near 53 deg', () => {
+  it('supports 1-arg hornSide(psiDeg) and computeHornLeverArmMm with dead-center near 54.2 deg', () => {
     const h0 = hornSide(0)
     expect(h0.leverArmMm).toBeGreaterThan(0)
     expect(h0[2]).toBe(h0.leverArmMm)
     expect(computeHornLeverArmMm(0)).toBeCloseTo(h0.leverArmMm, 12)
 
-    const hDead = hornSide(53.0)
+    const hDead = hornSide(54.2)
     expect(Number.isFinite(hDead.leverArmMm)).toBe(true)
     expect(Math.abs(hDead.leverArmMm)).toBeLessThan(1.0)
   })
 
   it('matches Python cam_launch_sim.py cord_len and bail_side on v5.1 and v5.0', () => {
     const b171 = bailSide(171.0)
-    expect(b171.leverArmMm).toBeCloseTo(10.4701, 3)
-    expect(bailSide(90.0).leverArmMm).toBeCloseTo(43.6432, 3)
+    expect(b171.leverArmMm).toBeCloseTo(16.2526, 3)
+    expect(bailSide(90.0).leverArmMm).toBeCloseTo(42.843, 3)
     const refCordV51 = cordLen(171.0, -8.2, V51_CORD_HORN)
-    expect(refCordV51).toBeCloseTo(162.0828, 2)
+    expect(refCordV51).toBeCloseTo(165.0149, 2)
 
     const tableV51 = buildCordLinkageTable(V51_CORD_HORN, -8.2, 48.0)
     expect(tableV51.reachable).toBe(true)
     expect(tableV51.thCockDeg).toBeCloseTo(171.0, 1)
-    expect(tableV51.psiDeadDeg).toBeCloseTo(53.0, 0)
+    expect(tableV51.psiDeadDeg).toBeCloseTo(54.2, 0)
     const ev = tableV51.evalAtPsi(20)
     expect(ev.inRange).toBe(true)
     expect(ev.h1).toBeLessThan(0)
@@ -345,10 +345,10 @@ describe('buildCordLinkageTable memoization & LRU cache', () => {
     expect(afterPoison.launchSpeedMps).toBe(baseline.launchSpeedMps)
   })
 
-  it('sweeps smoothly past horn dead centre (~53.06 deg) with allowPastDeadCenter = true', () => {
+  it('sweeps smoothly past horn dead centre (~54.19 deg) with allowPastDeadCenter = true', () => {
     const pdcTable = buildCordLinkageTable(V51_CORD_HORN, -8.2, 64.0, undefined, true)
     expect(pdcTable.reachable).toBe(true)
-    expect(pdcTable.psiDeadDeg).toBeCloseTo(53.06, 1)
+    expect(pdcTable.psiDeadDeg).toBeCloseTo(54.19, 1)
     expect(pdcTable.psiEndDeg).toBeGreaterThanOrEqual(63.5)
     expect(pdcTable.evalAtPsi(52.0).h1).toBeLessThan(0)
     expect(pdcTable.evalAtPsi(54.5).h1).toBeGreaterThan(0)

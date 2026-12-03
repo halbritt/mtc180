@@ -154,9 +154,10 @@ describe('Tier 4 — Real-World Competition Scenarios (T4-01..T4-10)', () => {
       ...direct,
       cycleTiming: { cockPerTrapS: 4, loadS: 5, aimAdjustS: 4, humanSigmaS: 0.5 },
     }
+    // A 30 s cycle: 4.5 s to cock each of the four traps, 6 s to load, 6 s to aim.
     const slowerV51: LauncherModel = {
       ...v51,
-      cycleTiming: { cockPerTrapS: 6, loadS: 6, aimAdjustS: 6, humanSigmaS: 0.5 },
+      cycleTiming: { cockPerTrapS: 4.5, loadS: 6, aimAdjustS: 6, humanSigmaS: 0.5 },
     }
 
     const autoV1 = autoSight(slowerV51, env, 2.2)

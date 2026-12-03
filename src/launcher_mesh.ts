@@ -197,8 +197,9 @@ function createTrapBankMeshes(
     }
   }
 
+  const cadCouplerName = count === 3 ? 'bail_coupler' : count === 4 ? 'bail_coupler_4' : undefined
   const cadCoupler =
-    useCadCoupler && count === 3 && hasCad ? cloneCadPart('bail_coupler') : undefined
+    useCadCoupler && cadCouplerName && hasCad ? cloneCadPart(cadCouplerName) : undefined
   if (cadCoupler) {
     bailsPivot.add(cadCoupler)
   } else if (count >= 1) {

@@ -115,14 +115,16 @@ describe('exact CAD & Python constant parity', () => {
     expect(V51_CORD_HORN.arm.cgArmMm).toEqual([-22.0, 6.0])
     expect(V51_CORD_HORN.arm.pivotPosMm).toEqual([-96.0, 72.0])
     expect(V51_CORD_HORN.trapBank.hingePosMm).toEqual([124.0, 29.5])
-    expect(V51_CORD_HORN.trapBank.bailInertiaKgM2).toBe(0.579e-4)
+    expect(V51_CORD_HORN.trapBank.count).toBe(4)
+    expect(V51_CORD_HORN.trapBank.bailInertiaKgM2).toBe(0.772e-4)
+    expect(V51_CORD_HORN.trapBank.driveEfficiency).toBe(0.77)
     expect(V51_CORD_HORN.linkage.kind).toBe('cord_horn')
     if (V51_CORD_HORN.linkage.kind === 'cord_horn') {
       expect(V51_CORD_HORN.linkage.hornADeg).toBe(39.0)
       expect(V51_CORD_HORN.linkage.hornRMm).toBe(108.0)
       expect(V51_TH_COCK_FULL_DEG).toBe(171.0)
       expect(V51_CORD_HORN.linkage.cordTieThCockDeg).toBe(171.0)
-      expect(V51_CORD_HORN.linkage.rollerPosMm).toEqual([48.0, 43.0])
+      expect(V51_CORD_HORN.linkage.rollerPosMm).toEqual([48.0, 40.0])
       expect(V51_CORD_HORN.linkage.rRollEffMm).toBe(6.85)
       expect(V51_CORD_HORN.linkage.notchPsisDeg).toEqual([
         34.5, 25.5, 16.5, 7.8, -0.2, -8.2,

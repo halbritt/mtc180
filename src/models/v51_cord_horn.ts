@@ -25,14 +25,17 @@ export const V51_STOP_ARM_DEG = {
   32: 32.42,
 } as const
 
+// The cup of the arm printed after 2026-12-02, with the 3 mm taller outer lip (cad/throwing_arm.star LIP_TOP_X/Y,
+// drawn at (-19.4, -11.0)). The lip top here is where the printed lip acts, 1.5 mm lower along its face, as fitted
+// to the filmed shots (horn_ball_sim.py LIP_DROP). The first arm's lip was (-18.8, -14.0) as drawn.
 export const V51_FREE_CUP_PROFILE: FreeCupProfile = {
   grooveHalfWidthMm: 2.6,
   floorDepthMm: 20.3,
   lBallMm: 170.0,
   wallTopMm: 17.0,
   lipFootXMm: -16.5,
-  lipTopXMm: -18.8,
-  lipTopYMm: -14.0,
+  lipTopXMm: -18.94,
+  lipTopYMm: -12.5,
   armEndXMm: -21.0,
   armBottomMm: -23.8,
   muCup: 0.3,
@@ -47,7 +50,7 @@ export const V51_CORD_HORN: LauncherModel = {
   name: 'MTC-180 v5.1 Cord-and-Horn',
   version: '5.1',
   description:
-    'Floor-flush 3-trap catapult with M4 through-bolted cord horn (dead centre at 53 deg arm angle), 4-hole arm stop (56/48/40/32 deg), 6-notch gravity sear, and open 6.3 mm-lip 45 deg V-cup.',
+    'Floor-flush 4-trap catapult with M4 through-bolted cord horn (dead centre at 54.2 deg arm angle), 4-hole arm stop (56/48/40/32 deg), 6-notch gravity sear, and open 45 deg V-cup with the raised 9.3 mm lip. Calibrated to the measured 5.4 m (past the board front edge) at notch 6, hole 56.',
   isActiveRepoDesign: true,
   topology: 'cord_horn',
   projectile: REGULATION_GOLF_BALL,
@@ -61,21 +64,28 @@ export const V51_CORD_HORN: LauncherModel = {
     trapsFlatOnBase: true,
     equipmentBonus: 'ball',
     notes:
-      'Active repo design (cad/installed_floorflush.star). Base 470x204x18 mm flush on floor, 3 Victor M040 traps flat, zero rubber bands. Notches 4-6 start < 3.00 in (2.96, 2.02, 1.08 in); Notches 1-3 start > 3.00 in (3.96, 4.94, 5.86 in).',
+      'Active repo design (cad/installed_floorflush.star -p traps=4). Base 470x204x18 mm flush on floor, 4 Victor M040 traps flat on the four-trap coupler, zero rubber bands. Notches 4-6 start < 3.00 in (2.96, 2.02, 1.08 in); Notches 1-3 start > 3.00 in (3.96, 4.94, 5.86 in).',
   },
+  // Four traps (2026-12-02). Bail inertia, bail mass moment and hinge friction are the three-trap figures scaled
+  // as scaleModelTrapBank scales them (x4/3; friction x(0.4 + 0.6 x 4/3)).
   trapBank: {
-    count: 3,
+    count: 4,
     nominalEnergyPerTrapJ: NOMINAL_ENERGY_PER_TRAP_J,
     energyVarianceJ: 0.1,
     torqueRatio: 0.5,
     thCockMaxDeg: 173.0,
     thRestDeg: 7.0,
     springZeroOffsetDeg: 0.0,
-    bailInertiaKgM2: 0.579e-4,
-    bailMassXKgM: 9.87e-4,
+    bailInertiaKgM2: 0.772e-4,
+    bailMassXKgM: 1.316e-3,
     hingePosMm: [124.0, 29.5],
     trapPitchMm: 46.15,
-    bearingFrictionNm: 0.012,
+    bearingFrictionNm: 0.0144,
+    // The owner's shots (2026-12-03): six clicks, hole 56, cord at its length, 5.4 m past the board's front edge
+    // every shot. horn_ball_sim.py fits that at 76% of the measured spring energy; this solver also models hinge
+    // friction (bearingFrictionNm) and its own golf-ball drag, and needs 77% for the same throw (5.42 m, 7.6 m/s
+    // at 37 deg).
+    driveEfficiency: 0.77,
   },
   arm: {
     massKg: 0.0594,
@@ -95,7 +105,7 @@ export const V51_CORD_HORN: LauncherModel = {
   linkage: {
     kind: 'cord_horn',
     rPullMm: 50.8,
-    rollerPosMm: [48.0, 43.0],
+    rollerPosMm: [48.0, 40.0], // third-version stanchions: bolt B 22 mm above the board
     rRollEffMm: 6.85,
     hornRMm: 108.0,
     hornADeg: 39.0,

@@ -428,10 +428,10 @@ describe('Tier 2 — F11 Edges: Cycle Timing & Jitter Boundaries', () => {
     const v51 = findModel(modelsMod, 'cord_horn')
     const fixed: LauncherModel = {
       ...v51,
-      cycleTiming: { cockPerTrapS: 5, loadS: 5, aimAdjustS: 0, humanSigmaS: 0 },
+      cycleTiming: { cockPerTrapS: 3.75, loadS: 5, aimAdjustS: 0, humanSigmaS: 0 },
       tolerances: { cockAngleSigmaDeg: 0, seatingOffsetSigmaM: 0, yawSigmaDeg: 0, stopAngleSigmaDeg: 0 },
     }
-    // t_cycle = 5*3 + 5 = 20s -> 6 * 20 = 120s
+    // t_cycle = 3.75 * 4 traps + 5 = 20s -> 6 * 20 = 120s
     const exact6 = simSeq(fixed, defaultAdjustmentsForModel(fixed), createNominalEnv(), { windowS: 120, seed: 1 })
     const justUnder = simSeq(fixed, defaultAdjustmentsForModel(fixed), createNominalEnv(), { windowS: 119.99, seed: 1 })
     expect(exact6.shotsCompleted).toBe(6)

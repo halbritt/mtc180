@@ -60,6 +60,7 @@ export interface LauncherModel {
     hingePosMm?: readonly [number, number]
     trapPitchMm?: number
     bearingFrictionNm?: number
+    driveEfficiency?: number
   }
   arm: {
     massKg: number

@@ -109,10 +109,12 @@ describe('spring mechanics (Test 1: Spring Work Integration)', () => {
   })
 
   it('samples uniform and gaussian bank energy and clamps non-negative', () => {
+    // env.nominalEnergyJ is a three-trap baseline that the bank scales by trap count: sample a three-trap bank.
+    const V51_3TRAP = { ...V51_CORD_HORN, trapBank: { ...V51_CORD_HORN.trapBank, count: 3 } }
     const rngU = makeRng(101)
     const uniformSamples = Array.from({ length: 200 }, () =>
       sampleSpringBankEnergy(
-        V51_CORD_HORN,
+        V51_3TRAP,
         { nominalEnergyJ: 2.0, energyVarianceJ: 0.1, energyDistribution: 'uniform' },
         rngU
       )
@@ -126,7 +128,7 @@ describe('spring mechanics (Test 1: Spring Work Integration)', () => {
     const rngG = makeRng(202)
     const gaussSamples = Array.from({ length: 100 }, () =>
       sampleSpringBankEnergy(
-        V51_CORD_HORN,
+        V51_3TRAP,
         { nominalEnergyJ: 0.2, energyVarianceJ: 1.0, energyDistribution: 'gaussian' },
         rngG
       )
@@ -143,7 +145,7 @@ describe('spring mechanics (Test 1: Spring Work Integration)', () => {
 
     const perTrapUniform = Array.from({ length: 100 }, (_, i) =>
       sampleSpringBankEnergy(
-        V51_CORD_HORN,
+        V51_3TRAP,
         { nominalEnergyJ: 2.12, energyVarianceJ: 0.15, energyDistribution: 'uniform' },
         makeRng(500 + i),
         true
@@ -155,7 +157,7 @@ describe('spring mechanics (Test 1: Spring Work Integration)', () => {
 
     const perTrapGauss = Array.from({ length: 100 }, (_, i) =>
       sampleSpringBankEnergy(
-        V51_CORD_HORN,
+        V51_3TRAP,
         { nominalEnergyJ: 2.12, energyVarianceJ: 0.15, energyDistribution: 'gaussian' },
         makeRng(900 + i),
         true

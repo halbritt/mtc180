@@ -74,6 +74,12 @@ export interface TrapBankConfig {
   readonly hingePosMm: readonly [number, number]
   readonly trapPitchMm: number
   readonly bearingFrictionNm: number
+  /**
+   * Share of the spring bank's energy that drives the shot, fitted to measured throws (0 < x <= 1, default 1).
+   * It lumps the losses the solver does not model (roller and hinge friction, cord stretch, flex, the real
+   * spring curve). The difference is booked as friction loss in the energy budget.
+   */
+  readonly driveEfficiency?: number
 }
 
 export interface ArmConfig {
