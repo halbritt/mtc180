@@ -23,6 +23,16 @@ Between 4 and 6.5 mm of lip the launch angle falls from 70 to 43 degrees: on tha
 how the ball sits move a shot by metres. The arm now has 3 mm more lip (cad/throwing_arm.star), which keeps the
 ball off the cliff.
 
+The cord's length has a cliff too (owner's tests with the new arm, four traps, notch 6, hole 56, 2026-12-02). Tied
+on a nail stub, the cord let the bails come to rest on their pad after a shot, and the ball fell short of 5 m past
+the board's front edge. The printed toggle is fatter and takes up more of the loop; with it the fired bails rest
+about 15 degrees off the pad and the ball carried 5.2 m. Most of the spring's work first goes into the bails' own
+swing. As the horn nears dead centre the bails slow down, and the cord hands their momentum to the arm. A cord 2.6 mm
+or more longer than the design length (--cord) lets the bails reach the pad before dead centre; the cord goes slack,
+their momentum goes into the pad, and the throw drops by more than a metre. Inside that, a shorter cord adds nothing
+and the arm cannot latch at notch 6 once it is 0.5 mm short, but the cord's peak load rises steeply as it lengthens
+toward the cliff. The 5.2 m shot, with the cord at its design length, fits 74% of the energy, inside the band above.
+
 Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
 
@@ -40,6 +50,7 @@ for three traps) agrees with one measurement, three traps pulling 1.36 kg at the
     mise run hornsim -- --traps 4     # four traps side by side on the four-trap coupler
     mise run hornsim -- --first-arm   # the first arm, with the 6.3 mm lip
     mise run hornsim -- --lip-drop 0  # the lip exactly as drawn
+    mise run hornsim -- --cord 2      # the cord 2 mm longer than the design length
 """
 import argparse
 import ast
@@ -445,11 +456,19 @@ def main():
     ap.add_argument("--first-arm", action="store_true", help="the first arm's 6.3 mm lip instead of the raised one")
     ap.add_argument("--lip-drop", type=float, default=LIP_DROP, help="mm the printed lip acts lower than drawn (fitted: %.1f)" % LIP_DROP)
     ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the filmed shots fit about 0.70)")
+    ap.add_argument("--cord", type=float, default=0.0,
+                    help="mm the cord is longer than the design length, which holds the bails at %.0f deg at notch 6" % base.TH_COCK_FULL)
     a = ap.parse_args()
 
     cup = dict(mu=a.mu, traps=a.traps, lip=LIP_FIRST if a.first_arm else LIP_RAISED, lip_drop=a.lip_drop,
-               e=base.E_SPRING * a.traps / 3.0 * a.energy)
+               e=base.E_SPRING * a.traps / 3.0 * a.energy, cord_extra=a.cord)
     m = Model(notch=a.notch, retain=a.retain, **cup)
+    if not m.kin.reachable:
+        sys.exit("a cord %.1f mm long folds the bails flat back before the arm reaches notch %d" % (a.cord, a.notch))
+    th_dead = m.kin.at(m.kin.psi_dead)[0]
+    print("cord %+.1f mm against the design length: fired, the arm settles near the horn's dead centre with the bails %s" % (
+        a.cord, "on their pad (the cord is slack before dead centre)" if th_dead <= base.TH_REST + 1e-6
+        else "%.1f deg off their pad" % (th_dead - base.TH_REST)))
     lo = int(math.ceil(max(m.psi_cock + 6.0, 10.0)))
     stops = [float(s) for s in range(lo, int(m.psi_board) + 1)]
     free, rows = sweep(m, stops)
@@ -517,7 +536,7 @@ def main():
              ("springs -20%", dict(e=cup["e"] * 0.8)), ("springs +20%", dict(e=cup["e"] * 1.2)),
              ("rest/cocked torque 0.3", dict(ratio=0.3)), ("rest/cocked torque 0.7", dict(ratio=0.7)),
              ("softer contact (k/5)", dict(k=2.0e5)), ("bouncier contact", dict(zeta=0.1)),
-             ("cord 2 mm long", dict(cord_extra=2.0)),
+             ("cord 2 mm longer", dict(cord_extra=a.cord + 2.0)), ("cord 3 mm longer", dict(cord_extra=a.cord + 3.0)),
              ("lip 1 mm lower", dict(lip_drop=a.lip_drop + 1.0)), ("lip 1 mm higher", dict(lip_drop=a.lip_drop - 1.0)),
              ("lip as drawn", dict(lip_drop=0.0))]
     for label, kw in cases:
