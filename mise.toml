@@ -16,6 +16,7 @@ cadpole test launchers/v51_cord_horn/cad/print_colour_plates.star
 cadpole test launchers/v51_cord_horn/cad/print_blue_yellow_red_plate.star
 cadpole test launchers/v51_cord_horn/cad/print_changed_parts_plate.star
 cadpole test launchers/v51_cord_horn/cad/print_coupler_4trap.star
+cadpole test launchers/v51_cord_horn/cad/print_toggle_guides.star
 """
 
 [tasks.export]
@@ -110,6 +111,10 @@ run = "uv run --with numpy python3 launchers/v51_cord_horn/analysis/four_traps.p
 [tasks.four-trap-coupler-plate]
 description = "Rebuild the H2S plate of the four-trap bail coupler (orange PETG, AMS slot 4): project and Studio-sliced .gcode.3mf"
 run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_coupler_4trap.star mtc180_coupler_4trap_h2s 4"
+
+[tasks.toggle-plate]
+description = "Rebuild the red H2S plate of the drive cord's toggle and two trigger-string guides (AMS slot 1, printed solid): project and Studio-sliced .gcode.3mf"
+run = "launchers/v51_cord_horn/scripts/build_remaining_plate.sh print_toggle_guides.star mtc180_toggle_guides_h2s 1 '' 'sparse_infill_density=100%'"
 
 [tasks.fea]
 description = "Run CalculiX 2.23 C3D8I two-phase FDM PETG (solid shell + 15% gyroid) FEA on v5 bail coupler & throwing arm"

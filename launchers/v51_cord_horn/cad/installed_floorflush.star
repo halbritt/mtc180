@@ -14,6 +14,7 @@ load("throwing_arm.star", "build_throwing_arm", "L_BALL", "W_ARM", "HORN_R", "HO
 load("linkage.star", "XH", "R_ROLL_EFF", "TH_REST", "TH_COCK_FULL", "cord_path", "bail_angle")
 load("stanchion_trigger.star", "build_stanchion_cheek", "build_trigger_and_rollers", "build_guide_roller", "XP", "ZP", "XR", "ZR", "XS", "ZS", "T_BOARD", "Y_CHEEK", "STOP_HOLES", "STOP_ARM_DEG", "STOP_SLEEVE_R", "GUIDE_HOLE", "GUIDE_ROLLER_OD", "GUIDE_ROLLER_LEN", "SEAR_STRING_HOLE")
 load("pull_handle.star", "build_string_guide", "GUIDE_HOLE_Z")
+load("cord_toggle.star", "build_cord_toggle")
 
 stop_deg = param("stop_deg", 56, min=32, max=56, step=8, doc="Stop hole, named by the arm angle at which the sleeve stops the arm (56 = front, longest throw; 48, 40, 32)")
 notch = param("notch", 6, min=1, max=6, step=1, doc="Ratchet sear range notch (6 = max throw, 1 = short; see `mise run camsim`)")
@@ -69,6 +70,15 @@ for idx, yc in enumerate(trap_centres(traps)):
     springs_moving.append(sp_leg)
 
 coupler_posed = build_bail_coupler(name="coupler_raw", traps=traps).translate((0.0, 0.0, -Z_WIRE)).rotate(-theta_bail, axis=(0.0, 1.0, 0.0)).translate((XH, 0.0, ZH), name="mtc180_bail_coupler_posed")
+# The red toggle through the drive cord's loop, lying along the coupler's smooth face across the cord eye, flat face down.
+toggle_posed = (
+    build_cord_toggle(name="toggle_raw")
+    .rotate(90.0, axis=(0.0, 0.0, 1.0))
+    .rotate(180.0, axis=(0.0, 1.0, 0.0))
+    .translate((R_PULL, 0.0, -0.02 - Z_WIRE))
+    .rotate(-theta_bail, axis=(0.0, 1.0, 0.0))
+    .translate((XH, 0.0, ZH), name="cord_toggle_posed")
+)
 arm_posed = (
     build_throwing_arm(name="arm_raw")
     .translate((0.0, 0.0, -W_ARM / 2.0))
@@ -221,6 +231,16 @@ def verify_floor_flush_rubric_and_clearances():
         assert_true(not ds.overlap and ds.distance > 2.0, msg="Bail coupler too close to %s: %s mm" % (sp.name, ds.distance))
     for bl in bails:
         assert_true(not distance(coupler_posed, bl).overlap, msg="Bail coupler overlaps %s" % bl.name)
+    # The cord toggle on the coupler's smooth face clears everything wherever the bails go, and stays 3 mm off the
+    # traps and their rubber strip, which it faces as the bails come forward.
+    assert_true(not distance(toggle_posed, coupler_posed).overlap, msg="toggle drawn into the coupler")
+    for obs in [base_board, st_r, st_l, roller_posed, guide_roller_posed, string_guide_posed, arm_posed, stop_rubber, ball, dc1, dc2] + springs_fixed + springs_moving + bails:
+        assert_true(not distance(toggle_posed, obs).overlap, msg="cord toggle hits %s at stroke=%s, notch %s, %s traps" % (obs.name, stroke, notch, traps))
+    for obs in [front_bail_pad] + traps_wood:
+        dt = distance(toggle_posed, obs)
+        assert_true(not dt.overlap and dt.distance > 3.0, msg="cord toggle %s mm from %s at stroke=%s" % (dt.distance, obs.name, stroke))
+    lo_t, hi_t = toggle_posed.bbox()
+    assert_true(lo_t[1] >= -99.0 and hi_t[1] <= 99.0, msg="cord toggle reaches past the board's side")
     for obs in [base_board, st_r, st_l, roller_posed, front_bail_pad, guide_roller_posed, string_guide_posed] + traps_wood:
         assert_true(not distance(arm_posed, obs).overlap, msg="Arm hits %s at stroke=%s" % (obs.name, stroke))
         assert_true(not distance(coupler_posed, obs).overlap, msg="Coupler hits %s at stroke=%s" % (obs.name, stroke))
@@ -302,6 +322,11 @@ def verify_stop_holes():
             assert_true(not distance(arm_posed, obs).overlap, msg="arm on the %s deg stop hits %s" % (stop_deg, obs.name))
         assert_true(not distance(post_screw, st_r).overlap and not distance(post_screw, st_l).overlap, msg="cord post bolt hits a stanchion on the %s deg stop" % stop_deg)
         assert_true(not distance(ball, stop_rubber).overlap, msg="ball in the cup touches the %s deg stop sleeve" % stop_deg)
+    if stroke >= 1.0:
+        # On every stop the cord holds the bails up; the toggle under the coupler stays 3 mm off the traps and strip.
+        for obs in [front_bail_pad, base_board] + traps_wood:
+            dt = distance(toggle_posed, obs)
+            assert_true(not dt.overlap and dt.distance > 3.0, msg="cord toggle %s mm from %s on the %s deg stop" % (dt.distance, obs.name, stop_deg))
     for hx, hz in STOP_HOLES.values():
         r = math.sqrt((hx - XP) * (hx - XP) + (hz + T_BOARD - ZP) * (hz + T_BOARD - ZP))
         assert_true(abs(r - 83.85) < 0.1, msg="stop hole at %s, %s is %s mm from the arm pivot" % (hx, hz, r))
