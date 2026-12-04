@@ -511,7 +511,7 @@ describe('Tier 2 — F7 Edges: Configuration-Dependent Inertia & Losses', () => 
     // mechanism's alone.
     const heavy: LauncherModel = {
       ...v51,
-      trapBank: { ...v51.trapBank, driveEfficiency: 1 },
+      trapBank: { ...v51.trapBank, driveEfficiency: 1, driveEfficiencyByNotch: undefined },
       arm: { ...v51.arm, massKg: v51.arm.massKg * 10, inertiaKgM2: v51.arm.inertiaKgM2 * 10 },
     }
     const rel: LaunchReleaseState = solverMod.solveLaunch(

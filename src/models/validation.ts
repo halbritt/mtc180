@@ -245,6 +245,18 @@ export function validateLauncherModel(model: LauncherModel): LauncherModel {
       throw new RangeError(`${id}.trapBank.driveEfficiency must be in (0, 1].`)
     }
   }
+  if (tb.driveEfficiencyByNotch !== undefined) {
+    const notches = 'notchPsisDeg' in model.linkage ? model.linkage.notchPsisDeg.length : undefined
+    if (notches === undefined || tb.driveEfficiencyByNotch.length !== notches) {
+      throw new RangeError(`${id}.trapBank.driveEfficiencyByNotch needs one share per notch of its linkage.`)
+    }
+    tb.driveEfficiencyByNotch.forEach((x, i) => {
+      assertFinite(x, `${id}.trapBank.driveEfficiencyByNotch[${i}]`)
+      if (x <= 0 || x > 1) {
+        throw new RangeError(`${id}.trapBank.driveEfficiencyByNotch[${i}] must be in (0, 1].`)
+      }
+    })
+  }
 
   const isTrebuchet =
     model.topology === 'gravity_trebuchet' ||

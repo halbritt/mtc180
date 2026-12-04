@@ -18,6 +18,7 @@ import {
   type EnergyBudget,
   type EnvConfig,
 } from './launch_solver'
+import { simulateFlight } from './aero'
 
 function makeRng(seed: number): () => number {
   let s = seed >>> 0
@@ -222,6 +223,35 @@ describe('launch_solver (Python Reference Parity)', () => {
     expect(rRetain48.leftCradle).toBe(true)
     expect(Math.abs(rRetain48.launchSpeedMps - 6.61)).toBeLessThan(0.08)
     expect(Math.abs(rRetain48.launchAngleDeg - 41.5)).toBeLessThan(1.0)
+  })
+
+  it("matches the owner's one shot at each click (four traps, Hole 56, 2026-12-03)", () => {
+    // Metres past the board's front edge to the first landing, with air, Notches 1..6. Notch 6 is the 5.4 m thrown
+    // every shot before the sixth, whose drive-cord knot had slipped (5.2 m). Notches 1-3 are fitted one by one;
+    // Notches 4-6 keep the 77% that fits the repeated 5.4 m, and the single shots at 4 and 5 sit 0.06-0.12 m past it.
+    const measured = [0.94, 1.72, 2.6, 3.6, 4.2, 5.4]
+    const tolerance = [0.05, 0.05, 0.05, 0.15, 0.15, 0.05]
+    const env = makeEnv()
+    measured.forEach((m, i) => {
+      const rel = solveLaunch(V51_CORD_HORN, { notch: i + 1, stopDeg: 56, yawDeg: 0 }, env, makeRng(1), {
+        deterministic: true,
+      })
+      expect(rel.leftCradle).toBe(true)
+      const f = simulateFlight(
+        { posM: rel.posM, velMps: rel.velMps, omegaBallRadps: rel.omegaBallRadps, tStartS: rel.tReleaseS },
+        env,
+        V51_CORD_HORN.projectile
+      )
+      expect(Math.abs(f.impactPosM[0] - 0.178 - m)).toBeLessThan(tolerance[i])
+    })
+    // The same notch at the single fitted share (77%) throws farther: the per-notch share is what brings it down.
+    const single: LauncherModel = {
+      ...V51_CORD_HORN,
+      trapBank: { ...V51_CORD_HORN.trapBank, driveEfficiencyByNotch: undefined },
+    }
+    const a = solveLaunch(single, { notch: 1, stopDeg: 56, yawDeg: 0 }, env, makeRng(1), { deterministic: true })
+    const b = solveLaunch(V51_CORD_HORN, { notch: 1, stopDeg: 56, yawDeg: 0 }, env, makeRng(1), { deterministic: true })
+    expect(a.launchSpeedMps).toBeGreaterThan(b.launchSpeedMps + 0.2)
   })
 
   it('matches analysis/cam_launch_sim.py for v5.0 circular cam (th_cock=156 deg, mid-stroke slack)', () => {

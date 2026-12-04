@@ -80,6 +80,11 @@ export interface TrapBankConfig {
    * spring curve). The difference is booked as friction loss in the energy budget.
    */
   readonly driveEfficiency?: number
+  /**
+   * The same share notch by notch, index 0..5 for Notches 1..6, fitted to one measured shot at each click. It
+   * overrides driveEfficiency; the lower notches wind the springs less and lose a larger share.
+   */
+  readonly driveEfficiencyByNotch?: readonly number[]
 }
 
 export interface ArmConfig {

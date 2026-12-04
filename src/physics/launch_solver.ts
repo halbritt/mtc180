@@ -3129,9 +3129,13 @@ export function solveLaunch(
             rng
           )
         : sampleSpringBankEnergy(effModel, env, rng)
-  // Only the fitted share of the bank's energy drives the shot (trapBank.driveEfficiency); the rest is booked as
-  // friction loss below, so the reported stored energy stays what the springs hold.
-  const driveEff = effModel.trapBank.driveEfficiency ?? 1
+  // Only the fitted share of the bank's energy drives the shot (trapBank.driveEfficiencyByNotch, else
+  // driveEfficiency); the rest is booked as friction loss below, so the reported stored energy stays what the
+  // springs hold.
+  const byNotch = effModel.trapBank.driveEfficiencyByNotch
+  const driveEff = byNotch
+    ? byNotch[Math.max(0, Math.min(byNotch.length - 1, Math.round(adj.notch ?? byNotch.length) - 1))]
+    : (effModel.trapBank.driveEfficiency ?? 1)
   const spring = createTorsionSpringSpec(effModel, bankEnergyJ * driveEff)
   const release = dispatchLaunch()
   if (driveEff === 1) return release

@@ -86,6 +86,10 @@ export const V51_CORD_HORN: LauncherModel = {
     // friction (bearingFrictionNm) and its own golf-ball drag, and needs 77% for the same throw (5.42 m, 7.6 m/s
     // at 37 deg).
     driveEfficiency: 0.77,
+    // One shot at each click, hole 56 (2026-12-03): 0.94, 1.72, 2.60, 3.60, 4.20 and 5.2 m past the front edge for
+    // Notches 1 to 6 (the last with the drive cord's knot slipped; 5.4 m before). Clicks 4 to 6 fit 77% within
+    // 0.12 m; clicks 1 to 3 need less, 63, 68 and 72% (horn_ball_sim.py: 63, 67, 71% against its 76%).
+    driveEfficiencyByNotch: [0.63, 0.68, 0.72, 0.77, 0.77, 0.77],
   },
   arm: {
     massKg: 0.0594,

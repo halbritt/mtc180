@@ -34,6 +34,13 @@ and the arm cannot latch at notch 6 once it is 0.5 mm short, but the cord's peak
 toward the cliff. The 5.2 m shot, with the cord at its design length, fits 74% of the energy, inside the band above.
 With six clicks confirmed the owner then threw 5.4 m past the front edge every shot (2026-12-03): 76%, the share
 to use for range tables (--energy 0.76). The short latch read from the side clip was not the missing energy.
+One shot at each click, hole 56, four traps (2026-12-03), landed 0.94, 1.72, 2.60, 3.60, 4.20 and 5.20 m past the
+front edge for clicks 1 to 6 (the last with the drive cord's knot slipped; 5.4 m before). At 76% the model gives
+1.19, 1.98, 2.80, 3.48, 4.14 and 5.42 m: clicks 4 to 6 within 0.12 m, clicks 1 to 3 0.2-0.26 m long. Fitted one by
+one, clicks 1 to 3 take 63, 67 and 71% and clicks 4 to 6 76-78%: the less the springs are wound, the larger the
+share lost. A steeper spring curve (torque at rest 30% of full cock, not 50%) or a friction torque in the hinges
+would do that; weighing the pull at the cord eye at two more bail angles would tell. For range tables use the
+per-click shares, --energy 0.63,0.67,0.71,0.76,0.76,0.76 (notch 1 to 6).
 
 Side view, X forward, Z up, SI units inside. The arm angle psi is the elevation of the ball end behind the
 pivot, so an arm stopped at psi releases a seated ball at about 90 - psi degrees above the horizontal.
@@ -53,7 +60,9 @@ for three traps) agrees with one measurement, three traps pulling 1.36 kg at the
     mise run hornsim -- --first-arm   # the first arm, with the 6.3 mm lip
     mise run hornsim -- --lip-drop 0  # the lip exactly as drawn
     mise run hornsim -- --cord 2      # the cord 2 mm longer than the design length
+    mise run hornsim -- --traps 4 --energy 0.63,0.67,0.71,0.76,0.76,0.76   # the measured per-click range table
 """
+FITTED_SHARES_4TRAP = (0.63, 0.67, 0.71, 0.76, 0.76, 0.76)    # notch 1 to 6: the owner's shots, 2026-12-03
 import argparse
 import ast
 import math
@@ -447,6 +456,16 @@ def at_stops(model, angles):
     return [model.run(stop=s, start=free["marks"][s]) if s in free["marks"] else None for s in angles]
 
 
+def _shares(text):
+    """One energy share for every notch, or six (notch 1 to 6), comma-separated."""
+    vals = [float(x) for x in text.split(",")]
+    if len(vals) == 1:
+        vals *= 6
+    if len(vals) != 6 or not all(0.0 < v <= 1.5 for v in vals):
+        raise argparse.ArgumentTypeError("give one share, or six (notch 1 to 6), each above 0")
+    return vals
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--notch", type=int, default=6)
@@ -457,13 +476,18 @@ def main():
     ap.add_argument("--traps", type=int, default=3, help="mousetraps on the coupler (3, or 4 on the four-trap coupler)")
     ap.add_argument("--first-arm", action="store_true", help="the first arm's 6.3 mm lip instead of the raised one")
     ap.add_argument("--lip-drop", type=float, default=LIP_DROP, help="mm the printed lip acts lower than drawn (fitted: %.1f)" % LIP_DROP)
-    ap.add_argument("--energy", type=float, default=1.0, help="share of the modelled spring energy that drives the shot (the owner's four-trap shots fit 0.76)")
+    ap.add_argument("--energy", type=_shares, default=[1.0] * 6,
+                    help="share of the modelled spring energy that drives the shot: one for every notch, or six for "
+                         "notch 1 to 6 (the owner's four-trap shots fit %s)" % ",".join("%.2f" % v for v in FITTED_SHARES_4TRAP))
     ap.add_argument("--cord", type=float, default=0.0,
                     help="mm the cord is longer than the design length, which holds the bails at %.0f deg at notch 6" % base.TH_COCK_FULL)
     a = ap.parse_args()
 
+    def e_at(notch):
+        return base.E_SPRING * a.traps / 3.0 * a.energy[notch - 1]
+
     cup = dict(mu=a.mu, traps=a.traps, lip=LIP_FIRST if a.first_arm else LIP_RAISED, lip_drop=a.lip_drop,
-               e=base.E_SPRING * a.traps / 3.0 * a.energy, cord_extra=a.cord)
+               e=e_at(a.notch), cord_extra=a.cord)
     m = Model(notch=a.notch, retain=a.retain, **cup)
     if not m.kin.reachable:
         sys.exit("a cord %.1f mm long folds the bails flat back before the arm reaches notch %d" % (a.cord, a.notch))
@@ -526,10 +550,18 @@ def main():
     hole_angles = [stop_angle(STOP_HOLES[n]) for n in names]
     print()
     print("every notch, metres from the ball's rest spot to its first landing (speed m/s, angle up):")
-    print("  notch   " + "".join("hole %-19d" % n for n in names))
+    print("  notch  share  " + "".join("hole %-19d" % n for n in names))
+    every = {}
     for notch in range(6, 0, -1):
-        got = at_stops(Model(notch=notch, **cup), hole_angles)
-        print("    %d     %s" % (notch, "    ".join("%5.2f (%4.2f, %4.1f)" % (g["shot"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
+        got = every[notch] = at_stops(Model(notch=notch, **dict(cup, e=e_at(notch))), hole_angles)
+        print("    %d    %4.2f   %s" % (notch, a.energy[notch - 1], "    ".join(
+            "%5.2f (%4.2f, %4.1f)" % (g["shot"], g["speed"], g["elev"]) if g else "      not reached  " for g in got)))
+    print()
+    print("every notch, metres past the board's front edge to the first landing, with air (Cd %.2f): the range table" % a.drag)
+    print("  notch  " + "".join("hole %-5d" % n for n in names))
+    for notch in range(6, 0, -1):
+        print("    %d    %s" % (notch, "".join(
+            "%6.2f    " % (shot_with_air(g, a.drag) + g["x0"] - FRONT_EDGE_X) if g else "    --    " for g in every[notch])))
 
     print()
     print("sensitivity: earliest best stop, and what each hole gives (metres from the ball's rest spot)")

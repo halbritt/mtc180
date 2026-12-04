@@ -61,6 +61,7 @@ export interface LauncherModel {
     trapPitchMm?: number
     bearingFrictionNm?: number
     driveEfficiency?: number
+    driveEfficiencyByNotch?: readonly number[]
   }
   arm: {
     massKg: number

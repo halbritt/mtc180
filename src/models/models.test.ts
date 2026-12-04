@@ -118,6 +118,7 @@ describe('exact CAD & Python constant parity', () => {
     expect(V51_CORD_HORN.trapBank.count).toBe(4)
     expect(V51_CORD_HORN.trapBank.bailInertiaKgM2).toBe(0.772e-4)
     expect(V51_CORD_HORN.trapBank.driveEfficiency).toBe(0.77)
+    expect(V51_CORD_HORN.trapBank.driveEfficiencyByNotch).toEqual([0.63, 0.68, 0.72, 0.77, 0.77, 0.77])
     expect(V51_CORD_HORN.linkage.kind).toBe('cord_horn')
     if (V51_CORD_HORN.linkage.kind === 'cord_horn') {
       expect(V51_CORD_HORN.linkage.hornADeg).toBe(39.0)
@@ -302,6 +303,17 @@ describe('validateLauncherModel error rejection', () => {
       trapBank: { ...V51_CORD_HORN.trapBank, torqueRatio: 1.2 },
     }
     expect(() => validateLauncherModel(badRatioHigh)).toThrow(RangeError)
+  })
+
+  it('rejects a per-notch drive efficiency of the wrong length or out of (0, 1]', () => {
+    const withShares = (driveEfficiencyByNotch: readonly number[]): LauncherModel => ({
+      ...V51_CORD_HORN,
+      trapBank: { ...V51_CORD_HORN.trapBank, driveEfficiencyByNotch },
+    })
+    expect(() => validateLauncherModel(withShares([0.7, 0.7, 0.7, 0.7, 0.7]))).toThrow(RangeError)
+    expect(() => validateLauncherModel(withShares([0.7, 0.7, 0.7, 0.7, 0.7, 1.1]))).toThrow(RangeError)
+    expect(() => validateLauncherModel(withShares([0, 0.7, 0.7, 0.7, 0.7, 0.7]))).toThrow(RangeError)
+    expect(() => validateLauncherModel(withShares([0.7, 0.7, 0.7, 0.7, 0.7, 0.7]))).not.toThrow()
   })
 
   it('enforces trebuchet vs mousetrap mutual exclusion', () => {
